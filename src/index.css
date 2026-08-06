@@ -50,21 +50,32 @@ html.lenis, html.lenis body {
 
 @layer components {
   .glass-card {
-    @apply bg-neutral-950/45 backdrop-blur-md border border-white/10;
-    -webkit-backdrop-filter: blur(12px);
-    /* Force independent GPU composition layers for perfect flicker-free scale & blur transitions */
+    @apply bg-neutral-950/60 backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_0_rgba(0,0,0,0.37)];
+    -webkit-backdrop-filter: blur(16px);
+    /* GPU hardware acceleration for smooth 120 FPS transitions */
     transform: translate3d(0, 0, 0);
     backface-visibility: hidden;
-    perspective: 1000px;
-    will-change: transform, opacity;
+    position: relative;
+  }
+
+  /* Specular top light line on glass cards for luxury depth */
+  .glass-card::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 10%;
+    right: 10%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
+    pointer-events: none;
   }
 
   .glass-card-hover {
-    @apply hover:bg-white/10 hover:border-white/20 transition-[background-color,border-color] duration-500;
+    @apply hover:bg-neutral-900/80 hover:border-cyan-500/30 transition-all duration-500 hover:shadow-[0_0_25px_rgba(56,189,248,0.12)];
   }
 
   .text-gradient {
-    background-image: linear-gradient(135deg, #60a5fa, #a855f7, #22d3ee, #ec4899, #60a5fa);
+    background-image: linear-gradient(135deg, #38bdf8, #818cf8, #c084fc, #38bdf8);
     background-size: 300% 300%;
     @apply bg-clip-text text-transparent;
     animation: text-gradient-loop 12s ease-in-out infinite;
@@ -79,18 +90,18 @@ html.lenis, html.lenis body {
 
   .card-glow::before {
     content: '';
-    @apply absolute -inset-[2px] bg-gradient-to-br from-blue-500 via-purple-500 to-cyan-400 opacity-0 blur-xl transition-opacity duration-500 -z-10 rounded-[inherit];
+    @apply absolute -inset-[1px] bg-gradient-to-br from-cyan-500/40 via-blue-600/30 to-indigo-500/40 opacity-0 blur-lg transition-opacity duration-500 -z-10 rounded-[inherit];
     transform: translateZ(0);
     backface-visibility: hidden;
     will-change: opacity;
   }
 
   .card-glow:hover::before {
-    @apply opacity-40;
+    @apply opacity-60;
   }
 
   .card-glow:hover {
-    @apply border-white/30 shadow-[0_0_30px_rgba(59,130,246,0.2)];
+    @apply border-cyan-400/40 shadow-[0_0_35px_rgba(56,189,248,0.18)];
   }
 }
 
@@ -112,19 +123,21 @@ html.lenis, html.lenis body {
   background: #555;
 }
 
-/* Animated Background Gradient */
+/* Animated Background Gradient - Smooth GPU Radial gradient stops without heavy CPU/GPU filter blur */
 .bg-mesh {
   position: fixed;
   top: 0;
   left: 0;
-  width: 100%;
-  height: 100%;
+  width: 100vw;
+  height: 100vh;
   z-index: -1;
+  pointer-events: none;
   background: 
-    radial-gradient(circle at 0% 0%, rgba(59, 130, 246, 0.15) 0%, transparent 50%),
-    radial-gradient(circle at 100% 100%, rgba(168, 85, 247, 0.15) 0%, transparent 50%),
-    radial-gradient(circle at 50% 50%, rgba(6, 182, 212, 0.05) 0%, transparent 50%);
-  filter: blur(80px);
+    radial-gradient(circle at 10% 10%, rgba(59, 130, 246, 0.08) 0%, rgba(59, 130, 246, 0) 65%),
+    radial-gradient(circle at 90% 90%, rgba(168, 85, 247, 0.08) 0%, rgba(168, 85, 247, 0) 65%),
+    radial-gradient(circle at 50% 50%, rgba(6, 182, 212, 0.04) 0%, rgba(6, 182, 212, 0) 70%);
+  transform: translateZ(0);
+  will-change: transform;
 }
 
 @keyframes text-gradient-loop {

@@ -1,0 +1,127 @@
+<svg viewBox="0 0 500 500" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Soft Holographic Iridescent Fill Gradient -->
+    <linearGradient id="apGlowFill" x1="10%" y1="90%" x2="90%" y2="10%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.75" />
+      <stop offset="35%" stop-color="#60a5fa" stop-opacity="0.7" />
+      <stop offset="70%" stop-color="#c084fc" stop-opacity="0.75" />
+      <stop offset="100%" stop-color="#f472b6" stop-opacity="0.8" />
+    </linearGradient>
+
+    <!-- Glowing Neon Edge Stroke Gradient -->
+    <linearGradient id="apEdgeStroke" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#bae6fd" />
+      <stop offset="40%" stop-color="#e0e7ff" />
+      <stop offset="80%" stop-color="#fbcfe8" />
+      <stop offset="100%" stop-color="#ffffff" />
+    </linearGradient>
+
+    <!-- Multi-Layered Volumetric Glow Filter -->
+    <filter id="apVolumetricGlow" x="-50%" y="-50%" width="200%" height="200%" filterUnits="userSpaceOnUse">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blur1" />
+      <feGaussianBlur in="SourceGraphic" stdDeviation="12" result="blur2" />
+      <feGaussianBlur in="SourceGraphic" stdDeviation="28" result="blur3" />
+      <feMerge>
+        <feMergeNode in="blur3" />
+        <feMergeNode in="blur2" />
+        <feMergeNode in="blur1" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Ambient Background Glow Halo -->
+  <g filter="url(#apVolumetricGlow)" opacity="0.85">
+    <path 
+      d="M 110 360 
+         L 215 150 
+         H 280 
+         C 370 150, 420 180, 420 235 
+         C 420 290, 370 315, 290 315 
+         H 275 
+         V 360 
+         H 220 
+         V 315 
+         H 170 
+         L 150 360 
+         Z 
+         M 215 200 
+         L 185 270 
+         H 245 
+         Z 
+         M 275 195 
+         V 270 
+         H 320 
+         C 355 270, 370 255, 370 232 
+         C 370 210, 355 195, 320 195 
+         Z" 
+      fill="url(#apGlowFill)" 
+      stroke="url(#apEdgeStroke)" 
+      stroke-width="4"
+      stroke-linejoin="round"
+      fill-rule="evenodd"
+    />
+  </g>
+
+  <!-- High-Precision Crisp White Vector Core -->
+  <path 
+    d="M 110 360 
+       L 215 150 
+       H 280 
+       C 370 150, 420 180, 420 235 
+       C 420 290, 370 315, 290 315 
+       H 275 
+       V 360 
+       H 220 
+       V 315 
+       H 170 
+       L 150 360 
+       Z 
+       M 215 200 
+       L 185 270 
+       H 245 
+       Z 
+       M 275 195 
+       V 270 
+       H 320 
+       C 355 270, 370 255, 370 232 
+       C 370 210, 355 195, 320 195 
+       Z" 
+    fill="url(#apGlowFill)" 
+    stroke="#ffffff" 
+    stroke-width="2.5"
+    stroke-linejoin="round"
+    fill-rule="evenodd"
+  />
+
+  <!-- Starburst Lens Flares & Micro Sparkles -->
+  <!-- Bottom Left Leg Sparkle -->
+  <g transform="translate(110, 360)">
+    <path d="M 0 -22 L 0 22 M -22 0 L 22 0 M -12 -12 L 12 12 M -12 12 L 12 -12" stroke="#ffffff" stroke-width="2" opacity="0.95" />
+    <circle cx="0" cy="0" r="5" fill="#a5f3fc" />
+  </g>
+
+  <!-- Top Left Apex Sparkle -->
+  <g transform="translate(215, 150)">
+    <path d="M 0 -28 L 0 28 M -28 0 L 28 0 M -15 -15 L 15 15 M -15 15 L 15 -15" stroke="#ffffff" stroke-width="2.2" opacity="1" />
+    <circle cx="0" cy="0" r="6" fill="#ffffff" />
+  </g>
+
+  <!-- Outer Right Loop Sparkle -->
+  <g transform="translate(420, 235)">
+    <path d="M 0 -24 L 0 24 M -24 0 L 24 0 M -13 -13 L 13 13 M -13 13 L 13 -13" stroke="#ffffff" stroke-width="2" opacity="0.9" />
+    <circle cx="0" cy="0" r="5" fill="#fbcfe8" />
+  </g>
+
+  <!-- Bottom Right Stem Sparkle -->
+  <g transform="translate(275, 360)">
+    <path d="M 0 -20 L 0 20 M -20 0 L 20 0 M -10 -10 L 10 10 M -10 10 L 10 -10" stroke="#ffffff" stroke-width="1.8" opacity="0.85" />
+    <circle cx="0" cy="0" r="4.5" fill="#f472b6" />
+  </g>
+
+  <!-- Crossbar Junction Sparkle -->
+  <g transform="translate(170, 315)">
+    <path d="M 0 -16 L 0 16 M -16 0 L 16 0" stroke="#ffffff" stroke-width="1.5" opacity="0.8" />
+    <circle cx="0" cy="0" r="3.5" fill="#bae6fd" />
+  </g>
+</svg>

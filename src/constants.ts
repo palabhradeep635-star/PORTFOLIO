@@ -10,6 +10,7 @@ export const PROFILE = {
   linkedin: "https://www.linkedin.com/in/abhradeep-pal-14ab8637a/",
   hackerrank: "https://www.hackerrank.com/profile/25BAI70056",
   leetcode: "https://leetcode.com/u/abhradeep06/",
+  codeforces: "https://codeforces.com/profile/Abhradeep_06",
   actualGithub: "https://github.com/palabhradeep635-star"
 };
 
@@ -37,7 +38,7 @@ export const SKILLS = [
   {
     category: "Engineering Principles",
     icon: Code2,
-    items: ["Git / GitHub versioning", "O(N) Complexity Optimization", "Object-Oriented Programming", "System Debugging", "Linux Environments", "Data Structures"]
+    items: ["Git / GitHub versioning", "Object-Oriented Programming", "System Debugging", "Linux Environments", "Data Structures"]
   }
 ];
 
