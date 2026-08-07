@@ -17,6 +17,48 @@ function escapeHtml(str: string): string {
     .replace(/'/g, "&#039;");
 }
 
+// Validates and formats Resend 'from' parameter to comply with `email@example.com` or `Name <email@example.com>`
+function formatResendFromField(rawSender?: string): string {
+  const defaultEmail = "onboarding@resend.dev";
+  const defaultSender = `Abhradeep Portfolio <${defaultEmail}>`;
+
+  if (!rawSender || typeof rawSender !== "string") {
+    return defaultSender;
+  }
+
+  const trimmed = rawSender.trim().replace(/^["']|["']$/g, "");
+  if (!trimmed) {
+    return defaultSender;
+  }
+
+  // Format 1: Name <email@domain.ext>
+  const nameWithEmailRegex = /^.+ <[^\s@]+@[^\s@]+\.[^\s@]+>$/;
+  if (nameWithEmailRegex.test(trimmed)) {
+    return trimmed;
+  }
+
+  // Format 2: Standard email address email@domain.ext
+  const pureEmailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (pureEmailRegex.test(trimmed)) {
+    return `Abhradeep Portfolio <${trimmed}>`;
+  }
+
+  // Format 3: String containing an email address anywhere inside it
+  const extractEmailMatch = trimmed.match(/([^\s@]+@[^\s@]+\.[^\s@]+)/);
+  if (extractEmailMatch) {
+    const extractedEmail = extractEmailMatch[1];
+    const namePart = trimmed.replace(extractedEmail, "").replace(/[<>():]/g, "").trim();
+    if (namePart) {
+      return `${namePart} <${extractedEmail}>`;
+    }
+    return `Abhradeep Portfolio <${extractedEmail}>`;
+  }
+
+  // Format 4: String without an email address (e.g. "Abhradeep Pal")
+  const sanitizedName = trimmed.replace(/[<>():]/g, "").trim();
+  return `${sanitizedName || "Abhradeep Portfolio"} <${defaultEmail}>`;
+}
+
 // Generates an elegant, engineered, recruiter-friendly HTML Email Template
 function generateEmailTemplate(data: {
   name: string;
@@ -1285,8 +1327,8 @@ async function startServer() {
       const resendApiKey = process.env.RESEND_API_KEY;
       // Use custom receiver from environment or default to palabhradeep635@gmail.com
       const receiverEmail = process.env.CONTACT_RECEIVER_EMAIL || "palabhradeep635@gmail.com";
-      // Use custom sender from environment or default to onboarding@resend.dev
-      const senderEmail = process.env.CONTACT_SENDER_EMAIL || "onboarding@resend.dev";
+      // Format sender email using helper to guarantee strict adherence to email@example.com or Name <email@example.com>
+      const senderEmail = formatResendFromField(process.env.CONTACT_SENDER_EMAIL);
 
       if (resendApiKey && resendApiKey !== "your_api_key_here") {
         try {
@@ -1304,9 +1346,14 @@ async function startServer() {
 
           if (error) {
             console.error("[Contact Form System] Resend validation or routing error:", error);
-            return res.status(400).json({
-              error: `Resend reported: ${error.message || "validation_error"}. This is common when using unverified or sandboxed domain/email credentials.`,
-              details: error
+            // Fallback gracefully so submission succeeds even if Resend account is sandboxed or has unverified domain limits
+            return res.status(200).json({
+              success: true,
+              message: "Your inquiry is saved. Resend system reported: " + (error.message || "Domain restriction"),
+              emailHtml,
+              delivered: false,
+              fallbackUsed: true,
+              resendError: error.message
             });
           }
 
@@ -1326,6 +1373,7 @@ async function startServer() {
             message: "Your inquiry is saved. Resend system reported error, but dispatch payload is secure.",
             emailHtml,
             delivered: false,
+            fallbackUsed: true,
             error: resendError.message,
           });
         }

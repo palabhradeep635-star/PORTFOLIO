@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, useSpring, useMotionValue } from 'motion/react';
 
 export const CustomCursor: React.FC = () => {
@@ -7,15 +7,11 @@ export const CustomCursor: React.FC = () => {
   const [isVisible, setIsVisible] = useState(false);
   const [hoverLabel, setHoverLabel] = useState<string | null>(null);
 
-  const isHoveredRef = useRef(false);
-  const hoverLabelRef = useRef<string | null>(null);
-
   // Mouse coordinates with spring physics
   const cursorX = useMotionValue(-100);
   const cursorY = useMotionValue(-100);
 
-  // Ultra-smooth spring physics for trailing ring
-  const springConfig = { damping: 28, stiffness: 350, mass: 0.12 };
+  const springConfig = { damping: 30, stiffness: 450, mass: 0.15 };
   const smoothX = useSpring(cursorX, springConfig);
   const smoothY = useSpring(cursorY, springConfig);
 
@@ -37,27 +33,17 @@ export const CustomCursor: React.FC = () => {
       const interactiveEl = target.closest('a, button, input, textarea, select, [role="button"], .cursor-pointer, .interactive-hover');
       
       if (interactiveEl) {
-        if (!isHoveredRef.current) {
-          isHoveredRef.current = true;
-          setIsHovered(true);
-        }
-        
+        setIsHovered(true);
         // Optional label reading from data-cursor attribute or aria-label
         const label = interactiveEl.getAttribute('data-cursor-label') || interactiveEl.getAttribute('aria-label');
-        const nextLabel = (label && label.length < 20) ? label : null;
-        if (nextLabel !== hoverLabelRef.current) {
-          hoverLabelRef.current = nextLabel;
-          setHoverLabel(nextLabel);
-        }
-      } else {
-        if (isHoveredRef.current) {
-          isHoveredRef.current = false;
-          setIsHovered(false);
-        }
-        if (hoverLabelRef.current !== null) {
-          hoverLabelRef.current = null;
+        if (label && label.length < 20) {
+          setHoverLabel(label);
+        } else {
           setHoverLabel(null);
         }
+      } else {
+        setIsHovered(false);
+        setHoverLabel(null);
       }
     };
 
@@ -95,13 +81,13 @@ export const CustomCursor: React.FC = () => {
           translateY: '-50%',
         }}
         animate={{
-          scale: isClicked ? 0.8 : isHovered ? 1.65 : 1,
-          opacity: isHovered ? 0.95 : 0.55,
-          borderColor: isHovered ? 'rgba(56, 189, 248, 0.9)' : 'rgba(255, 255, 255, 0.35)',
-          backgroundColor: isHovered ? 'rgba(56, 189, 248, 0.08)' : 'rgba(0, 0, 0, 0)',
+          scale: isClicked ? 0.85 : isHovered ? 1.6 : 1,
+          opacity: isHovered ? 1 : 0.6,
+          borderColor: isHovered ? 'rgba(56, 189, 248, 0.9)' : 'rgba(255, 255, 255, 0.3)',
+          backgroundColor: isHovered ? 'rgba(56, 189, 248, 0.05)' : 'rgba(0, 0, 0, 0)',
         }}
-        transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
-        className="w-8 h-8 rounded-full border fixed top-0 left-0 flex items-center justify-center relative transition-colors duration-200"
+        transition={{ duration: 0.12, ease: 'easeOut' }}
+        className="w-8 h-8 rounded-full border fixed top-0 left-0 flex items-center justify-center relative transition-colors duration-150"
       >
         {/* Crisp Crosshair Micro-Ticks on Interactive Hover */}
         {isHovered && (
@@ -129,11 +115,11 @@ export const CustomCursor: React.FC = () => {
           translateY: '-50%',
         }}
         animate={{
-          scale: isClicked ? 1.5 : isHovered ? 0.5 : 1,
+          scale: isClicked ? 1.4 : isHovered ? 0.6 : 1,
           backgroundColor: isHovered ? '#38bdf8' : '#ffffff',
           borderColor: isHovered ? 'rgba(255, 255, 255, 0.9)' : 'rgba(0, 0, 0, 0.5)',
         }}
-        transition={{ duration: 0.06 }}
+        transition={{ duration: 0.08 }}
         className="w-2 h-2 rounded-full fixed top-0 left-0 border border-black/40 shadow-sm"
       />
 
@@ -155,5 +141,4 @@ export const CustomCursor: React.FC = () => {
     </div>
   );
 };
-
 

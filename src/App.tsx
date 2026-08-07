@@ -4013,17 +4013,32 @@ export default function App() {
   const [dispatchDetails, setDispatchDetails] = useState<{ delivered?: boolean; fallbackUsed?: boolean } | null>(null);
   const [activeCinematic, setActiveCinematic] = useState(0);
 
-  const [h3MousePos, setH3MousePos] = useState({ x: 0, y: 0 });
-  const [isH3Hovered, setIsH3Hovered] = useState(false);
   const h3Ref = useRef<HTMLHeadingElement>(null);
+  const h3RafRef = useRef<number | null>(null);
 
   const handleH3MouseMove = (e: React.MouseEvent<HTMLHeadingElement>) => {
-    if (!h3Ref.current) return;
-    const rect = h3Ref.current.getBoundingClientRect();
-    setH3MousePos({
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
+    const el = e.currentTarget;
+    const clientX = e.clientX;
+    const clientY = e.clientY;
+    if (h3RafRef.current !== null) {
+      cancelAnimationFrame(h3RafRef.current);
+    }
+    h3RafRef.current = requestAnimationFrame(() => {
+      const rect = el.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      el.style.backgroundImage = `radial-gradient(circle 90px at ${x}px ${y}px, rgb(34, 211, 238) 0%, rgb(129, 140, 248) 45%, rgb(224, 231, 255) 80%, rgb(255, 255, 255) 100%)`;
+      el.style.webkitBackgroundClip = 'text';
+      el.style.backgroundClip = 'text';
     });
+  };
+
+  const handleH3MouseLeave = (e: React.MouseEvent<HTMLHeadingElement>) => {
+    if (h3RafRef.current !== null) {
+      cancelAnimationFrame(h3RafRef.current);
+    }
+    const el = e.currentTarget;
+    el.style.backgroundImage = '';
   };
 
   // Auto transition the cinematic teaser slides
@@ -4949,8 +4964,9 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
                     initial={{ opacity: 0, y: 30, filter: "blur(15px)", scale: 0.98 }}
                     animate={{ opacity: 1, y: 0, filter: "blur(0px)", scale: 1 }}
                     exit={{ opacity: 0, y: -30, filter: "blur(10px)", scale: 0.98 }}
-                    transition={{ duration: 0.8, ease: "easeInOut" }}
-                    className="relative flex flex-col items-center justify-center text-center cursor-pointer py-4"
+                    whileHover={{ scale: 1.025, y: -3 }}
+                    transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                    className="relative group flex flex-col items-center justify-center text-center cursor-pointer py-4 transition-all duration-500 ease-out"
                     onClick={() => setActiveCinematic(1)}
                   >
                     {/* Soft, slow pulse glowing element */}
@@ -4964,30 +4980,25 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
                         repeat: Infinity,
                         ease: "easeInOut"
                       }}
-                      className="absolute inset-0 bg-gradient-to-tr from-blue-500/10 via-purple-500/5 to-indigo-500/10 blur-[80px] pointer-events-none rounded-full -m-10" 
+                      className="absolute inset-0 bg-gradient-to-tr from-blue-500/15 via-purple-500/10 to-indigo-500/15 blur-[80px] pointer-events-none rounded-full -m-10 group-hover:opacity-90 group-hover:scale-125 transition-all duration-700 ease-out" 
                     />
                     
-                    <span className="text-[10px] sm:text-xs tracking-[0.45em] font-mono uppercase text-white/60 mb-5 relative z-10 block">
+                    <span className="text-[10px] sm:text-xs tracking-[0.45em] font-mono uppercase text-white/60 mb-5 relative z-10 block group-hover:text-blue-300 transition-colors duration-500">
                       Stay tuned.
                     </span>
                     
                     <h3 
                       ref={h3Ref}
                       onMouseMove={handleH3MouseMove}
-                      onMouseEnter={() => setIsH3Hovered(true)}
-                      onMouseLeave={() => setIsH3Hovered(false)}
-                      className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-medium font-space tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white via-indigo-100 to-blue-200 relative z-10 leading-tight cursor-default select-none transition-all duration-300"
-                      style={isH3Hovered ? {
-                        backgroundImage: `radial-gradient(circle 35px at ${h3MousePos.x}px ${h3MousePos.y}px, rgb(34, 211, 238) 0%, rgb(129, 140, 248) 50%, rgb(224, 231, 255) 85%, rgb(255, 255, 255) 100%)`,
-                        WebkitBackgroundClip: 'text',
-                        backgroundClip: 'text',
-                      } : {}}
+                      onMouseEnter={handleH3MouseMove}
+                      onMouseLeave={handleH3MouseLeave}
+                      className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-medium font-space tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white via-indigo-100 to-blue-200 relative z-10 leading-tight cursor-default select-none group-hover:drop-shadow-[0_0_25px_rgba(99,102,241,0.35)]"
                     >
                       The next chapter is already in motion.
                     </h3>
                     
                     {/* Minimal elegant indicator */}
-                    <div className="mt-8 h-[1px] w-12 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+                    <div className="mt-8 h-[1px] w-12 bg-gradient-to-r from-transparent via-white/10 to-transparent group-hover:w-20 group-hover:via-blue-400/50 transition-all duration-500 ease-out" />
                   </motion.div>
                 ) : (
                   <motion.div
@@ -4995,14 +5006,15 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
                     initial={{ opacity: 0, y: 30, filter: "blur(15px)", scale: 0.98 }}
                     animate={{ opacity: 1, y: 0, filter: "blur(0px)", scale: 1 }}
                     exit={{ opacity: 0, y: -30, filter: "blur(10px)", scale: 0.98 }}
-                    transition={{ duration: 0.8, ease: "easeInOut" }}
-                    className="relative group flex flex-col items-center justify-center text-center cursor-pointer py-4"
+                    whileHover={{ scale: 1.025, y: -3 }}
+                    transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                    className="relative group flex flex-col items-center justify-center text-center cursor-pointer py-4 transition-all duration-500 ease-out"
                     onClick={() => setActiveCinematic(0)}
                   >
                     {/* Very smooth epic glowing element beneath/behind */}
-                    <div className="absolute inset-0 -m-12 bg-gradient-to-r from-blue-500/10 via-purple-500/5 to-pink-500/10 blur-[60px] opacity-40 group-hover:opacity-80 group-hover:scale-110 transition-all duration-1000 rounded-full pointer-events-none" />
+                    <div className="absolute inset-0 -m-12 bg-gradient-to-r from-blue-500/10 via-purple-500/5 to-pink-500/10 blur-[60px] opacity-40 group-hover:opacity-90 group-hover:scale-125 transition-all duration-700 ease-out rounded-full pointer-events-none" />
                     
-                    <blockquote className="text-white/85 font-kosmos text-[12px] sm:text-base md:text-xl lg:text-2xl xl:text-3xl 2xl:text-4xl font-normal tracking-[0.16em] sm:tracking-[0.22em] leading-relaxed uppercase select-text">
+                    <blockquote className="text-white/85 group-hover:text-white group-hover:drop-shadow-[0_0_20px_rgba(168,85,247,0.35)] transition-all duration-500 ease-out font-kosmos text-[12px] sm:text-base md:text-xl lg:text-2xl xl:text-3xl 2xl:text-4xl font-normal tracking-[0.16em] sm:tracking-[0.22em] leading-relaxed uppercase select-text">
                       IF YOU ARE DREAMING,<br />
                       MAKE SURE YOU DREAM BIG.
                     </blockquote>
@@ -5018,7 +5030,7 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
-                        className="text-[10px] sm:text-[11px] md:text-xs lg:text-sm tracking-[0.5em] font-mono uppercase bg-gradient-to-r from-blue-400 via-indigo-300 to-purple-400 bg-clip-text text-transparent opacity-75 font-extrabold select-text group-hover:opacity-100 hover:opacity-100 hover:text-blue-300 transition-all duration-500 cursor-pointer"
+                        className="text-[10px] sm:text-[11px] md:text-xs lg:text-sm tracking-[0.5em] font-mono uppercase bg-gradient-to-r from-blue-400 via-indigo-300 to-purple-400 bg-clip-text text-transparent opacity-75 font-extrabold select-text group-hover:opacity-100 hover:opacity-100 hover:text-blue-300 group-hover:scale-105 transition-all duration-500 ease-out cursor-pointer"
                       >
                         — KARAN AUJLA —
                       </a>
