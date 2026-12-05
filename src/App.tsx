@@ -1241,7 +1241,7 @@ const Navbar = () => {
           </motion.a>
 
           {/* Desktop Nav */}
-          <div className="hidden lg:flex items-center gap-8">
+          <div className="hidden lg:flex items-center gap-3 xl:gap-5">
             {navLinks.map((link, i) => (
               <motion.a 
                 key={link.name} 
@@ -1267,6 +1267,7 @@ const Navbar = () => {
                 <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-0 h-[2px] rounded bg-gradient-to-r from-blue-400 to-cyan-400 transition-all duration-300 group-hover:w-full" />
               </motion.a>
             ))}
+            <WrappedLink />
             <motion.button 
               onClick={downloadResumePDF}
               initial={{ opacity: 0, scale: 0.8 }}
@@ -1304,6 +1305,7 @@ const Navbar = () => {
 
           {/* Right Action buttons for Mobile/Tablet */}
           <div className="flex items-center gap-3 lg:hidden">
+            <WrappedLink />
             {/* GET IN TOUCH button inside the pill for tablet devices in portrait/landscape mode */}
             <motion.a 
               href="#contact" 
@@ -4414,6 +4416,7 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
               <span>DOWNLOAD RESUME PDF</span>
             </motion.button>
             
+            <WrappedLink hero />
             <div className="flex items-center gap-6 px-4">
               {[
                 { icon: Github, href: PROFILE.actualGithub, title: "GitHub" },
@@ -5114,4 +5117,11 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
       </AnimatePresence>
     </div>
   );
+}
+
+function WrappedLink({hero=false}:{hero?:boolean}) {
+  const [active,setActive]=useState(()=>Date.now()<Date.parse('2027-01-05T00:00:00+05:30'));
+  useEffect(()=>{const timer=window.setInterval(()=>setActive(Date.now()<Date.parse('2027-01-05T00:00:00+05:30')),60000);return ()=>clearInterval(timer)},[]);
+  if(!active)return null;
+  return <a className={'career-wrapped-link'+(hero?' career-wrapped-hero':'')} href="/wrapped/2026/index.html" aria-label="Explore Career Wrapped 2026"><span className="career-wrapped-mark" aria-hidden="true">✳</span><span>2026<span className="career-wrapped-word">WRAPPED</span></span><span aria-hidden="true">↗</span></a>;
 }
