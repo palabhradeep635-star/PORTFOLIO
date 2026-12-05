@@ -19,6 +19,19 @@
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   
+<style>
+#wrapped-entry{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;overflow:hidden;background:#b7a0ff;color:#25213d;isolation:isolate;clip-path:circle(0 at var(--entry-x) var(--entry-y));animation:wrapped-open .65s cubic-bezier(.76,0,.24,1) forwards}
+#wrapped-entry:before,#wrapped-entry:after{content:"";position:absolute;z-index:-1;width:140vmax;height:35vmax;border-radius:50%;transform:rotate(-24deg) translateX(-100%);background:#d8f65b;animation:wrapped-band .85s cubic-bezier(.22,1,.36,1) forwards}
+#wrapped-entry:after{background:#ff86b4;transform:rotate(25deg) translateX(100%);animation-name:wrapped-band-two}
+#wrapped-entry .entry-brand{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;animation:wrapped-type .65s .12s both cubic-bezier(.22,1,.36,1)}
+#wrapped-entry img{width:64px;height:64px;object-fit:contain}#wrapped-entry strong{font:900 italic clamp(32px,8vw,110px)/.95 system-ui;letter-spacing:-.08em}#wrapped-entry small{font:600 12px system-ui;letter-spacing:.15em;text-transform:uppercase}
+@keyframes wrapped-open{to{clip-path:circle(150vmax at var(--entry-x) var(--entry-y))}}
+@keyframes wrapped-band{to{transform:rotate(-24deg) translate(15%,-55%)}}
+@keyframes wrapped-band-two{to{transform:rotate(25deg) translate(10%,75%)}}
+@keyframes wrapped-type{from{opacity:0;transform:translateY(30px) scale(.9)}to{opacity:1;transform:none}}
+</style><script>
+(()=>{let busy=false;document.addEventListener('click',e=>{const a=e.target instanceof Element?e.target.closest('a.career-wrapped-link'):null;if(!a||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||matchMedia('(prefers-reduced-motion: reduce)').matches)return;e.preventDefault();if(busy)return;busy=true;const r=a.getBoundingClientRect();const layer=document.createElement('div');layer.id='wrapped-entry';layer.setAttribute('role','status');layer.style.setProperty('--entry-x',r.left+r.width/2+'px');layer.style.setProperty('--entry-y',r.top+r.height/2+'px');layer.innerHTML='<div class="entry-brand"><img src="/APPLOGOV4.png" alt="AP"><strong>2026 WRAPPED</strong><small>A year in the making</small></div>';document.body.append(layer);const pre=document.createElement('link');pre.rel='prefetch';pre.href=a.href;document.head.append(pre);setTimeout(()=>location.assign(a.href),850);});window.addEventListener('pageshow',()=>{busy=false;document.getElementById('wrapped-entry')?.remove()})})();
+</script>
 </body>
 </html>
 
