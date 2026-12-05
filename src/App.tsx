@@ -39,7 +39,12 @@ import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { LeetCodeIcon, HackerRankIcon, CodeforcesIcon } from './components/PlatformIcons';
 import { CustomCursor } from './components/CustomCursor';
-import { downloadResumePDF } from './utils/generateResumePDF';
+const downloadResumePDF = () => {
+  void import('./utils/generateResumePDF').then(module => module.downloadResumePDF()).catch(error => {
+    console.error('Resume download failed:', error);
+    window.alert('Unable to download the resume. Please try again.');
+  });
+};
 import { GitHubTelemetry } from './components/GitHubTelemetry';
 import { TelemetryHeatmap, generateDefault365Days, HeatmapDay } from './components/TelemetryHeatmap';
 interface TypewriterOptions {
@@ -361,7 +366,7 @@ const ParticleBackground = ({
     let isLoopRunning = true;
 
     const wakeUp = () => {
-      if (!isLoopRunning) {
+      if (!isLoopRunning && !document.hidden) {
         isLoopRunning = true;
         animFrameId = requestAnimationFrame(render);
       }
@@ -1067,9 +1072,12 @@ const ParticleBackground = ({
       }
     };
 
-    render();
+    if (document.hidden) isLoopRunning = false;
+    else render();
 
     return () => {
+      isLoopRunning = false;
+      wakeUpRef.current = () => {};
       window.removeEventListener('resize', resize);
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('scroll', handleScroll);
@@ -4257,7 +4265,7 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
 
       const raf = (time: number) => {
         if (lenis) {
-          lenis.raf(time);
+          if (!document.hidden) lenis.raf(time);
         }
         rafId = requestAnimationFrame(raf);
       };
