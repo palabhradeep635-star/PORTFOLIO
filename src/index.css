@@ -182,3 +182,19 @@ html.lenis, html.lenis body {
 
 /* Use the existing custom pointer without a duplicate native cursor. */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) { body, body * { cursor: none !important; } body input, body textarea, body [contenteditable=true] { cursor: text !important; } }
+
+/* Cinematic V2: editorial rhythm, original colour and type system. */
+.story-chapter{border-top:1px solid rgba(255,255,255,.08);scroll-margin-top:80px}
+.story-heading{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,4fr);gap:clamp(20px,4vw,64px);align-items:start;margin-bottom:clamp(32px,6vw,84px)}
+.story-index{display:flex;flex-direction:column;gap:8px;padding-top:8px;color:#a5b4fc;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase}
+.story-index span:first-child{font-family:'Space Grotesk',sans-serif;font-size:clamp(32px,5vw,64px);line-height:1;color:#ffffff30;letter-spacing:-.07em}
+.story-heading-copy h2{font-size:clamp(32px,5vw,72px);font-weight:600;line-height:1.03;letter-spacing:-.055em;text-wrap:balance}
+.story-heading-copy p{max-width:60ch;color:#ffffffa0;font-size:clamp(13px,1.3vw,17px);line-height:1.7;margin-top:16px}
+.story-heading-copy:after{content:'';display:block;width:56px;height:2px;margin-top:24px;background:linear-gradient(90deg,#38bdf8,#a78bfa)}
+.story-chapter .glass-card{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(12,13,20,.88);box-shadow:none;border-color:#ffffff16}
+.story-chapter .glass-card:hover{border-color:#a5b4fc55}
+.story-hero h1{font-family:'Sora',sans-serif;letter-spacing:-.075em}
+.story-hero{padding-bottom:clamp(12px,3vw,48px)}
+.story-chapter:nth-of-type(even){background:linear-gradient(110deg,#10121b66,transparent 75%)}
+@media(max-width:640px){.story-heading{grid-template-columns:1fr;gap:14px}.story-index{flex-direction:row;align-items:center}.story-index span:first-child{font-size:28px}.story-chapter{scroll-margin-top:65px}}
+@media(prefers-reduced-motion:reduce){.story-chapter *, .story-hero *{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
