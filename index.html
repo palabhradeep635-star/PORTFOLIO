@@ -18,7 +18,17 @@
   <body>
     <div id="root"></div>
     <script src="/ap-transition.js"></script>
-    <script type="module" src="/src/main.tsx"></script>
+    <script>
+(function(){
+ var root=document.getElementById('root');
+ function recover(reason){if(location.pathname!='/fallback.html')location.replace('/fallback.html?reason='+reason);}
+ if(location.pathname!=='/' && location.pathname!=='/index.html'){recover('not-found');return;}
+ window.addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='SCRIPT'&&t.type==='module'&&!root.childElementCount)recover('load');},true);
+ window.addEventListener('vite:preloadError',function(e){if(!root.childElementCount){e.preventDefault();recover('load');}});
+ window.addEventListener('load',function(){setTimeout(function(){if(!root.childElementCount)recover('load');},15000);},{once:true});
+})();
+</script>
+<script type="module" src="/src/main.tsx"></script>
   
 </body>
 </html>
