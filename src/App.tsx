@@ -264,9 +264,10 @@ const ScrollNavigator = () => {
 };
 
 const ScrollReveal = ({ children, delay = 0, yOffset = 15, xOffset = 0, duration = 0.65, className }: { children: React.ReactNode, delay?: number, yOffset?: number, xOffset?: number, duration?: number, className?: string }) => {
+  const reduced = useReducedMotion();
   return (
     <motion.div
-      initial={{ opacity: 0, y: yOffset, x: xOffset }}
+      initial={reduced ? false : { opacity: 0, y: yOffset, x: xOffset }}
       whileInView={{ opacity: 1, y: 0, x: 0 }}
       viewport={{ once: true, margin: "-20px" }}
       transition={{ 
@@ -1434,6 +1435,7 @@ const Section = ({ id, title, subtitle, children, className }: { id: string, tit
   const bgY = useTransform(scrollYProgress, [0, 1], [-45, 45]);
   const bgY2 = useTransform(scrollYProgress, [0, 1], [45, -45]);
   const reduced = useReducedMotion();
+  const chapter: Record<string,string> = {about:"Where it began",evolution:"Learning by building",skills:"Tools of the craft",dsa:"Thinking in algorithms",projects:"Ideas made real",education:"The foundation",contact:"What comes next"};
   const entrance = id === "projects" ? {opacity:0,x:-24} : id === "skills" ? {opacity:0,scale:.98} : id === "education" ? {opacity:0,x:24} : id === "contact" ? {opacity:0,y:12} : {opacity:0,y:20};
 
   return (
@@ -1484,10 +1486,10 @@ const Section = ({ id, title, subtitle, children, className }: { id: string, tit
               <span className="font-mono text-[9px] text-cyan-400 border border-cyan-500/20 px-2 py-0.5 rounded bg-cyan-950/10 tracking-[0.2em] uppercase font-semibold">
                 SEC_{id === "about" ? "01" : id === "evolution" ? "02" : id === "skills" ? "03" : id === "dsa" ? "04" : id === "projects" ? "05" : id === "education" ? "06" : id === "contact" ? "07" : "00"}
               </span>
-              <span className="text-[10px] font-mono uppercase tracking-[0.3em] text-white/40">{id}</span>
+              <span className="text-[10px] font-mono uppercase tracking-[0.3em] text-white/40">{chapter[id] || id}</span>
             </div>
             
-            <motion.h2 
+            <motion.h2 initial={reduced ? false : {opacity:0,y:14}} whileInView={{opacity:1,y:0}} viewport={{once:true}} transition={{duration:.7,delay:.12}} 
               className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white uppercase font-space"
             >
               {title}
@@ -3115,89 +3117,15 @@ function PortfolioApp() {
   }, [toastMessage]);
 
   const handleFormSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    setSubmitError(null);
-    setDispatchDetails(null);
-    
-    // Clean whitespace for secure validation
-    const nameTrim = formState.name.trim();
-    const emailTrim = formState.email.trim();
-    const messageTrim = formState.message.trim();
-
-    if (!nameTrim) {
-      setSubmitError("Sender full name is required and cannot be empty.");
-      setIsSubmitting(false);
-      setToastMessage("Validation check failed.");
-      return;
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailTrim || !emailRegex.test(emailTrim)) {
-      setSubmitError("A valid email address containing a domain (e.g. name@domain.com) is required.");
-      setIsSubmitting(false);
-      setToastMessage("Validation check failed.");
-      return;
-    }
-
-    if (!messageTrim || messageTrim.length < 10) {
-      setSubmitError("Inquiry message is too short. Please specify at least 10 characters to ensure clear context.");
-      setIsSubmitting(false);
-      setToastMessage("Validation check failed.");
-      return;
-    }
-    
-    try {
-      const response = await fetch('/api/contact', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: nameTrim,
-          email: emailTrim,
-          subject: formState.subject ? formState.subject.trim() : "",
-          message: messageTrim,
-          timestamp: new Date().toUTCString()
-        })
-      });
-      
-      const responseText = await response.text();
-      let result: any = {};
-      try {
-        result = JSON.parse(responseText);
-      } catch (parseErr) {
-        console.warn("[Form Submit] Response is not valid JSON:", responseText);
-        const isStandaloneVite = window.location.port === "5173";
-        if (isStandaloneVite) {
-          throw new Error("The API endpoint was not found because you are likely running the Vite frontend server standalone (port 5173). Please start the full-stack server using 'npm run dev' which binds the unified Express backend & Vite frontend on port 3000.");
-        } else if (response.status === 404) {
-          throw new Error("The portfolio API endpoint was not found (404). Please ensure the custom Express server is active and running on port 3000.");
-        } else {
-          throw new Error(`The collaboration gateway returned an invalid non-JSON response (Status: ${response.status}). This usually indicates a server error or an unconfigured API route. Please use the copy option below to back up your inquiry.`);
-        }
-      }
-      
-      if (!response.ok) {
-        throw new Error(result.error || 'The collaboration gateway returned a connection fault.');
-      }
-      
-      setIsSubmitted(true);
-      setDispatchDetails({
-        delivered: result.delivered,
-        fallbackUsed: result.fallbackUsed
-      });
-      setToastMessage("Pristine collaboration dispatch delivered!");
-    } catch (err: any) {
-      console.error("[Form Submit Error]", err);
-      setSubmitError(err.message || 'An unexpected failure occurred while routing your message.');
-      setToastMessage("Communication dispatch failure.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const copyToClipboard = () => {
+ e.preventDefault(); if(isSubmitting)return; setIsSubmitting(true);setSubmitError(null);
+ try {const response=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(formState),signal:AbortSignal.timeout(12000)});
+ const result=await response.json();if(!response.ok||result.delivered!==true)throw new Error('Direct sending is unavailable. You can still open your email app below.');
+ setDispatchDetails({delivered:true});setIsSubmitted(true);
+ }catch{setSubmitError('Direct sending is unavailable. Your message is preserved — use the email option below.');}finally{setIsSubmitting(false);}
+ };
+ const emailDraft = 'mailto:'+PROFILE.email+'?subject='+encodeURIComponent(formState.subject||'Portfolio inquiry')+'&body='+encodeURIComponent(formState.message+'\n\n'+formState.name+'\n'+formState.email);
+ 
+ const copyToClipboard = () => {
     const text = `===========================================
 ABHRADEEP PAL PORTFOLIO DISPATCH SYSTEM
 ===========================================
@@ -3790,7 +3718,7 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
       </Section>
 
       {/* Contact Section updated with requested professional placeholders */}
-      <Section id="contact" title="Initiate Contact" subtitle="Available for collaborations, academic projects, and industry internships.">
+      <Section id="contact" title="Initiate Contact" subtitle="The next chapter starts with a conversation.">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16">
           <div className="lg:col-span-5 space-y-6 sm:space-y-8">
             <ScrollReveal delay={0} yOffset={25}>
@@ -3905,7 +3833,7 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
                     >
                       <AlertCircle size={16} className="shrink-0 mt-0.5" />
                       <div>
-                        <span className="font-semibold font-mono text-[9px] uppercase tracking-wider block mb-0.5">Gateway Link Fault</span>
+                        <span className="font-semibold font-mono text-[9px] uppercase tracking-wider block mb-0.5">Unable to send</span>
                         {submitError}
                       </div>
                     </motion.div>
@@ -3923,10 +3851,11 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
                     ) : (
                       <>
                         <Zap size={14} className="animate-pulse" />
-                        DISPATCH SECURE TRANSMISSION
+                        SEND MESSAGE
                       </>
                     )}
                   </motion.button>
+                  <a href={emailDraft} className="block text-center text-sm text-cyan-300 underline underline-offset-4">Open in email app</a>
                 </motion.form>
               ) : (
                 <motion.div 
@@ -3950,34 +3879,10 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
                   </div>
 
                   <div className="space-y-2">
-                    <h4 className="text-xl font-bold tracking-tight text-white font-sans">DISPATCH COMMITTED</h4>
+                    <h4 className="text-xl font-bold tracking-tight text-white font-sans">Message sent</h4>
                     <p className="text-xs font-light text-white/55 max-w-md mx-auto leading-relaxed">
-                      Your collaboration query has been dynamically structured into a professional HTML email envelope and routed successfully.
+                      Your message has been accepted by the email service. Thank you for reaching out.
                     </p>
-                  </div>
-
-                  {/* Telemetry metadata block representing engineered delivery */}
-                  <div className="p-5 bg-black/40 border border-white/5 rounded-xl text-left space-y-3 font-mono text-[9.5px] max-w-md mx-auto text-white/45">
-                    <div className="flex justify-between border-b border-white/5 pb-1 text-cyan-400">
-                      <span>SECURE TRANSMISSION RECEIPT</span>
-                      <span>[STATUS: DELIVERED]</span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1">
-                      <span className="text-white/25">ENVELOPE TYPE:</span>
-                      <span className="col-span-2 text-white/80">HTML Structured Template</span>
-                      
-                      <span className="text-white/25">ROUTING GATE:</span>
-                      <span className="col-span-2 text-white/80">
-                        {dispatchDetails?.delivered ? "Resend API Transport" : "Express Payload Compiler"}
-                      </span>
-                      
-                      <span className="text-white/25">STATUS:</span>
-                      <span className="col-span-2 text-blue-400 font-bold">
-                        {dispatchDetails?.delivered 
-                          ? "INBOX_COMPLETED_PASS" 
-                          : "CONSOLE_LOG_DELIVERY_SIMULATED"}
-                      </span>
-                    </div>
                   </div>
 
                   <div className="flex flex-col sm:flex-row gap-4 justify-center items-center max-w-sm mx-auto pt-4">
