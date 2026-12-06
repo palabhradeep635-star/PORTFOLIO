@@ -39,7 +39,7 @@ import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { LeetCodeIcon, HackerRankIcon, CodeforcesIcon } from './components/PlatformIcons';
 import { CustomCursor } from './components/CustomCursor';
-import { downloadResumePDF } from './utils/generateResumePDF';
+const downloadResumePDF = () => { void import('./utils/generateResumePDF').then(m=>m.downloadResumePDF()).catch(()=>window.alert('Resume temporarily unavailable. Please try again.')); };
 import type { HeatmapDay } from './components/TelemetryHeatmap';
 interface TypewriterOptions {
   strings: string[];
@@ -360,7 +360,7 @@ const ParticleBackground = ({
     let isLoopRunning = true;
 
     const wakeUp = () => {
-      if (!isLoopRunning) {
+      if (!isLoopRunning && !document.hidden) {
         isLoopRunning = true;
         animFrameId = requestAnimationFrame(render);
       }
@@ -1406,125 +1406,16 @@ const Navbar = () => {
 };
 
 const Section = ({ id, title, subtitle, children, className }: { id: string, title: string, subtitle?: string, children: React.ReactNode, className?: string }) => {
-  const sectionRef = useRef(null);
-  const [pulseActive, setPulseActive] = useState(false);
-
-  useEffect(() => {
-    let timer: NodeJS.Timeout;
-    const handleNavClick = (e: Event) => {
-      const customEvent = e as CustomEvent<{ sectionId: string }>;
-      if (customEvent.detail && customEvent.detail.sectionId === id) {
-        setPulseActive(true);
-        clearTimeout(timer);
-        timer = setTimeout(() => setPulseActive(false), 2000);
-      }
-    };
-    window.addEventListener('nav-section-click', handleNavClick);
-    return () => {
-      window.removeEventListener('nav-section-click', handleNavClick);
-      clearTimeout(timer);
-    };
-  }, [id]);
-
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start end", "end start"]
-  });
-
-  const bgY = useTransform(scrollYProgress, [0, 1], [-45, 45]);
-  const bgY2 = useTransform(scrollYProgress, [0, 1], [45, -45]);
-  const contentY = useTransform(scrollYProgress, [0, 1], [15, -15]);
-
-  return (
-    <section id={id} ref={sectionRef} className={cn("py-16 sm:py-24 px-4 sm:px-6 relative overflow-hidden transition-all duration-1000", className)}>
-      {/* Gentle, glowing parallax backing node 1 (Bottom Right) */}
-      <motion.div 
-        style={{ y: bgY }}
-        animate={{
-          scale: pulseActive ? [1, 1.3, 1] : 1,
-          opacity: pulseActive ? [0.35, 0.8, 0.35] : 0.35,
-          backgroundColor: pulseActive ? "rgba(34, 211, 238, 0.15)" : "rgba(59, 130, 246, 0.05)"
-        }}
-        transition={{ duration: 1.8, ease: "easeInOut" }}
-        className="absolute -right-48 -bottom-48 w-96 h-96 rounded-full blur-[90px] pointer-events-none" 
-      />
-
-      {/* Gentle, glowing parallax backing node 2 (Top Left) */}
-      <motion.div 
-        style={{ y: bgY2 }}
-        animate={{
-          opacity: pulseActive ? [0.25, 0.65, 0.25] : 0.25,
-          backgroundColor: pulseActive ? "rgba(192, 132, 252, 0.12)" : "rgba(168, 85, 247, 0.03)"
-        }}
-        transition={{ duration: 1.8, ease: "easeInOut" }}
-        className="absolute -left-48 -top-48 w-96 h-96 rounded-full blur-[90px] pointer-events-none" 
-      />
-
-      {/* Dynamic left border beam trace on click */}
-      <motion.div
-        animate={{
-          opacity: pulseActive ? [0, 0.85, 0] : 0,
-          scaleY: pulseActive ? [0.1, 1, 0.1] : 0.1,
-        }}
-        transition={{ duration: 1.8, ease: "easeInOut" }}
-        className="absolute left-0 top-0 bottom-0 w-[3px] bg-gradient-to-b from-cyan-400 via-blue-500 to-purple-600 pointer-events-none origin-top"
-      />
-
-      <motion.div style={{ y: contentY }} className="max-w-7xl mx-auto relative z-10">
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-20px" }}
-          transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-          className="mb-12 sm:mb-16 section-header border-b border-white/[0.04] pb-6 sm:pb-8 flex flex-col md:flex-row md:items-end justify-between gap-6"
-        >
-          <div className="space-y-3 max-w-3xl">
-            <div className="flex items-center gap-3">
-              <span className="font-mono text-[9px] text-cyan-400 border border-cyan-500/20 px-2 py-0.5 rounded bg-cyan-950/10 tracking-[0.2em] uppercase font-semibold">
-                SEC_{id === "about" ? "01" : id === "evolution" ? "02" : id === "skills" ? "03" : id === "dsa" ? "04" : id === "projects" ? "05" : id === "education" ? "06" : id === "contact" ? "07" : "00"}
-              </span>
-              <span className="text-[10px] font-mono uppercase tracking-[0.3em] text-white/40">{id}</span>
-            </div>
-            
-            <motion.h2 
-              className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white uppercase font-space"
-            >
-              {title}
-            </motion.h2>
-            
-            {subtitle && (
-              <p className="text-white/45 text-xs sm:text-sm font-light leading-relaxed max-w-2xl">
-                {subtitle}
-              </p>
-            )}
-          </div>
-          
-          <div className="hidden md:flex items-center gap-4 text-right font-mono text-[9px] text-white/20 select-none">
-            <div className="flex flex-col items-end gap-1">
-              <span>ABHRADEEP PAL</span>
-              <span>PORTFOLIO v2.6.2</span>
-            </div>
-            <div className="h-8 w-[1px] bg-white/10" />
-            <div className="text-white/35 font-semibold text-xs tracking-widest">
-              CU // 2026
-            </div>
-          </div>
-        </motion.div>
-        
-        <div className="section-content">
-          <motion.div
-            animate={pulseActive ? {
-              y: [0, -10, 0],
-              scale: [1, 1.012, 1],
-            } : {}}
-            transition={{ duration: 0.8, ease: "easeInOut" }}
-          >
-            {children}
-          </motion.div>
-        </div>
-      </motion.div>
-    </section>
-  );
+ const chapters: Record<string,[string,string]> = {about:['01','The beginning'],evolution:['02','The evolution'],skills:['03','The craft'],dsa:['04','The discipline'],projects:['05','Ideas into reality'],education:['06','The foundation'],contact:['07','The next chapter']};
+ const [number,chapter]=chapters[id] || ['00',id];
+ return <section id={id} className={cn('story-chapter relative px-4 sm:px-6 py-20 md:py-32',className)}>
+ <div className="max-w-7xl mx-auto relative">
+ <motion.header initial={{opacity:0,y:24}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.2}} transition={{duration:.75,ease:[.16,1,.3,1]}} className="story-heading">
+ <div className="story-index"><span>{number}</span><span>{chapter}</span></div>
+ <div className="story-heading-copy"><h2 className="font-space">{title}</h2>{subtitle&&<p>{subtitle}</p>}</div>
+ </motion.header>
+ <motion.div className="section-content" initial={{opacity:0,y:18}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:'some'}} transition={{duration:.65,delay:.08,ease:[.16,1,.3,1]}}>{children}</motion.div>
+ </div></section>;
 };
 
 // --- Custom Interactive Visual Diagrams inside Project Cards ---
@@ -3059,7 +2950,7 @@ const DsaStatRow: React.FC<DsaStatRowProps> = ({
   );
 };
 
-export default function App() {
+function PortfolioApp() {
   const heroRef = useRef(null);
   const [formState, setFormState] = useState({ name: '', email: '', subject: '', message: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -3264,13 +3155,13 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
 
   const nameWordVariants = {
     hidden: { 
-      filter: "blur(20px)", 
+       
       opacity: 0, 
       y: 40,
       scale: 1.08
     },
     visible: {
-      filter: "blur(0px)",
+      
       opacity: 1,
       y: 0,
       scale: 1,
@@ -3313,7 +3204,7 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
       (window as any).lenis = lenis;
 
       const raf = (time: number) => {
-        if (lenis) {
+        if (lenis && !document.hidden) {
           lenis.raf(time);
         }
         rafId = requestAnimationFrame(raf);
@@ -3384,7 +3275,7 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
           initial="hidden"
           animate="visible"
           style={{ scale: heroScale, opacity: heroOpacity }}
-          className="max-w-7xl mx-auto w-full relative z-10 hero-content"
+          className="max-w-7xl mx-auto w-full relative z-10 hero-content story-hero"
         >
           <motion.div 
             variants={heroItemVariants}
@@ -3402,7 +3293,7 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
             style={{ y: nameY }}
             className="text-[11vw] sm:text-6xl md:text-7xl lg:text-8xl xl:text-[8rem] font-bold tracking-tighter mb-6 leading-[0.9] sm:leading-[0.85] uppercase"
           >
-            <motion.span className="block" variants={nameWordVariants}>
+            <motion.span className="block story-name" variants={nameWordVariants}>
               {PROFILE.name.split(' ')[0]}
             </motion.span>
             <motion.span className="text-gradient block" variants={nameWordVariants}>
@@ -4182,3 +4073,6 @@ function WrappedLink({hero=false}:{hero?:boolean}) {
   if(!active)return null;
   return <a className={'career-wrapped-link'+(hero?' career-wrapped-hero':'')} href="/wrapped/2026/index.html" aria-label="Explore Career Wrapped 2026"><span className="career-wrapped-mark" aria-hidden="true">✳</span><span>2026<span className="career-wrapped-word">WRAPPED</span></span><span aria-hidden="true">↗</span></a>;
 }
+
+class PortfolioBoundary extends React.Component<{children:React.ReactNode},{failed:boolean}> { state={failed:false}; static getDerivedStateFromError(){return {failed:true}} render(){return this.state.failed?<div className="min-h-screen grid place-items-center bg-black text-white p-6"><div className="text-center"><img src="/APPLOGOV4.png" alt="AP" className="w-24 mx-auto"/><h1 className="text-3xl font-display mt-6">A little detour.</h1><p className="text-white/60 my-4">Something didn't quite load.</p><a href="/fallback.html" className="underline">Find your way back</a></div></div>:this.props.children} }
+export default function App(){return <PortfolioBoundary><PortfolioApp/></PortfolioBoundary>}
