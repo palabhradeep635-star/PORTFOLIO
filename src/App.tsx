@@ -3144,9 +3144,9 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
 
     navigator.clipboard.writeText(text).then(() => {
       setCopySuccess(true);
-      setToastMessage("Structured copy loaded to clipboard!");
+      setToastMessage("Message copied.");
       setTimeout(() => setCopySuccess(false), 3000);
-    });
+    }).catch(() => setToastMessage("Clipboard unavailable."));
   };
 
   const { scrollYProgress: heroScrollY } = useScroll({
@@ -3624,7 +3624,7 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
                       </div>
                       
                       <div className="w-full min-[380px]:w-28 h-10 relative z-10 shrink-0">
-                        <ResponsiveContainer width="100%" height="100%">
+                        <ResponsiveContainer width="100%" height={40} minWidth={1} minHeight={40}>
                           <LineChart 
                             data={[
                               { sem: "Sem 1", sgpa: 8.14 },
@@ -3772,7 +3772,7 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
                     >
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
-                          <label htmlFor="form-name" className="text-[9px] font-mono text-white/30 uppercase tracking-[0.2em] block">Full Name</label>
+                          <label htmlFor="form-name" className="text-[11px] font-mono text-white/70 uppercase tracking-[0.2em] block">Full Name</label>
                           <input 
                             id="form-name"
                             type="text" 
@@ -3784,7 +3784,7 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
                           />
                         </div>
                         <div className="space-y-2">
-                          <label htmlFor="form-email" className="text-[9px] font-mono text-white/30 uppercase tracking-[0.2em] block">Email Address</label>
+                          <label htmlFor="form-email" className="text-[11px] font-mono text-white/70 uppercase tracking-[0.2em] block">Email Address</label>
                           <input 
                             id="form-email"
                             type="email" 
@@ -3798,7 +3798,7 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
                       </div>
 
                       <div className="space-y-2">
-                        <label htmlFor="form-subject" className="text-[9px] font-mono text-white/30 uppercase tracking-[0.2em] block">Subject (Optional)</label>
+                        <label htmlFor="form-subject" className="text-[11px] font-mono text-white/70 uppercase tracking-[0.2em] block">Subject (Optional)</label>
                         <input 
                           id="form-subject"
                           type="text" 
@@ -3811,7 +3811,7 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
 
                       <div className="space-y-2">
                         <div className="flex justify-between items-center">
-                          <label htmlFor="form-message" className="text-[9px] font-mono text-white/30 uppercase tracking-[0.2em] block">Your Message</label>
+                          <label htmlFor="form-message" className="text-[11px] font-mono text-white/70 uppercase tracking-[0.2em] block">Your Message</label>
                           <span className="text-[8px] font-mono text-white/20">{formState.message.length} chars</span>
                         </div>
                         <textarea 
@@ -3850,7 +3850,7 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
                       <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />
                     ) : (
                       <>
-                        <Zap size={14} className="animate-pulse" />
+                        <Zap size={14} />
                         SEND MESSAGE
                       </>
                     )}
@@ -3866,44 +3866,17 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
                   transition={{ duration: 0.4, ease: "easeOut" }}
                   className="space-y-6 relative z-10 py-4 text-center"
                 >
-                  <div className="relative mx-auto w-20 h-20 flex items-center justify-center">
-                    <motion.div 
-                      initial={{ scale: 0.8, opacity: 0 }}
-                      animate={{ scale: [1, 1.3, 1], opacity: [0.2, 0.4, 0.2] }}
-                      transition={{ repeat: Infinity, duration: 2 }}
-                      className="absolute inset-0 bg-blue-500/20 rounded-full"
-                    />
-                    <div className="relative w-14 h-14 bg-blue-500/10 border border-blue-500/40 rounded-full flex items-center justify-center text-blue-400">
-                      <Check size={26} className="stroke-[3]" />
+                  <div role="status" aria-live="polite" className="py-10 px-3 space-y-6">
+                    <motion.div initial={{opacity:0,scale:.85}} animate={{opacity:1,scale:1}} transition={{duration:.45}} className="mx-auto w-24 h-24 rounded-full border border-cyan-300/30 bg-gradient-to-br from-cyan-400/15 to-violet-500/20 flex items-center justify-center">
+                      <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true"><motion.path d="M12 24l8 8 17-18" stroke="#a5f3fc" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" initial={{pathLength:0}} animate={{pathLength:1}} transition={{duration:.55,delay:.15}}/></svg>
+                    </motion.div>
+                    <p className="text-xs tracking-[.2em] uppercase text-cyan-300 font-mono">Connection made</p>
+                    <h4 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">Thanks for reaching out.</h4>
+                    <p className="text-sm text-white/70 leading-relaxed max-w-sm mx-auto">Your message has been accepted by the email service. I look forward to connecting with you.</p>
+                    <div className="border-t border-white/10 pt-5 flex flex-wrap justify-center gap-3">
+                      <button type="button" onClick={()=>{setIsSubmitted(false);setFormState({name:'',email:'',subject:'',message:''});}} className="rounded-xl bg-white text-slate-900 px-5 py-3 text-sm font-semibold">Send another message</button>
+                      <button type="button" onClick={copyToClipboard} className="rounded-xl border border-white/20 px-5 py-3 text-sm text-white/80">{copySuccess?'Copied':'Copy message'}</button>
                     </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <h4 className="text-xl font-bold tracking-tight text-white font-sans">Message sent</h4>
-                    <p className="text-xs font-light text-white/55 max-w-md mx-auto leading-relaxed">
-                      Your message has been accepted by the email service. Thank you for reaching out.
-                    </p>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-4 justify-center items-center max-w-sm mx-auto pt-4">
-                    <button 
-                      type="button"
-                      onClick={copyToClipboard}
-                      className="w-full bg-white/5 border border-white/5 p-3 hover:bg-white/10 transition-all rounded-lg text-[9px] font-mono uppercase tracking-widest text-white/70"
-                    >
-                      {copySuccess ? "✔ COPIED PAYLOAD!" : "COPY PRE-FORMATTED TEXT"}
-                    </button>
-                    
-                    <button 
-                      type="button"
-                      onClick={() => {
-                        setIsSubmitted(false);
-                        setFormState({ name: '', email: '', subject: '', message: '' });
-                      }}
-                      className="w-full bg-blue-500/15 border border-blue-500/20 text-blue-400 hover:bg-blue-500/25 transition-all p-3 rounded-lg text-[9px] font-mono uppercase tracking-widest"
-                    >
-                      RESET FORM
-                    </button>
                   </div>
                 </motion.div>
               )}
