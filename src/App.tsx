@@ -1193,7 +1193,7 @@ const Navbar = () => {
             WebkitBackfaceVisibility: "hidden"
           }}
           className={cn(
-            "w-full border pointer-events-auto",
+            "liquid-nav w-full border pointer-events-auto",
             isScrolled 
               ? "w-[94%] min-[400px]:w-[92%] lg:w-[90%] xl:w-[86%] rounded-full bg-[#0a0d14]/60 backdrop-blur-md border-white/[0.08] px-3 sm:px-4 py-2 sm:py-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(255,255,255,0.12)] hover:border-white/[0.12] lg:px-8 lg:py-3.5" 
               : "w-full rounded-none bg-transparent border-transparent backdrop-blur-none px-4 py-4 sm:px-6 lg:px-12 lg:py-6 shadow-none"
@@ -1439,7 +1439,7 @@ const Section = ({ id, title, subtitle, children, className }: { id: string, tit
   const entrance = id === "projects" ? {opacity:0,x:-24} : id === "skills" ? {opacity:0,scale:.98} : id === "education" ? {opacity:0,x:24} : id === "contact" ? {opacity:0,y:12} : {opacity:0,y:20};
 
   return (
-    <section id={id} ref={sectionRef} className={cn("py-16 sm:py-24 px-4 sm:px-6 relative overflow-hidden transition-all duration-1000", className)}>
+    <section id={id} ref={sectionRef} data-chapter={id} className={cn("py-16 sm:py-24 px-4 sm:px-6 relative overflow-hidden transition-all duration-1000", className)}>
       {/* Gentle, glowing parallax backing node 1 (Bottom Right) */}
       <motion.div 
         style={{ y: reduced ? 0 : bgY }}
@@ -3844,7 +3844,7 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
                     disabled={isSubmitting}
                     whileHover={{ scale: 1.01, boxShadow: "0 0 15px rgba(59, 130, 246, 0.15)" }}
                     whileTap={{ scale: 0.99 }}
-                    className="w-full py-4 bg-blue-500 hover:bg-blue-600 font-bold rounded-xl transition-all tracking-[0.2em] text-[10px] text-white flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="liquid-action w-full py-4 bg-blue-500 hover:bg-blue-600 font-bold rounded-xl transition-all tracking-[0.2em] text-[10px] text-white flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     {isSubmitting ? (
                       <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />
@@ -3867,15 +3867,15 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
                   className="space-y-6 relative z-10 py-4 text-center"
                 >
                   <div role="status" aria-live="polite" className="py-10 px-3 space-y-6">
-                    <motion.div initial={{opacity:0,scale:.85}} animate={{opacity:1,scale:1}} transition={{duration:.45}} className="mx-auto w-24 h-24 rounded-full border border-cyan-300/30 bg-gradient-to-br from-cyan-400/15 to-violet-500/20 flex items-center justify-center">
+                    <motion.div initial={{opacity:0,scale:.85}} animate={{opacity:1,scale:1}} transition={{duration:.45}} className="liquid-orb mx-auto w-24 h-24 rounded-full border border-cyan-300/30 bg-gradient-to-br from-cyan-400/15 to-violet-500/20 flex items-center justify-center">
                       <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true"><motion.path d="M12 24l8 8 17-18" stroke="#a5f3fc" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" initial={{pathLength:0}} animate={{pathLength:1}} transition={{duration:.55,delay:.15}}/></svg>
                     </motion.div>
                     <p className="text-xs tracking-[.2em] uppercase text-cyan-300 font-mono">Connection made</p>
                     <h4 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">Thanks for reaching out.</h4>
                     <p className="text-sm text-white/70 leading-relaxed max-w-sm mx-auto">Your message has been accepted by the email service. I look forward to connecting with you.</p>
                     <div className="border-t border-white/10 pt-5 flex flex-wrap justify-center gap-3">
-                      <button type="button" onClick={()=>{setIsSubmitted(false);setFormState({name:'',email:'',subject:'',message:''});}} className="rounded-xl bg-white text-slate-900 px-5 py-3 text-sm font-semibold">Send another message</button>
-                      <button type="button" onClick={copyToClipboard} className="rounded-xl border border-white/20 px-5 py-3 text-sm text-white/80">{copySuccess?'Copied':'Copy message'}</button>
+                      <button type="button" onClick={()=>{setIsSubmitted(false);setFormState({name:'',email:'',subject:'',message:''});}} className="liquid-action rounded-xl bg-white text-slate-900 px-5 py-3 text-sm font-semibold">Send another message</button>
+                      <button type="button" onClick={copyToClipboard} className="liquid-secondary rounded-xl border border-white/20 px-5 py-3 text-sm text-white/80">{copySuccess?'Copied':'Copy message'}</button>
                     </div>
                   </div>
                 </motion.div>
@@ -4059,5 +4059,5 @@ function WrappedLink({hero=false}:{hero?:boolean}) {
   return <a className={'career-wrapped-link'+(hero?' career-wrapped-hero':'')} href="/wrapped/2026/index.html" aria-label="Explore Career Wrapped 2026"><span className="career-wrapped-mark" aria-hidden="true">✳</span><span>2026<span className="career-wrapped-word">WRAPPED</span></span><span aria-hidden="true">↗</span></a>;
 }
 
-class RecoveryBoundary extends React.Component<{children:React.ReactNode},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true}}render(){return this.state.failed?<div style={{minHeight:'100vh',display:'grid',placeItems:'center',background:'#08090e',color:'white'}}><a style={{cursor:'pointer'}} href="/fallback.html">Something went wrong — open recovery page</a></div>:this.props.children}}
+class RecoveryBoundary extends React.Component<{children:React.ReactNode},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true}}componentDidCatch(){window.location.replace("/fallback.html?reason=render")}render(){return this.state.failed?<div style={{minHeight:'100vh',display:'grid',placeItems:'center',background:'#08090e',color:'white'}}><a style={{cursor:'pointer'}} href="/fallback.html">Something went wrong — open recovery page</a></div>:this.props.children}}
 export default function App(){return <RecoveryBoundary><PortfolioApp/></RecoveryBoundary>}
