@@ -3057,7 +3057,7 @@ const DsaStatRow: React.FC<DsaStatRowProps> = ({
   );
 };
 
-export default function App() {
+function PortfolioApp() {
   const heroRef = useRef(null);
   const [formState, setFormState] = useState({ name: '', email: '', subject: '', message: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -4180,3 +4180,6 @@ function WrappedLink({hero=false}:{hero?:boolean}) {
   if(!active)return null;
   return <a className={'career-wrapped-link'+(hero?' career-wrapped-hero':'')} href="/wrapped/2026/index.html" aria-label="Explore Career Wrapped 2026"><span className="career-wrapped-mark" aria-hidden="true">✳</span><span>2026<span className="career-wrapped-word">WRAPPED</span></span><span aria-hidden="true">↗</span></a>;
 }
+
+class RecoveryBoundary extends React.Component<{children:React.ReactNode},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true}}render(){return this.state.failed?<div style={{minHeight:'100vh',display:'grid',placeItems:'center',background:'#08090e',color:'white'}}><a style={{cursor:'pointer'}} href="/fallback.html">Something went wrong — open recovery page</a></div>:this.props.children}}
+export default function App(){return <RecoveryBoundary><PortfolioApp/></RecoveryBoundary>}
