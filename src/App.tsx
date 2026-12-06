@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { motion, AnimatePresence, useScroll, useSpring, useTransform } from 'motion/react';
+import { motion, AnimatePresence, useScroll, useSpring, useTransform, useReducedMotion } from 'motion/react';
 import { 
   Github, 
   Linkedin, 
@@ -39,7 +39,7 @@ import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { LeetCodeIcon, HackerRankIcon, CodeforcesIcon } from './components/PlatformIcons';
 import { CustomCursor } from './components/CustomCursor';
-import { downloadResumePDF } from './utils/generateResumePDF';
+const downloadResumePDF = () => { void import('./utils/generateResumePDF').then(m=>m.downloadResumePDF()).catch(()=>window.alert('Resume temporarily unavailable.')); };
 import type { HeatmapDay } from './components/TelemetryHeatmap';
 interface TypewriterOptions {
   strings: string[];
@@ -360,7 +360,7 @@ const ParticleBackground = ({
     let isLoopRunning = true;
 
     const wakeUp = () => {
-      if (!isLoopRunning) {
+      if (!isLoopRunning && !document.hidden) {
         isLoopRunning = true;
         animFrameId = requestAnimationFrame(render);
       }
@@ -1433,13 +1433,14 @@ const Section = ({ id, title, subtitle, children, className }: { id: string, tit
 
   const bgY = useTransform(scrollYProgress, [0, 1], [-45, 45]);
   const bgY2 = useTransform(scrollYProgress, [0, 1], [45, -45]);
-  const contentY = useTransform(scrollYProgress, [0, 1], [15, -15]);
+  const reduced = useReducedMotion();
+  const entrance = id === "projects" ? {opacity:0,x:-24} : id === "skills" ? {opacity:0,scale:.98} : id === "education" ? {opacity:0,x:24} : id === "contact" ? {opacity:0,y:12} : {opacity:0,y:20};
 
   return (
     <section id={id} ref={sectionRef} className={cn("py-16 sm:py-24 px-4 sm:px-6 relative overflow-hidden transition-all duration-1000", className)}>
       {/* Gentle, glowing parallax backing node 1 (Bottom Right) */}
       <motion.div 
-        style={{ y: bgY }}
+        style={{ y: reduced ? 0 : bgY }}
         animate={{
           scale: pulseActive ? [1, 1.3, 1] : 1,
           opacity: pulseActive ? [0.35, 0.8, 0.35] : 0.35,
@@ -1451,7 +1452,7 @@ const Section = ({ id, title, subtitle, children, className }: { id: string, tit
 
       {/* Gentle, glowing parallax backing node 2 (Top Left) */}
       <motion.div 
-        style={{ y: bgY2 }}
+        style={{ y: reduced ? 0 : bgY2 }}
         animate={{
           opacity: pulseActive ? [0.25, 0.65, 0.25] : 0.25,
           backgroundColor: pulseActive ? "rgba(192, 132, 252, 0.12)" : "rgba(168, 85, 247, 0.03)"
@@ -1470,10 +1471,10 @@ const Section = ({ id, title, subtitle, children, className }: { id: string, tit
         className="absolute left-0 top-0 bottom-0 w-[3px] bg-gradient-to-b from-cyan-400 via-blue-500 to-purple-600 pointer-events-none origin-top"
       />
 
-      <motion.div style={{ y: contentY }} className="max-w-7xl mx-auto relative z-10">
+      <motion.div  className="max-w-7xl mx-auto relative z-10">
         <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
+          initial={reduced ? false : entrance}
+          whileInView={{ opacity: 1, y: 0, x:0, scale:1 }}
           viewport={{ once: true, margin: "-20px" }}
           transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
           className="mb-12 sm:mb-16 section-header border-b border-white/[0.04] pb-6 sm:pb-8 flex flex-col md:flex-row md:items-end justify-between gap-6"
@@ -1513,10 +1514,7 @@ const Section = ({ id, title, subtitle, children, className }: { id: string, tit
         
         <div className="section-content">
           <motion.div
-            animate={pulseActive ? {
-              y: [0, -10, 0],
-              scale: [1, 1.012, 1],
-            } : {}}
+            
             transition={{ duration: 0.8, ease: "easeInOut" }}
           >
             {children}
@@ -3264,13 +3262,13 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
 
   const nameWordVariants = {
     hidden: { 
-      filter: "blur(20px)", 
+       
       opacity: 0, 
       y: 40,
       scale: 1.08
     },
     visible: {
-      filter: "blur(0px)",
+      
       opacity: 1,
       y: 0,
       scale: 1,
@@ -3313,7 +3311,7 @@ AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
       (window as any).lenis = lenis;
 
       const raf = (time: number) => {
-        if (lenis) {
+        if (lenis && !document.hidden) {
           lenis.raf(time);
         }
         rafId = requestAnimationFrame(raf);
