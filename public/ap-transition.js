@@ -7,13 +7,23 @@
  function phrase(mode){const a=phrases[mode];let n=Math.floor(Math.random()*a.length);try{const old=sessionStorage.getItem('ap-greeting-'+mode);if(String(n)===old)n=(n+1)%a.length;sessionStorage.setItem('ap-greeting-'+mode,String(n))}catch{}return a[n]}
  let mode=wrapped?'wrapped':'home';try{if(!wrapped&&sessionStorage.getItem('ap-return')==='1'){mode='back';sessionStorage.removeItem('ap-return')}}catch{}
  const font=document.createElement('link');font.rel='stylesheet';font.href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Sora:wght@500&family=Space+Grotesk:wght@700&display=swap';document.head.append(font);const style=document.createElement('style');style.textContent=`
- #ap-transition{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;overflow:hidden;background:#000;color:#f7f5ef;isolation:isolate;transition:transform .55s cubic-bezier(.76,0,.24,1),opacity .45s;pointer-events:auto;cursor:none!important} #ap-transition *{cursor:none!important}
+ #ap-transition{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;overflow:hidden;background:#07080c;color:#f7f5ef;isolation:isolate;transition:transform .55s cubic-bezier(.76,0,.24,1),opacity .45s;pointer-events:auto;cursor:none!important} #ap-transition *{cursor:none!important}
+ #ap-transition:before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 25% 25%,#163b4a55,transparent 48%),radial-gradient(ellipse at 78% 70%,#49305c55,transparent 50%);pointer-events:none}
+ #ap-transition .ap-brand{animation:ap-brand-in .65s cubic-bezier(.22,1,.36,1) both}
+ #ap-transition .ap-brand img{filter:drop-shadow(0 0 18px #b7a0ff38)}
+ #ap-transition .ap-brand strong{animation:ap-text-in .55s .08s both cubic-bezier(.22,1,.36,1)}
+ #ap-transition .ap-brand small{color:#b9b9c6}
+ #ap-transition[data-mode=wrapped] .ap-brand small{color:#25213d}
+ #ap-transition[data-mode=wrapped]:before{background:linear-gradient(145deg,transparent 30%,#f6ebdd66 48%,transparent 66%);transform:translateX(-100%);animation:ap-sweep .85s ease-out forwards}
+ @keyframes ap-brand-in{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
+ @keyframes ap-text-in{from{clip-path:inset(100% 0 0);transform:translateY(12px)}to{clip-path:inset(0);transform:none}}
+ @keyframes ap-sweep{to{transform:translateX(100%)}}
  #ap-transition[data-mode=wrapped]{background:#b7a0ff;color:#25213d}
- #ap-transition .ap-brand{display:grid;justify-items:center;gap:10px;text-align:center;padding:24px;position:relative;z-index:1}
- #ap-transition img{width:112px;height:112px;object-fit:contain}
- #ap-transition strong{font:500 clamp(20px,3vw,30px)/1.2 'Sora',sans-serif;letter-spacing:-.045em}
+ #ap-transition .ap-brand{display:grid;justify-items:center;gap:14px;text-align:center;padding:24px;position:relative;z-index:1}
+ #ap-transition img{width:150px;height:150px;object-fit:contain}
+ #ap-transition strong{font:600 clamp(26px,4vw,44px)/1.1 'Sora',sans-serif;letter-spacing:-.045em}
  #ap-transition[data-mode=wrapped] strong{font:900 italic clamp(32px,7vw,90px)/.95 'Space Grotesk',sans-serif;letter-spacing:-.065em}
- #ap-transition small{font:400 12px/1.5 'Inter',sans-serif;letter-spacing:.01em}
+ #ap-transition small{font:400 13px/1.5 'Inter',sans-serif;letter-spacing:.01em}
  #ap-transition .ap-line{width:min(120px,45vw);height:1px;background:currentColor;opacity:.55;overflow:hidden}
  #ap-transition .ap-line:after{content:'';display:block;width:40%;height:100%;background:currentColor;animation:ap-progress 1s ease-in-out infinite alternate}
  #ap-transition.ap-leave{transform:translateY(-100%);pointer-events:none}
@@ -24,7 +34,7 @@
  `;document.head.append(style);
  let overlay,busy=false;
  function show(m,enter=false){overlay?.remove();overlay=document.createElement('div');overlay.id='ap-transition';overlay.dataset.mode=m;overlay.setAttribute('role','status');if(enter)overlay.className='ap-enter';const brand=document.createElement('div');brand.className='ap-brand';const img=document.createElement('img');img.src='/APPLOGOV4.png';img.alt='AP';const title=document.createElement('strong');title.textContent=m==='wrapped'?'2026 WRAPPED':greeting;const sub=document.createElement('small');sub.textContent=(m==='wrapped'?greeting+' · ':'')+phrase(m);const line=document.createElement('div');line.className='ap-line';brand.append(img,title,sub,line);overlay.append(brand);document.body.append(overlay)}
- function reveal(){if(busy||!overlay)return;const el=overlay;el.classList.add('ap-leave');setTimeout(()=>el.remove(),reduced?0:600);window.dispatchEvent(new Event('ap:ready'))}
+ function reveal(){if(busy||!overlay)return;const el=overlay;el.classList.add('ap-leave');setTimeout(()=>el.remove(),reduced?0:600);setTimeout(()=>window.dispatchEvent(new Event('ap:ready')),reduced?0:550)}
  function navigate(url,m){if(busy)return;busy=true;if(m==='back')try{sessionStorage.setItem('ap-return','1')}catch{}if(reduced){location.assign(url);return}show(m,true);setTimeout(()=>location.assign(url),460)}
  window.APTransition={navigate};
  if(!reduced)show(mode);
