@@ -18,6 +18,7 @@
   <body>
     <div id="root"></div>
     <script src="/ap-transition.js"></script>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("/recovery-sw.js",{scope:"/"}).catch(function(e){console.warn("Offline recovery unavailable",e);});}</script>
     <script>
 (function(){
  var root=document.getElementById('root');
