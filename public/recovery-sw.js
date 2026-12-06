@@ -1,4 +1,4 @@
-const CACHE='ap-recovery-v4';
+const CACHE='ap-recovery-v5';
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);const response=await fetch('/fallback.html',{cache:'reload'});if(!response.ok||!(await response.clone().text()).includes('AP–01 / RECOVERY MODE'))throw Error('Recovery unavailable');await c.put('/fallback.html',response);try{await c.add('/APPLOGOV4.png')}catch{}await self.skipWaiting()})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('ap-recovery-')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));
 async function recovery(reason){const c=await caches.open(CACHE),page=await c.match('/fallback.html');if(!page)return new Response('Portfolio unavailable. Please reconnect and retry.',{status:503,headers:{'Content-Type':'text/plain'}});const html=(await page.text()).replace("const reason=new URLSearchParams(location.search).get('reason');","const reason="+JSON.stringify(reason)+";");return new Response(html,{status:reason==='not-found'?404:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}})}
