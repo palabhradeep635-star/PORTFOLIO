@@ -6,15 +6,15 @@
  const phrases={home:['Compiling curiosity.','Building what comes next.','Ideas into reality.','Ready to explore.','A little more discovery.'],wrapped:['A year in the making.','Every milestone tells a story.','Rewind the journey.','Relive the highlights.','From curiosity to progress.'],back:['Back to the journey.','More to discover.','The story continues.','Onward to new ideas.']};
  function phrase(mode){const a=phrases[mode];let n=Math.floor(Math.random()*a.length);try{const old=sessionStorage.getItem('ap-greeting-'+mode);if(String(n)===old)n=(n+1)%a.length;sessionStorage.setItem('ap-greeting-'+mode,String(n))}catch{}return a[n]}
  let mode=wrapped?'wrapped':'home';try{if(!wrapped&&sessionStorage.getItem('ap-return')==='1'){mode='back';sessionStorage.removeItem('ap-return')}}catch{}
- const style=document.createElement('style');style.textContent=`
- #ap-transition{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;overflow:hidden;background:#101014;color:#f7f5ef;isolation:isolate;transition:transform .55s cubic-bezier(.76,0,.24,1),opacity .45s;pointer-events:auto}
+ const font=document.createElement('link');font.rel='stylesheet';font.href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Sora:wght@500&family=Space+Grotesk:wght@700&display=swap';document.head.append(font);const style=document.createElement('style');style.textContent=`
+ #ap-transition{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;overflow:hidden;background:#000;color:#f7f5ef;isolation:isolate;transition:transform .55s cubic-bezier(.76,0,.24,1),opacity .45s;pointer-events:auto;cursor:none!important} #ap-transition *{cursor:none!important}
  #ap-transition[data-mode=wrapped]{background:#b7a0ff;color:#25213d}
- #ap-transition .ap-brand{display:grid;justify-items:center;gap:15px;text-align:center;padding:24px;position:relative;z-index:1}
- #ap-transition img{width:64px;height:64px;object-fit:contain}
- #ap-transition strong{font:800 clamp(32px,7vw,90px)/.95 system-ui,sans-serif;letter-spacing:-.065em}
- #ap-transition[data-mode=wrapped] strong{font-style:italic}
- #ap-transition small{font:500 13px/1.5 system-ui,sans-serif;letter-spacing:.06em}
- #ap-transition .ap-line{width:min(220px,65vw);height:2px;background:currentColor;opacity:.35;overflow:hidden}
+ #ap-transition .ap-brand{display:grid;justify-items:center;gap:10px;text-align:center;padding:24px;position:relative;z-index:1}
+ #ap-transition img{width:112px;height:112px;object-fit:contain}
+ #ap-transition strong{font:500 clamp(20px,3vw,30px)/1.2 'Sora',sans-serif;letter-spacing:-.045em}
+ #ap-transition[data-mode=wrapped] strong{font:900 italic clamp(32px,7vw,90px)/.95 'Space Grotesk',sans-serif;letter-spacing:-.065em}
+ #ap-transition small{font:400 12px/1.5 'Inter',sans-serif;letter-spacing:.01em}
+ #ap-transition .ap-line{width:min(120px,45vw);height:1px;background:currentColor;opacity:.55;overflow:hidden}
  #ap-transition .ap-line:after{content:'';display:block;width:40%;height:100%;background:currentColor;animation:ap-progress 1s ease-in-out infinite alternate}
  #ap-transition.ap-leave{transform:translateY(-100%);pointer-events:none}
  #ap-transition.ap-enter{animation:ap-enter .45s cubic-bezier(.76,0,.24,1) both}
