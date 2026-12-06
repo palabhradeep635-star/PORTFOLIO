@@ -6,7 +6,7 @@ export const PROFILE = {
   subtitle: "B.E. Computer Science (AI & ML) @ Chandigarh University",
   location: "Bankura, West Bengal, India",
   email: "abhradeeppal2025@gmail.com",
-  github: "https://www.linkedin.com/in/abhradeep-pal-14ab8637a/", // Note: Backwards compatibility with previous layout requirements
+  github: "https://github.com/palabhradeep635-star", // Note: Backwards compatibility with previous layout requirements
   linkedin: "https://www.linkedin.com/in/abhradeep-pal-14ab8637a/",
   hackerrank: "https://www.hackerrank.com/profile/25BAI70056",
   leetcode: "https://leetcode.com/u/abhradeep06/",
@@ -14,7 +14,7 @@ export const PROFILE = {
   actualGithub: "https://github.com/palabhradeep635-star"
 };
 
-export const CAREER_OBJECTIVE = "Seeking opportunities at the intersection of Deep Learning and real-world sensing. Driven to deploy high-throughput inference models onto memory-constrained microcontrollers, creating low-power, zero-latency autonomous telemetry systems.";
+export const CAREER_OBJECTIVE = "Seeking opportunities at the intersection of Deep Learning and real-world sensing. Driven to deploy high-throughput inference models onto memory-constrained microcontrollers, creating low-power, low-latency autonomous telemetry systems.";
 
 export const ABOUT_INTRO = "I build intelligent systems that bridge high-level artificial intelligence and low-level hardware constraints. Rather than designing isolated models or simple hardware wrappers, I specialize in full-stack hardware-software integration, bringing automated decision engines to the computational edge.";
 
@@ -28,7 +28,7 @@ export const SKILLS = [
   {
     category: "AI & Deep Learning",
     icon: Terminal,
-    items: ["EfficientNet-B0", "TensorFlow / Keras", "Computer Vision", "OpenCV", "Transfer Learning", "Python"]
+    items: ["EfficientNet-B3", "PyTorch", "TensorFlow / Keras", "Computer Vision", "OpenCV", "Transfer Learning", "Python"]
   },
   {
     category: "Intelligent IoT & Hardware",
@@ -43,17 +43,19 @@ export const SKILLS = [
 ];
 
 export const PROJECTS = [
+  {title:"PACE — Multi-user Learning Platform",description:"Ongoing learning analytics platform with peer comparison, clans and coding activity tracking.",tech:["React","Vite","Node.js","Express","PostgreSQL","Supabase"],focus:"Full-stack development",impact:"Multi-user platform in development; external coding integrations are ongoing.",features:["Learning activity tracking","Peer comparison","Privacy controls","Coding platform integrations"]},
+  {title:"AOGIRI — Search and Rescue Drone Concept",description:"Hackathon concept for an autonomous search-and-rescue drone using edge AI and geotagged detection.",tech:["ROS2","PX4","YOLO","OpenCV"],focus:"Robotics and edge AI research",impact:"Concept and architecture proposal; deployable prototype not confirmed.",features:["RGB and thermal sensing proposal","Offline inference concept","Geotagged mapping"]},
   {
     title: "AI-Powered Plant Disease Detection System",
-    description: "Developed an AI-powered plant disease detection system using EfficientNet-B0 deep learning architecture for automated disease classification from plant leaf images.",
-    tech: ["EfficientNet-B0", "TensorFlow/Keras", "Python", "OpenCV", "NumPy"],
+    description: "Developed an AI-powered plant disease detection system using EfficientNet-B3 deep learning architecture for automated disease classification from plant leaf images.",
+    tech: ["EfficientNet-B3", "PyTorch", "Python", "OpenCV", "NumPy"],
     focus: "Artificial Intelligence, Computer Vision, Deep Learning",
-    impact: "94.2% validation accuracy classification on leaf image inference with pipeline latency optimized to 45ms.",
+    impact: "PlantVillage dataset: 54,306 images across 38 classes; final model accuracy not independently verified.",
     features: [
       "AI-based disease prediction",
       "Computer vision classification",
       "Transfer learning implementation",
-      "EfficientNet-B0 inference pipeline",
+      "EfficientNet-B3 inference pipeline",
       "Optimized prediction workflow"
     ]
   },
@@ -62,7 +64,7 @@ export const PROJECTS = [
     description: "Worked on a patent-oriented intelligent wardrobe automation system focused on smart management, embedded systems integration, and intelligent automation workflows.",
     tech: ["ESP32", "MicroPython", "RFID Interfacing", "Actuators/Sensors", "Automation Logic"],
     focus: "Innovation systems, automation architecture, intelligent systems",
-    impact: "Designed custom sensing mechanism and low-power control sequence for state-machine wardrobe allocation.",
+    impact: "Patent application reported published; patent grant not confirmed.",
     features: [
       "Intelligent automation concepts",
       "Smart interaction workflow",
@@ -75,7 +77,7 @@ export const PROJECTS = [
     description: "Developed a real-time IoT-based water monitoring and telemetry system using ESP32, water level sensors, Ubidots cloud telemetry platform, and Arduino IDE.",
     tech: ["ESP32", "Ubidots", "Water Sensors", "Embedded C++", "Arduino IDE"],
     focus: "Telemetry systems, IoT architecture, embedded programming",
-    impact: "Achieved continuous low-latency edge-to-cloud telemetry transmission with <200ms trigger loops.",
+    impact: "ESP32 water-level monitoring with automatic calibration, threshold alerts and Ubidots telemetry.",
     features: [
       "Real-time telemetry transmission",
       "Smart monitoring dashboard",
@@ -103,7 +105,7 @@ export const PROJECTS = [
     description: "Engineered optimized implementations of core data structures and algorithmic problem-solving patterns in C++, focusing on computational efficiency and scalable logic design.",
     tech: ["C++", "DSA", "OOP"],
     focus: "Algorithm engineering, optimization, scalable problem solving",
-    impact: "Solved over 150+ complexity-critical algorithms, achieving optimized runtime performance.",
+    impact: "250 platform-reported solved problems as of December 5, 2026; counts may overlap.",
     features: [
       "Advanced recursion",
       "Linked Lists",
@@ -133,7 +135,7 @@ export const EDUCATION = [
     degree: "Bachelor of Engineering in Computer Science (AI & ML)",
     period: "2025 — 2029",
     location: "Mohali, Punjab",
-    metricType: "CGPA",
+    metricType: "CGPA (through semester 2)",
     metricValue: "8.135",
     highlights: [
       "Specializing in Artificial Intelligence & Machine Learning",
@@ -161,5 +163,5 @@ export const EDUCATION = [
 ];
 
 export const ACADEMIC_CREDENTIALS = {
-  entranceExam: "Achieved 97.927 percentile in competitive entrance examination."
+  entranceExam: "Higher secondary science: 88.4%."
 };
