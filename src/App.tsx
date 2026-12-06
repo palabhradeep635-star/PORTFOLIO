@@ -1226,7 +1226,7 @@ const Navbar = () => {
           >
             <div className="relative w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center overflow-visible group-hover:scale-110 transition-transform duration-500 shrink-0">
               <img 
-                src="/logo.svg" 
+                src="/APPLOGOV4.png" 
                 alt="AP Logo" 
                 className="w-full h-full object-contain select-none pointer-events-none filter drop-shadow-[0_0_18px_rgba(56,189,248,0.75)] transition-all duration-300" 
                 id="ap-logo"
