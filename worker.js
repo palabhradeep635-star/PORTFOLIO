@@ -30,7 +30,16 @@ async function load(key) {
 export default {
   async fetch(request,env,ctx) {
     const url=new URL(request.url);
-    if(url.pathname!=="/api/coding-summary") return env.ASSETS.fetch(request);
+    if(url.pathname==="/api/contact"){
+ const reply=(body,status)=>Response.json(body,{status});
+ if(request.method!=="POST")return reply({error:"Method not allowed"},405);
+ if(!env.RESEND_API_KEY||!env.CONTACT_TO||!env.CONTACT_FROM)return reply({error:"Email service unavailable"},503);
+ try{const raw=await request.text();if(raw.length>20000)return reply({error:"Message too large"},413);const p=JSON.parse(raw);const name=String(p.name||"").trim(),email=String(p.email||"").trim(),message=String(p.message||"").trim(),subject=String(p.subject||"Portfolio inquiry").trim();if(!name||name.length>120||!/^\S+@\S+\.\S+$/.test(email)||email.length>254||message.length<10||message.length>5000||subject.length>200)return reply({error:"Invalid message"},400);
+ const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.CONTACT_FROM,to:[env.CONTACT_TO],reply_to:email,subject,text:name+" ("+email+")\n\n"+message}),signal:AbortSignal.timeout(9000)});
+ return response.ok?reply({delivered:true},200):reply({error:"Email service unavailable"},502);
+ }catch{return reply({error:"Unable to send"},502)}
+ }
+ if(url.pathname!=="/api/coding-summary") return env.ASSETS.fetch(request);
     const results=await Promise.all(Object.keys(profiles).map(async key=>{
       const cacheKey=new Request(url.origin+"/api/coding-cache/"+key);
       const cache=caches.default;
