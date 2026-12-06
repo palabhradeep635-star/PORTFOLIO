@@ -179,3 +179,6 @@ html.lenis, html.lenis body {
   border-color: rgba(255, 255, 255, 0.1) !important;
   background-color: rgba(10, 13, 20, 0.95) !important;
 }
+
+/* Use the existing custom pointer without a duplicate native cursor. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) { body, body * { cursor: none !important; } body input, body textarea, body [contenteditable=true] { cursor: text !important; } }
