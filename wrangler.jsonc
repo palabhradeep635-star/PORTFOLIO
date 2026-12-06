@@ -6,7 +6,8 @@
     "not_found_handling": "single-page-application",
     "binding": "ASSETS",
     "run_worker_first": [
-      "/api/coding-summary"
+      "/api/coding-summary",
+      "/api/contact"
     ]
   },
   "main": "worker.js"
