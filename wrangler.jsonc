@@ -10,5 +10,6 @@
       "/api/contact"
     ]
   },
-  "main": "worker.js"
+  "main": "worker.js",
+  "keep_vars": true
 }
