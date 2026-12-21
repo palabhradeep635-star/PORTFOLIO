@@ -68,6 +68,67 @@ gsap.registerPlugin(ScrollTrigger);
 import flowFieldImg from './assets/images/flow_field_editorial_art_1796405217678.jpg';
 import flowFieldWebp from './assets/images/flow_field_editorial_art.webp';
 
+
+const VisitorGuide: React.FC<{ ready: boolean }> = ({ ready }) => {
+  const [open, setOpen] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const seenKey = 'portfolio-visitor-guide-v1';
+  useEffect(() => {
+    if (!ready) return;
+    try { if (localStorage.getItem(seenKey)) return; } catch { /* storage unavailable */ }
+    const timer = window.setTimeout(() => setOpen(true), 650);
+    return () => window.clearTimeout(timer);
+  }, [ready]);
+  useEffect(() => {
+    const el = dialog.current;
+    if (!el) return;
+    if (open && ready && !el.open) el.showModal();
+    else if ((!open || !ready) && el.open) el.close();
+  }, [open, ready]);
+  const dismiss = () => {
+    try { localStorage.setItem(seenKey, '1'); } catch { /* storage unavailable */ }
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  };
+  if (!ready) return null;
+  return <>
+    <style>{`
+      .visitor-guide-trigger { position:fixed; left: max(16px, env(safe-area-inset-left)); bottom:max(16px, env(safe-area-inset-bottom)); z-index:40; background:#211e19; color:#e7ded0; border:1px solid #62594b; border-radius:3px; padding:9px 13px; font:inherit; font-size:12px; cursor:pointer; }
+      .visitor-guide { color:#eee6d8; background:#211e19; border:1px solid #66594b; border-radius:8px; padding:clamp(22px,4vw,42px); width:min(520px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; margin:auto; box-shadow:0 20px 70px #0006; font-family:inherit; }
+      .visitor-guide::backdrop { background:rgba(18,16,13,.76); }
+      .visitor-guide button { font:inherit; cursor:pointer; }
+      .visitor-guide button:focus-visible,.visitor-guide-trigger:focus-visible { outline:2px solid #ff4f2e; outline-offset:4px; }
+      .visitor-guide .vg-kicker { font-size:11px; letter-spacing:.15em; text-transform:uppercase; color:#b7aa98; }
+      .visitor-guide h2 { font-size:clamp(32px,6vw,48px); font-weight:500; letter-spacing:-.045em; line-height:1.04; margin:22px 0 14px; }
+      .visitor-guide p { font-size:14px; line-height:1.65; color:#c9bdad; }
+      .visitor-guide ol { list-style:none; padding:0; margin:24px 0; border-top:1px solid #50473c; }
+      .visitor-guide li { display:grid; grid-template-columns:30px 1fr; gap:10px; padding:13px 0; border-bottom:1px solid #50473c; }
+      .visitor-guide li span { color:#ff7659; font-size:11px; padding-top:4px; font-variant-numeric:tabular-nums; }
+      .visitor-guide li strong { font-size:14px; font-weight:600; }
+      .visitor-guide li p { margin:3px 0 0; font-size:13px; }
+      .visitor-guide .vg-primary { background:#ff4f2e; color:#171511; padding:12px 20px; border:0; border-radius:3px; font-weight:600; }
+      .visitor-guide .vg-skip { background:none; color:#c9bdad; border:0; padding:12px; font-size:13px; }
+      @media(prefers-reduced-motion:no-preference){ .visitor-guide[open] { animation:vg-enter .24s ease-out; } @keyframes vg-enter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } } }
+    `}</style>
+    <button ref={trigger} type="button" className="visitor-guide-trigger" onClick={() => setOpen(true)} aria-haspopup="dialog">Visitor guide ↗</button>
+    <dialog ref={dialog} className="visitor-guide" aria-labelledby="visitor-guide-title" onCancel={e => { e.preventDefault(); dismiss(); }}>
+      <div className="vg-kicker">Abhradeep Pal / Visitor notes</div>
+      <h2 id="visitor-guide-title">A note before<br/>you explore.</h2>
+      <p>This portfolio is arranged as a sequence of chapters. Take your time, or jump directly to the work that interests you.</p>
+      <ol>
+        <li><span>01</span><div><strong>Scroll to explore</strong><p>Some chapters unfold as you scroll, including the horizontal galleries.</p></div></li>
+        <li><span>02</span><div><strong>Find the work</strong><p>Use the navigation to explore projects, skills and the engineering journey.</p></div></li>
+        <li><span>03</span><div><strong>Beyond the portfolio</strong><p>Explore the career recap or download the résumé from the About section.</p></div></li>
+      </ol>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:8}}>
+        <button type="button" className="vg-primary" onClick={dismiss} autoFocus>Begin exploring ↓</button>
+        <button type="button" className="vg-skip" onClick={dismiss}>Skip guide</button>
+      </div>
+    </dialog>
+  </>;
+};
+
 const WrappedPage = React.lazy(() => import('./features/wrapped/2026/WrappedPage'));
 
 const WrappedSuspenseFallback: React.FC = () => {
@@ -1559,6 +1620,8 @@ export default function App() {
           onComplete={handleLoaderComplete}
         />
       )}
+
+      <VisitorGuide ready={!loaderActive && !wrappedClosingLoaderActive && !wrappedPortalActive && !mobileMenuOpen} />
 
       {/* Subtle hairline editorial scroll-progress indicator */}
       <div className="editorial-scroll-progress" aria-hidden="true" />
