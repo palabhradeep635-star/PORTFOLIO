@@ -74,6 +74,15 @@ const VisitorGuide: React.FC<{ ready: boolean; onLaunchWrapped: () => void }> = 
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const shown = useRef(false);
+  const animation = useRef<Animation | null>(null);
+  const closing = useRef(false);
+  const origin = (el: HTMLDialogElement) => {
+    const anchor = document.querySelector('.hero-wrapped-link');
+    const rect = el.getBoundingClientRect();
+    const button = anchor?.getBoundingClientRect();
+    return { x: button ? button.left + button.width / 2 - rect.left - rect.width / 2 : 0,
+      y: button ? button.top + button.height / 2 - rect.top - rect.height / 2 : -rect.height / 2 };
+  };
   useEffect(() => {
     if (!ready || shown.current) return;
     try { if (localStorage.getItem('portfolio-welcome-seen')) return; } catch {}
@@ -86,22 +95,51 @@ const VisitorGuide: React.FC<{ ready: boolean; onLaunchWrapped: () => void }> = 
   }, [ready]);
   useEffect(() => {
     const el = dialog.current;
-    if (el && open && ready && !el.open) el.showModal();
+    if (el && open && ready && !el.open) {
+      el.showModal();
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const { x, y } = origin(el);
+        animation.current = el.animate([
+          { transform: 'translate('+x+'px,'+y+'px) scale(.08)', opacity: 0, borderRadius: '50%' },
+          { transform: 'translate(0,0) scale(1.035)', opacity: 1, borderRadius: '30px', offset: .78 },
+          { transform: 'translate(0,0) scale(1)', opacity: 1, borderRadius: '24px' }
+        ], { duration: 680, easing: 'cubic-bezier(.18,.8,.22,1)', fill: 'both' });
+      }
+    }
     else if (el?.open && (!open || !ready)) el.close();
   }, [open, ready]);
   if (!ready || !open) return null;
-  const close = () => setOpen(false);
+  const close = (launch = false) => {
+    if (closing.current) return;
+    closing.current = true;
+    const finish = () => { setOpen(false); if (launch) onLaunchWrapped(); };
+    const el = dialog.current;
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { finish(); return; }
+    animation.current?.cancel();
+    el.classList.add('vw-burst');
+    animation.current = el.animate([
+      { transform: 'scale(1)', opacity: 1 },
+      { transform: 'scale(1.045)', opacity: .9, offset: .25 },
+      { transform: 'scale(1.16)', opacity: 0 }
+    ], { duration: 290, easing: 'cubic-bezier(.3,0,.6,1)', fill: 'forwards' });
+    animation.current.finished.then(finish, finish);
+  };
   return <>
     <style>{`
-      .visitor-welcome { color:#eee6d8; background:#211e19; border:1px solid #66594b; border-radius:6px; padding:clamp(26px,5vw,48px); width:min(510px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; margin:auto; font-family:inherit; box-shadow:0 20px 70px #0006; }
-      .visitor-welcome::backdrop { background:rgba(18,16,13,.72); }
+      .visitor-welcome { color:#eee6d8; background:#211e19; border:1px solid #66594b; border-radius:24px; padding:clamp(26px,5vw,48px); width:min(510px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; margin:auto; font-family:inherit; cursor:auto !important; box-shadow:0 20px 70px #0006; }
+      .visitor-welcome::backdrop { background:rgba(18,16,13,.48); cursor:default !important; }
       .visitor-welcome h2 { font-size:clamp(34px,7vw,50px); font-weight:500; letter-spacing:-.045em; line-height:1.04; margin:24px 0 20px; }
       .visitor-welcome p { font-size:15px; line-height:1.7; color:#c9bdad; margin:0 0 16px; }
-      .visitor-welcome button { font:inherit; cursor:pointer; }
+      .visitor-welcome button { font:inherit; cursor:pointer !important; }
       .visitor-welcome button:focus-visible { outline:2px solid #ff4f2e; outline-offset:4px; }
       .visitor-welcome .vw-primary { background:#ff4f2e; color:#171511; padding:12px 17px; border:0; border-radius:3px; font-weight:600; }
       .visitor-welcome .vw-secondary { background:none; color:#c9bdad; border:0; padding:12px 0; font-size:13px; }
-      @media(prefers-reduced-motion:no-preference){ .visitor-welcome[open] { animation:vw-enter .25s ease-out; } @keyframes vw-enter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } } }
+      .visitor-welcome * { cursor:auto !important; }
+      .visitor-welcome button, .visitor-welcome button * { cursor:pointer !important; }
+      .visitor-welcome::backdrop { animation:vw-fade .55s ease-out; }
+      .visitor-welcome.vw-burst::backdrop { opacity:0; transition:opacity .29s ease; }
+      @keyframes vw-fade { from { opacity:0; } to { opacity:1; } }
+      @media(prefers-reduced-motion:reduce){ .visitor-welcome::backdrop { animation:none; transition:none; } }
     `}</style>
     <dialog ref={dialog} className="visitor-welcome" aria-labelledby="visitor-welcome-title" onCancel={e => { e.preventDefault(); close(); }}>
       <div style={{fontSize:11,letterSpacing:'.14em',textTransform:'uppercase',color:'#b7aa98'}}>A personal note</div>
@@ -110,8 +148,8 @@ const VisitorGuide: React.FC<{ ready: boolean; onLaunchWrapped: () => void }> = 
       <p>Behind this portfolio are countless hours of learning, failed attempts, small victories and a genuine love for building things. If you're curious about how far I've come, I've put together a little recap of my 2026 journey.</p>
       <p style={{color:'#eee6d8',marginTop:24}}>Hope you enjoy exploring.<br/>— Abhradeep</p>
       <div style={{borderTop:'1px solid #50473c',paddingTop:20,marginTop:24,display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:12}}>
-        <button type="button" className="vw-primary" onClick={() => { close(); onLaunchWrapped(); }}>Explore Wrapped ’26 ↗</button>
-        <button type="button" className="vw-secondary" onClick={close} autoFocus>Continue to portfolio</button>
+        <button type="button" className="vw-primary" onClick={() => close(true)}>Explore Wrapped ’26 ↗</button>
+        <button type="button" className="vw-secondary" onClick={() => close()} autoFocus>Continue to portfolio</button>
       </div>
     </dialog>
   </>;
