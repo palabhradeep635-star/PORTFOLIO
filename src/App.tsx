@@ -69,61 +69,49 @@ import flowFieldImg from './assets/images/flow_field_editorial_art_1796405217678
 import flowFieldWebp from './assets/images/flow_field_editorial_art.webp';
 
 
-const VisitorGuide: React.FC<{ ready: boolean }> = ({ ready }) => {
+
+const VisitorGuide: React.FC<{ ready: boolean; onLaunchWrapped: () => void }> = ({ ready, onLaunchWrapped }) => {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const seenKey = 'portfolio-visitor-guide-v1';
+  const shown = useRef(false);
   useEffect(() => {
-    if (!ready) return;
-    try { if (localStorage.getItem(seenKey)) return; } catch { /* storage unavailable */ }
-    const timer = window.setTimeout(() => setOpen(true), 650);
+    if (!ready || shown.current) return;
+    try { if (localStorage.getItem('portfolio-welcome-seen')) return; } catch {}
+    const timer = window.setTimeout(() => {
+      shown.current = true;
+      try { localStorage.setItem('portfolio-welcome-seen', '1'); } catch {}
+      setOpen(true);
+    }, 650);
     return () => window.clearTimeout(timer);
   }, [ready]);
   useEffect(() => {
     const el = dialog.current;
-    if (!el) return;
-    if (open && ready && !el.open) el.showModal();
-    else if ((!open || !ready) && el.open) el.close();
+    if (el && open && ready && !el.open) el.showModal();
+    else if (el?.open && (!open || !ready)) el.close();
   }, [open, ready]);
-  const dismiss = () => {
-    try { localStorage.setItem(seenKey, '1'); } catch { /* storage unavailable */ }
-    setOpen(false);
-    trigger.current?.focus({ preventScroll: true });
-  };
-  if (!ready) return null;
+  if (!ready || !open) return null;
+  const close = () => setOpen(false);
   return <>
     <style>{`
-      .visitor-guide-trigger { position:fixed; left: max(16px, env(safe-area-inset-left)); bottom:max(16px, env(safe-area-inset-bottom)); z-index:40; background:#211e19; color:#e7ded0; border:1px solid #62594b; border-radius:3px; padding:9px 13px; font:inherit; font-size:12px; cursor:pointer; }
-      .visitor-guide { color:#eee6d8; background:#211e19; border:1px solid #66594b; border-radius:8px; padding:clamp(22px,4vw,42px); width:min(520px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; margin:auto; box-shadow:0 20px 70px #0006; font-family:inherit; }
-      .visitor-guide::backdrop { background:rgba(18,16,13,.76); }
-      .visitor-guide button { font:inherit; cursor:pointer; }
-      .visitor-guide button:focus-visible,.visitor-guide-trigger:focus-visible { outline:2px solid #ff4f2e; outline-offset:4px; }
-      .visitor-guide .vg-kicker { font-size:11px; letter-spacing:.15em; text-transform:uppercase; color:#b7aa98; }
-      .visitor-guide h2 { font-size:clamp(32px,6vw,48px); font-weight:500; letter-spacing:-.045em; line-height:1.04; margin:22px 0 14px; }
-      .visitor-guide p { font-size:14px; line-height:1.65; color:#c9bdad; }
-      .visitor-guide ol { list-style:none; padding:0; margin:24px 0; border-top:1px solid #50473c; }
-      .visitor-guide li { display:grid; grid-template-columns:30px 1fr; gap:10px; padding:13px 0; border-bottom:1px solid #50473c; }
-      .visitor-guide li span { color:#ff7659; font-size:11px; padding-top:4px; font-variant-numeric:tabular-nums; }
-      .visitor-guide li strong { font-size:14px; font-weight:600; }
-      .visitor-guide li p { margin:3px 0 0; font-size:13px; }
-      .visitor-guide .vg-primary { background:#ff4f2e; color:#171511; padding:12px 20px; border:0; border-radius:3px; font-weight:600; }
-      .visitor-guide .vg-skip { background:none; color:#c9bdad; border:0; padding:12px; font-size:13px; }
-      @media(prefers-reduced-motion:no-preference){ .visitor-guide[open] { animation:vg-enter .24s ease-out; } @keyframes vg-enter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } } }
+      .visitor-welcome { color:#eee6d8; background:#211e19; border:1px solid #66594b; border-radius:6px; padding:clamp(26px,5vw,48px); width:min(510px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; margin:auto; font-family:inherit; box-shadow:0 20px 70px #0006; }
+      .visitor-welcome::backdrop { background:rgba(18,16,13,.72); }
+      .visitor-welcome h2 { font-size:clamp(34px,7vw,50px); font-weight:500; letter-spacing:-.045em; line-height:1.04; margin:24px 0 20px; }
+      .visitor-welcome p { font-size:15px; line-height:1.7; color:#c9bdad; margin:0 0 16px; }
+      .visitor-welcome button { font:inherit; cursor:pointer; }
+      .visitor-welcome button:focus-visible { outline:2px solid #ff4f2e; outline-offset:4px; }
+      .visitor-welcome .vw-primary { background:#ff4f2e; color:#171511; padding:12px 17px; border:0; border-radius:3px; font-weight:600; }
+      .visitor-welcome .vw-secondary { background:none; color:#c9bdad; border:0; padding:12px 0; font-size:13px; }
+      @media(prefers-reduced-motion:no-preference){ .visitor-welcome[open] { animation:vw-enter .25s ease-out; } @keyframes vw-enter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } } }
     `}</style>
-    <button ref={trigger} type="button" className="visitor-guide-trigger" onClick={() => setOpen(true)} aria-haspopup="dialog">Visitor guide ↗</button>
-    <dialog ref={dialog} className="visitor-guide" aria-labelledby="visitor-guide-title" onCancel={e => { e.preventDefault(); dismiss(); }}>
-      <div className="vg-kicker">Abhradeep Pal / Visitor notes</div>
-      <h2 id="visitor-guide-title">A note before<br/>you explore.</h2>
-      <p>This portfolio is arranged as a sequence of chapters. Take your time, or jump directly to the work that interests you.</p>
-      <ol>
-        <li><span>01</span><div><strong>Scroll to explore</strong><p>Some chapters unfold as you scroll, including the horizontal galleries.</p></div></li>
-        <li><span>02</span><div><strong>Find the work</strong><p>Use the navigation to explore projects, skills and the engineering journey.</p></div></li>
-        <li><span>03</span><div><strong>Beyond the portfolio</strong><p>Explore the career recap or download the résumé from the About section.</p></div></li>
-      </ol>
-      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:8}}>
-        <button type="button" className="vg-primary" onClick={dismiss} autoFocus>Begin exploring ↓</button>
-        <button type="button" className="vg-skip" onClick={dismiss}>Skip guide</button>
+    <dialog ref={dialog} className="visitor-welcome" aria-labelledby="visitor-welcome-title" onCancel={e => { e.preventDefault(); close(); }}>
+      <div style={{fontSize:11,letterSpacing:'.14em',textTransform:'uppercase',color:'#b7aa98'}}>A personal note</div>
+      <h2 id="visitor-welcome-title">Glad you're here.</h2>
+      <p>Thank you for taking a little time out of your day to visit my corner of the internet.</p>
+      <p>Behind this portfolio are countless hours of learning, failed attempts, small victories and a genuine love for building things. If you're curious about how far I've come, I've put together a little recap of my 2026 journey.</p>
+      <p style={{color:'#eee6d8',marginTop:24}}>Hope you enjoy exploring.<br/>— Abhradeep</p>
+      <div style={{borderTop:'1px solid #50473c',paddingTop:20,marginTop:24,display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:12}}>
+        <button type="button" className="vw-primary" onClick={() => { close(); onLaunchWrapped(); }}>Explore Wrapped ’26 ↗</button>
+        <button type="button" className="vw-secondary" onClick={close} autoFocus>Continue to portfolio</button>
       </div>
     </dialog>
   </>;
@@ -1621,7 +1609,7 @@ export default function App() {
         />
       )}
 
-      <VisitorGuide ready={!loaderActive && !wrappedClosingLoaderActive && !wrappedPortalActive && !mobileMenuOpen} />
+      <VisitorGuide ready={!loaderActive && !wrappedClosingLoaderActive && !wrappedPortalActive && !mobileMenuOpen} onLaunchWrapped={handleLaunchWrapped} />
 
       {/* Subtle hairline editorial scroll-progress indicator */}
       <div className="editorial-scroll-progress" aria-hidden="true" />
