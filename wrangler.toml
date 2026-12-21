@@ -10,8 +10,7 @@ run_worker_first = true
 
 [[kv_namespaces]]
 binding = "CODING_STATS_KV"
-id = "coding_stats_kv_production"
-preview_id = "coding_stats_kv_preview"
+id = "d9c44d0c7f9a4c5999c6de198ed10481"
 
 [triggers]
 crons = ["*/30 * * * *"]
