@@ -1,0 +1,18 @@
+name = "abhradeep-portfolio-telemetry"
+main = "worker.ts"
+compatibility_date = "2025-02-01"
+
+[assets]
+directory = "./dist"
+not_found_handling = "none"
+run_worker_first = true
+
+# Bind Cloudflare KV namespace for 30-minute server-side caching of live coding statistics
+[[kv_namespaces]]
+binding = "CODING_STATS_KV"
+id = "coding_stats_kv_production"
+preview_id = "coding_stats_kv_preview"
+
+# Automatic background KV refresh every 30 minutes
+[triggers]
+crons = ["*/30 * * * *"]

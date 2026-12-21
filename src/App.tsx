@@ -1,4063 +1,2210 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { motion, AnimatePresence, useScroll, useSpring, useTransform, useReducedMotion } from 'motion/react';
-import { 
-  Github, 
-  Linkedin, 
-  Mail, 
-  ExternalLink, 
-  Cpu, 
-  MapPin, 
-  ArrowRight,
-  Menu,
-  X,
-  Sparkles,
-  Zap,
-  Layers,
-  Globe,
-  Code,
-  Terminal,
-  Code2,
-  Check,
-  AlertCircle,
-  Gauge,
-  Settings,
-  Activity,
-  Info,
-  Trophy,
-  Target,
-  Clock,
-  Flame,
+import {
+  ArrowUpRight,
+  ArrowDown,
   Download,
-  FileText
+  Check,
+  Copy,
+  ExternalLink,
+  Flame,
+  Trophy,
+  Code2,
+  GitCommit,
+  FolderOpen,
+  Menu,
+  Send,
+  Layers,
+  Cpu,
+  Terminal,
+  Sparkles,
+  CheckCircle2,
+  AlertCircle
 } from 'lucide-react';
-import { clsx, type ClassValue } from 'clsx';
-import { twMerge } from 'tailwind-merge';
-import { LeetCodeIcon, HackerRankIcon, CodeforcesIcon } from './components/PlatformIcons';
-import { CustomCursor } from './components/CustomCursor';
-const downloadResumePDF = () => { void import('./utils/generateResumePDF').then(m=>m.downloadResumePDF()).catch(()=>window.alert('Resume temporarily unavailable.')); };
-import type { HeatmapDay } from './components/TelemetryHeatmap';
-interface TypewriterOptions {
-  strings: string[];
-  autoStart?: boolean;
-  loop?: boolean;
-  delay?: number;
-  deleteSpeed?: number;
-}
-
-const Typewriter = ({ options }: { options: TypewriterOptions }) => {
-  const { strings, delay = 45, deleteSpeed = 25, loop = true } = options;
-  const [currentStringIndex, setCurrentStringIndex] = useState(0);
-  const [currentText, setCurrentText] = useState('');
-  const [isDeleting, setIsDeleting] = useState(false);
-
-  const stringsKey = strings.join('|');
-
-  useEffect(() => {
-    let timer: NodeJS.Timeout;
-    const fullText = strings[currentStringIndex];
-
-    if (!isDeleting) {
-      if (currentText.length < fullText.length) {
-        timer = setTimeout(() => {
-          setCurrentText(fullText.substring(0, currentText.length + 1));
-        }, delay);
-      } else if (loop) {
-        timer = setTimeout(() => {
-          setIsDeleting(true);
-        }, 1500); // Wait 1.5 seconds at full string
-      }
-    } else {
-      if (currentText.length > 0) {
-        timer = setTimeout(() => {
-          setCurrentText(fullText.substring(0, currentText.length - 1));
-        }, deleteSpeed);
-      } else {
-        setIsDeleting(false);
-        setCurrentStringIndex((prev) => (prev + 1) % strings.length);
-      }
-    }
-
-    return () => clearTimeout(timer);
-  }, [currentText, isDeleting, currentStringIndex, stringsKey, delay, deleteSpeed, loop]);
-
-  return (
-    <span>
-      {currentText}
-      <span className="animate-pulse ml-[2px] text-cyan-400">|</span>
-    </span>
-  );
-};
-import Lenis from 'lenis';
-import { 
-  PROFILE, 
-  CAREER_OBJECTIVE, 
+import {
+  PROFILE,
+  EDUCATION,
+  ACADEMIC_CREDENTIALS,
   ABOUT_INTRO,
   ABOUT_TECH_SPECIALIZATION,
-  ABOUT_DIRECTION,
-  ABOUT_ME, 
-  SKILLS, 
-  PROJECTS, 
-  EDUCATION 
+  ABOUT_DIRECTION
 } from './constants';
-import { LineChart, Line, ResponsiveContainer, YAxis, XAxis, Tooltip as ChartTooltip } from 'recharts';
+import { downloadResumePDF } from './utils/generateResumePDF';
+import {
+  getDynamicGreetings,
+  getLocalHour24,
+  getNextGreetingIndex,
+  recordAndGetVisitCount
+} from './utils/dynamicGreeting';
+import { TelemetryHeatmap, HeatmapDay } from './components/TelemetryHeatmap';
+import { GitHubTelemetry, GitHubTelemetryData } from './components/GitHubTelemetry';
+import { HorizontalProjectsShowcase } from './components/HorizontalProjectsShowcase';
+import { HorizontalCareerTimeline } from './components/HorizontalCareerTimeline';
+import { HorizontalSkillsSection } from './components/HorizontalSkillsSection';
+import { CinematicOutroSection } from './components/CinematicOutroSection';
+import { HorizontalCertificationsGallery } from './components/HorizontalCertificationsGallery';
+import { AlgorithmicCodingSection } from './components/AlgorithmicCodingSection';
+import { LiquidGlassNavbar } from './components/LiquidGlassNavbar';
+import { PortfolioLoader } from './loading/PortfolioLoader';
+import { ErrorBoundary } from './features/fallback/ErrorBoundary';
+import { NotFoundPage } from './features/fallback/NotFoundPage';
+import { MaintenancePage } from './features/fallback/MaintenancePage';
+import { ConnectivityStatusOverlay } from './features/fallback/OfflinePage';
+import { InlineApiFallback } from './features/fallback/InlineApiFallback';
+import { SlowConnectionBanner } from './features/fallback/SlowConnectionBanner';
+import { useConnectivity } from './features/fallback/useConnectivity';
+import {
+  AppRouteMatch,
+  SLOW_CONNECTION_THRESHOLD_MS,
+  fetchJsonWithTimeout,
+  isMaintenanceModeEnabled,
+  readTelemetryCache,
+  resolveAppRoute,
+  writeTelemetryCache
+} from './features/fallback/fallbackConfig';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
-function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
+gsap.registerPlugin(ScrollTrigger);
 
-// --- Components ---
+import flowFieldImg from './assets/images/flow_field_editorial_art_1796405217678.jpg';
+import flowFieldWebp from './assets/images/flow_field_editorial_art.webp';
 
-const ScrollProgress = () => {
-  const { scrollYProgress } = useScroll();
-  const scaleX = useSpring(scrollYProgress, {
-    stiffness: 75,
-    damping: 25,
-    restDelta: 0.001
-  });
+const WrappedPage = React.lazy(() => import('./features/wrapped/2026/WrappedPage'));
 
-  return (
-    <motion.div
-      className="fixed top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-blue-500 via-purple-500 to-cyan-400 z-[100] origin-left"
-      style={{ scaleX }}
-    />
-  );
-};
+const WrappedSuspenseFallback: React.FC = () => {
+  const [isSlow, setIsSlow] = useState(false);
 
-const NAV_SECTIONS = [
-  { id: "hero", label: "01 / HOME" },
-  { id: "about", label: "02 / NARRATIVE" },
-  { id: "evolution", label: "03 / EVOLUTION" },
-  { id: "skills", label: "04 / ARSENAL" },
-  { id: "dsa", label: "05 / CP & CODEFORCES" },
-  { id: "projects", label: "06 / WORKS" },
-  { id: "education", label: "07 / PATH" },
-  { id: "contact", label: "08 / CONTACT" },
-  { id: "vision", label: "09 / VISION & FUTURE" }
-];
-
-const ScrollNavigator = () => {
-  const [activeSection, setActiveSection] = useState<string>("hero");
-  
   useEffect(() => {
-    let ticking = false;
-
-    const handleScroll = () => {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(() => {
-        ticking = false;
-        const scrollPos = window.scrollY;
-        const viewportHeight = window.innerHeight;
-        const focusY = scrollPos + (viewportHeight * 0.4);
-        
-        let currentSection = "hero";
-
-        if (window.innerHeight + scrollPos >= document.documentElement.scrollHeight - 90) {
-          currentSection = "vision";
-        } else if (scrollPos < 120) {
-          currentSection = "hero";
-        } else {
-          for (const sec of NAV_SECTIONS) {
-            const el = document.getElementById(sec.id);
-            if (el) {
-              const top = el.offsetTop;
-              const height = el.offsetHeight;
-              if (focusY >= top && focusY < top + height) {
-                currentSection = sec.id;
-                break;
-              }
-            }
-          }
-        }
-
-        setActiveSection(prev => prev !== currentSection ? currentSection : prev);
-      });
-    };
-
-    const handleNavClick = (e: Event) => {
-      const customEvent = e as CustomEvent<{ sectionId: string }>;
-      if (customEvent.detail && customEvent.detail.sectionId) {
-        setActiveSection(customEvent.detail.sectionId);
-      }
-    };
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    window.addEventListener('nav-section-click', handleNavClick);
-    
-    handleScroll();
-
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-      window.removeEventListener('nav-section-click', handleNavClick);
-    };
+    const timer = window.setTimeout(() => setIsSlow(true), SLOW_CONNECTION_THRESHOLD_MS);
+    return () => window.clearTimeout(timer);
   }, []);
 
   return (
-    <div className="fixed right-6 sm:right-8 top-1/2 -translate-y-1/2 z-50 hidden md:flex flex-col gap-4">
-      {NAV_SECTIONS.map((sec) => (
-        <a 
-          key={sec.id}
-          href={`#${sec.id}`}
-          className="group flex items-center justify-end gap-3.5"
-          onClick={(e) => {
-            e.preventDefault();
-            const el = document.getElementById(sec.id);
-            if (el) {
-              window.dispatchEvent(new CustomEvent('nav-section-click', { detail: { sectionId: sec.id } }));
-              if ((window as any).lenis) {
-                (window as any).lenis.scrollTo(el, { offset: -40, duration: 1.2 });
-              } else {
-                const rect = el.getBoundingClientRect();
-                const absoluteTop = rect.top + window.pageYOffset;
-                window.scrollTo({
-                  top: absoluteTop - 40,
-                  behavior: 'smooth'
-                });
-              }
-            }
-          }}
-        >
-          <span className="text-[9px] font-mono tracking-widest text-white/30 group-hover:text-cyan-400 opacity-0 group-hover:opacity-100 transition-all duration-300 translate-x-1 group-hover:translate-x-0">
-            {sec.label}
-          </span>
-          <div className="relative w-4 h-4 flex items-center justify-center">
-            <motion.div 
-              animate={{
-                scale: activeSection === sec.id ? 1.3 : 0.8,
-                backgroundColor: activeSection === sec.id ? "#22d3ee" : "rgba(255, 255, 255, 0.2)"
-              }}
-              whileHover={{
-                scale: activeSection === sec.id ? 1.3 : 1.15,
-                backgroundColor: "#22d3ee"
-              }}
-              transition={{ type: "spring", stiffness: 350, damping: 25 }}
-              className={cn(
-                "w-2 h-2 rounded-full transition-shadow duration-300",
-                activeSection === sec.id ? "shadow-[0_0_12px_rgba(34,211,238,0.73)]" : ""
-              )}
-            />
-            {activeSection === sec.id && (
-              <>
-                {/* Smooth sliding selection outline frame (no conflicting CSS animations) */}
-                <motion.div 
-                  layoutId="activeDotOutline"
-                  transition={{ type: "spring", stiffness: 320, damping: 27 }}
-                  className="absolute -inset-1 border border-cyan-400/40 rounded-full pointer-events-none"
-                />
-                {/* Local stable pulse ping animation (removes layoutId to prevent teleportation/translation jitter) */}
-                <div 
-                  className="absolute inset-0 border border-cyan-400/60 rounded-full animate-ping pointer-events-none"
-                  style={{ animationDuration: '2s' }}
-                />
-              </>
-            )}
-          </div>
-        </a>
-      ))}
+    <div className="min-h-screen bg-[#bdb4f4] text-[#25213d] flex flex-col items-center justify-center px-6 text-center gap-6">
+      <div className="font-mono text-xs font-semibold tracking-[0.2em] uppercase opacity-80">
+        2026 Wrapped · Preparing edition…
+      </div>
+      {isSlow && (
+        <div className="max-w-md w-full">
+          <SlowConnectionBanner
+            visible
+            inline
+            theme="light"
+            contextLabel="2026 Career Wrapped is taking a moment on this connection. Optical recovery guard is keeping your session warm."
+          />
+        </div>
+      )}
     </div>
   );
 };
 
-const ScrollReveal = ({ children, delay = 0, yOffset = 15, xOffset = 0, duration = 0.65, className }: { children: React.ReactNode, delay?: number, yOffset?: number, xOffset?: number, duration?: number, className?: string }) => {
-  const reduced = useReducedMotion();
-  return (
-    <motion.div
-      initial={reduced ? false : { opacity: 0, y: yOffset, x: xOffset }}
-      whileInView={{ opacity: 1, y: 0, x: 0 }}
-      viewport={{ once: true, margin: "-20px" }}
-      transition={{ 
-        duration, 
-        delay, 
-        ease: [0.16, 1, 0.3, 1] 
-      }}
-      className={cn("w-full", className)}
-    >
-      {children}
-    </motion.div>
-  );
-};
+/* ==========================================================================
+   TELEMETRY & DATA INTERFACES
+   ========================================================================== */
 
-const ParallaxContainer = ({ children, offsetAmount = 30, direction = "up" }: { children: React.ReactNode, offsetAmount?: number, direction?: "up" | "down" }) => {
-  const ref = useRef(null);
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start end", "end start"]
-  });
-  
-  const y = useTransform(
-    scrollYProgress, 
-    [0, 1], 
-    direction === "up" ? [offsetAmount, -offsetAmount] : [-offsetAmount, offsetAmount]
-  );
-  const springY = useSpring(y, { stiffness: 55, damping: 24 });
-  
-  return (
-    <motion.div ref={ref} style={{ y: springY }} className="h-full">
-      {children}
-    </motion.div>
-  );
-};
-
-type PerfMode = 'professional' | 'eco' | 'ultra';
-
-interface ParticleBackgroundProps {
-  perfMode: PerfMode;
-  setPerfMode: (mode: PerfMode) => void;
-  setToastMessage: (msg: string | null) => void;
-  autoOptimize: boolean;
-  setAutoOptimize: (val: boolean) => void;
+interface LcProblemItem {
+  id: string;
+  name: string;
+  slug: string;
+  difficulty: string;
+  topic: string;
+  skills: string[];
+  folderUrl: string;
+  leetcodeUrl: string;
 }
 
-const ParticleBackground = ({ 
-  perfMode, 
-  setPerfMode, 
-  setToastMessage,
-  autoOptimize,
-  setAutoOptimize
-}: ParticleBackgroundProps) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const mouseRef = useRef({ x: 0, y: 0, targetX: 0, targetY: 0 });
-  const scrollRef = useRef(0);
+interface LcTopicSummary {
+  topic: string;
+  count: number;
+  easyCount: number;
+  mediumCount: number;
+  hardCount: number;
+  problems: LcProblemItem[];
+}
 
-  const [showAutoNotice, setShowAutoNotice] = useState<boolean>(false);
+interface DsaProgressData {
+  totalSolved: number | null;
+  easySolved: number | null;
+  mediumSolved: number | null;
+  hardSolved: number | null;
+  streak: number | null;
+  maxStreak: number | null;
+  activeDays: number | null;
+  ranking: number | null;
+  reputation: number | null;
+  recentProblems: {
+    name: string;
+    date: string;
+    url: string;
+    sha: string;
+    difficulty?: string;
+    topic?: string;
+    leetcodeUrl?: string;
+  }[];
+  topicBreakdown?: LcTopicSummary[];
+  skillCounts?: { name: string; count: number }[];
+  totalAvailable?: number;
+  easyTotal?: number;
+  mediumTotal?: number;
+  hardTotal?: number;
+  activityDays?: HeatmapDay[];
+  peakDayCount?: number;
+  lastUpdated: string;
+}
 
-  const perfModeRef = useRef<PerfMode>(perfMode);
-  const autoOptimizeRef = useRef(autoOptimize);
-  const wakeUpRef = useRef<() => void>(() => {});
+interface CodeforcesSubmission {
+  id: number;
+  problemName: string;
+  index: string;
+  contestId: number;
+  rating: number | null;
+  tags: string[];
+  language: string;
+  timestamp: string;
+  url: string;
+}
+
+interface CodeforcesProgressData {
+  handle: string;
+  rating: number | null;
+  maxRating: number | null;
+  rank: string;
+  maxRank: string;
+  totalSolved: number | null;
+  totalSubmissions: number | null;
+  acceptedSubmissions: number | null;
+  acceptanceRate: number | null;
+  contestsCount: number | null;
+  streak: number | null;
+  maxStreak?: number | null;
+  activeDays?: number | null;
+  peakDayCount?: number | null;
+  activityDays?: HeatmapDay[];
+  recentSolved: CodeforcesSubmission[];
+  topTags: { tag: string; count: number }[];
+  ratingBreakdown: Record<string, number>;
+  lastUpdated: string;
+}
+
+/* ==========================================================================
+   TOOLKIT & JOURNEY DATA (Preserving 100% of Abhradeep Pal's Portfolio Content)
+   ========================================================================== */
+
+interface ToolkitCard {
+  id: string;
+  index: string;
+  categoryKey: 'ai' | 'embedded' | 'core' | 'tools' | 'next';
+  title: string;
+  description: string;
+  tools: string[];
+}
+
+const TOOLKIT_CARDS: ToolkitCard[] = [
+  {
+    id: 'ai',
+    index: '01 / Artificial Intelligence',
+    categoryKey: 'ai',
+    title: 'AI, Deep Learning & Computer Vision',
+    description:
+      'Training and evaluating convolutional neural networks and transfer-learning pipelines for image classification.',
+    tools: [
+      'EfficientNet-B3',
+      'TensorFlow / Keras',
+      'OpenCV',
+      'Computer Vision',
+      'Transfer Learning',
+      'NumPy & Pandas',
+      'Model Quantization Research'
+    ]
+  },
+  {
+    id: 'embedded',
+    index: '02 / Embedded & IoT',
+    categoryKey: 'embedded',
+    title: 'Embedded Firmware & IoT Telemetry',
+    description:
+      'Programming ESP32 and Arduino microcontrollers, interfacing sensors, and streaming telemetry to cloud dashboards.',
+    tools: [
+      'ESP32',
+      'Arduino Architecture',
+      'Embedded C / C++',
+      'MicroPython',
+      'Ubidots Cloud Telemetry',
+      'I2C / SPI / UART Protocols',
+      'Ultrasonic & IR Sensor Arrays',
+      'RFID & Servo Actuation'
+    ]
+  },
+  {
+    id: 'core',
+    index: '03 / Core Languages',
+    categoryKey: 'core',
+    title: 'Languages & Data Structures',
+    description:
+      'Writing clean C++ and Python code for data structures, competitive programming, and embedded firmware.',
+    tools: [
+      'C++17 (STL & Algorithms)',
+      'Python',
+      'C Programming',
+      'Data Structures & Algorithms',
+      'Object-Oriented Programming',
+      'Complexity Analysis'
+    ]
+  },
+  {
+    id: 'tools',
+    index: '04 / Workflow & Environments',
+    categoryKey: 'tools',
+    title: 'Engineering Tools & Cloud Foundations',
+    description:
+      'Version control, microcontroller debugging, and Microsoft Azure cloud fundamentals (AZ-900 & AI-900 certified).',
+    tools: [
+      'Git & GitHub',
+      'Arduino IDE',
+      'Linux / Bash Environments',
+      'VS Code',
+      'Microsoft Azure (AZ-900 / AI-900)',
+      'Google Colab / Jupyter'
+    ]
+  },
+  {
+    id: 'next',
+    index: '05 / Horizon (2026–2029)',
+    categoryKey: 'next',
+    title: 'Exploring Next — Edge AI & Full-Stack Systems',
+    description:
+      'Studying model quantization for microcontrollers and full-stack web architectures during upcoming semesters.',
+    tools: [
+      'TensorFlow Lite Micro',
+      'Model Quantization (INT8)',
+      'React & TypeScript',
+      'Embedded Vision Pipelines'
+    ]
+  }
+];
+
+interface JourneyMilestone {
+  period: string;
+  title: string;
+  meta: string;
+  description: string;
+}
+
+const JOURNEY_MILESTONES: JourneyMilestone[] = [
+  {
+    period: '2027 — 2029 · Upcoming Roadmap',
+    title: 'Edge AI, Quantized Vision & Full-Stack Engineering',
+    meta: 'Target Focus · Model Quantization · Embedded Vision · Web Systems',
+    description:
+      'Exploring INT8 model quantization for microcontrollers alongside full-stack collaborative software development.'
+  },
+  {
+    period: '2026 · Semesters 2 & 3 Milestones',
+    title: 'Computer Vision Research, Patent Filing & Azure Credentials',
+    meta: 'Chandigarh University · Sem 2 SGPA 8.22 · EfficientNet-B3 & Patent Filing',
+    description:
+      'Built an EfficientNet-B3 (260 × 260) plant-disease classification pipeline across 54,306 PlantVillage images (38 classes), filed the Smart Wardrobe patent application, and earned Microsoft AZ-900 & AI-900 certifications.'
+  },
+  {
+    period: '2025 · Semester 1 Foundations',
+    title: 'Embedded Systems & IoT Telemetry Prototypes',
+    meta: 'Chandigarh University · Sem 1 SGPA 8.05 · ESP32 & Arduino Prototypes',
+    description:
+      'Built AquaSense (ESP32 water-level telemetry with Ubidots alerts), a 180° ultrasonic-servo radar prototype, and an Arduino line-following and obstacle-avoidance robot.'
+  },
+  {
+    period: '2025 — 2029 · Undergraduate Degree',
+    title: 'B.E. in Computer Science & Engineering (AI & ML)',
+    meta: `${EDUCATION[0].institution} · ${EDUCATION[0].location} · Cumulative CGPA ${EDUCATION[0].metricValue}/10`,
+    description:
+      'Specializing in Artificial Intelligence and Machine Learning with an 8.135 cumulative CGPA across Semester 1 (8.05 SGPA) and Semester 2 (8.22 SGPA).'
+  },
+  {
+    period: 'Higher Secondary · Class XII & Entrance Merit',
+    title: 'Higher Secondary Science & 97.927 Entrance Percentile',
+    meta: `${EDUCATION[1].institution} · ${EDUCATION[1].location} · ${EDUCATION[1].metricValue} Score`,
+    description: `${ACADEMIC_CREDENTIALS.entranceExam} Completed Class XII Science in Physics, Chemistry, and Mathematics at Vivkananda Siksha Niketan High School.`
+  },
+  {
+    period: 'Secondary Education · Class X',
+    title: 'Secondary School Foundation',
+    meta: `${EDUCATION[2].institution} · ${EDUCATION[2].location} · ${EDUCATION[2].metricValue} Score`,
+    description:
+      'Graduated Class X with 89.14% at Vivkananda Siksha Niketan High School, building core foundations in mathematics and physical sciences.'
+  }
+];
+
+const WORKING_METHODS = [
+  {
+    num: '01',
+    title: 'Validate hardware and data inputs early.',
+    body: 'Whether calibrating an ESP32 sensor or preparing 260 × 260 leaf images for EfficientNet-B3, clean inputs matter most. I check sensor calibration and dataset splits before tuning downstream logic.'
+  },
+  {
+    num: '02',
+    title: 'Keep embedded firmware simple and predictable.',
+    body: 'On microcontrollers like the ESP32 and Arduino, clear state machines and non-blocking sensor reads keep telemetry reporting and threshold alerts reliable.'
+  },
+  {
+    num: '03',
+    title: 'Practice core data structures consistently.',
+    body: 'Regular C++ problem solving across LeetCode, HackerRank, and CodeChef strengthens how I write and debug trees, graphs, recursion, and dynamic programming.'
+  },
+  {
+    num: '04',
+    title: 'Document completed builds vs. ongoing work.',
+    body: 'Each project is documented with clear scope—distinguishing completed research pipelines and hardware prototypes from ongoing repositories and hackathon concepts.'
+  }
+];
+
+/* ==========================================================================
+   LIGHTWEIGHT INTERACTIVE FLOW-FIELD ARTWORK (IntersectionObserver Gated)
+   ========================================================================== */
+
+const InteractiveFlowField: React.FC = () => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    perfModeRef.current = perfMode;
-    wakeUpRef.current();
-  }, [perfMode]);
-
-  useEffect(() => {
-    autoOptimizeRef.current = autoOptimize;
-  }, [autoOptimize]);
-
-  // Alert dismiss timeout
-  useEffect(() => {
-    if (showAutoNotice) {
-      const timer = setTimeout(() => setShowAutoNotice(false), 5000);
-      return () => clearTimeout(timer);
-    }
-  }, [showAutoNotice]);
-
-  // Multi-threaded mutable refs for high-FPS non-stuttering animation loop Access
-  const engineModeRef = useRef<'nebula' | 'singularity' | 'hybrid'>('nebula');
-  const speedRef = useRef<number>(6.0);
-  const paletteRef = useRef<'dynamic' | 'solar' | 'cyan' | 'violet' | 'pink'>('dynamic');
-  const gravityRef = useRef<number>(1.5);
-  const currentWarp = useRef(1.0);
-
-  useEffect(() => {
-    let lastScrollY = window.scrollY;
-    let lastScrollTime = Date.now();
-    let scrollVelocity = 0;
-    let isLoopRunning = true;
-
-    const wakeUp = () => {
-      if (!isLoopRunning && !document.hidden) {
-        isLoopRunning = true;
-        animFrameId = requestAnimationFrame(render);
-      }
-    };
-    
-    // Register wakeup handle ref to allow React component updates to wake up the main thread
-    wakeUpRef.current = wakeUp;
-
-    const handleMouseMove = (e: MouseEvent) => {
-      mouseRef.current.targetX = (e.clientX - window.innerWidth / 2) / window.innerWidth;
-      mouseRef.current.targetY = (e.clientY - window.innerHeight / 2) / window.innerHeight;
-      wakeUp();
-    };
-
-    const handleTouch = (e: TouchEvent) => {
-      if (e.touches && e.touches[0]) {
-        mouseRef.current.targetX = (e.touches[0].clientX - window.innerWidth / 2) / window.innerWidth;
-        mouseRef.current.targetY = (e.touches[0].clientY - window.innerHeight / 2) / window.innerHeight;
-      }
-      wakeUp();
-    };
-
-    const handleScroll = () => {
-      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-      const pct = maxScroll > 0 ? window.scrollY / maxScroll : 0;
-      scrollRef.current = pct;
-
-      // Scroll velocity calculation for warp streaks
-      const now = Date.now();
-      const timeDiff = Math.max(1, now - lastScrollTime);
-      const scrollDiff = Math.abs(window.scrollY - lastScrollY);
-      scrollVelocity = scrollDiff / timeDiff; // pixels per ms
-      lastScrollY = window.scrollY;
-      lastScrollTime = now;
-      wakeUp();
-    };
-
-    const handleVisibilityChange = () => {
-      if (document.hidden) {
-        isLoopRunning = false;
-        if (animFrameId) cancelAnimationFrame(animFrameId);
-      } else {
-        wakeUp();
-      }
-    };
-
-    window.addEventListener('mousemove', handleMouseMove, { passive: true });
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('touchstart', handleTouch, { passive: true });
-    window.addEventListener('touchmove', handleTouch, { passive: true });
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
+    const container = containerRef.current;
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!container || !canvas) return;
+
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let animFrameId: number;
-    let width = window.innerWidth;
-    let height = window.innerHeight;
-    let currentDpr = 0;
+    let rafId = 0;
+    let isVisible = false;
+    let width = 0;
+    let height = 0;
+    let tick = 0;
+    const pointer = { x: 0.5, y: 0.45, active: false };
+
+    const particles = Array.from({ length: 42 }, (_, i) => ({
+      x: ((i * 73) % 100) / 100,
+      y: ((i * 41) % 100) / 100,
+      speed: 0.0012 + (i % 7) * 0.00025,
+      hueOffset: i % 2 === 0 ? '#ff4f2e' : '#f3eee5'
+    }));
 
     const resize = () => {
-      currentDpr = 0; // Trigger native canvas physical backing store resize in animation loop
-      wakeUp();
-    };
-    window.addEventListener('resize', resize);
-
-    // Premium Color Palettes for the Volumetric Nebula
-    const PALETTES = [
-      { core: 'rgba(245, 158, 11, OPACITY)', glow: 'rgba(220, 38, 38, OPACITY)' },      // Warm golden/amber to deep crimson
-      { core: 'rgba(34, 211, 238, OPACITY)', glow: 'rgba(57, 118, 246, OPACITY)' },      // Cyan core to cosmic blue
-      { core: 'rgba(167, 139, 250, OPACITY)', glow: 'rgba(139, 92, 246, OPACITY)' },    // Violet-blue to velvet lavender
-      { core: 'rgba(236, 72, 153, OPACITY)', glow: 'rgba(76, 29, 149, OPACITY)' }       // Pink flare to ultra-indigo
-    ];
-
-    // Pre-render high-quality radial gradients to offscreen canvases for blazing-fast, hardware-accelerated texture draws
-    const offscreenCanvases = PALETTES.map(palette => {
-      const offscreen = document.createElement('canvas');
-      offscreen.width = 128;
-      offscreen.height = 128;
-      const oCtx = offscreen.getContext('2d')!;
-      
-      const grad = oCtx.createRadialGradient(64, 64, 0, 64, 64, 64);
-      const core = palette.core.replace('OPACITY', '1');
-      const glow = palette.glow.replace('OPACITY', '1');
-      
-      grad.addColorStop(0, core);
-      grad.addColorStop(0.35, palette.core.replace('OPACITY', '0.45'));
-      grad.addColorStop(0.7, palette.glow.replace('OPACITY', '0.14'));
-      grad.addColorStop(1, 'rgba(0,0,0,0)');
-      
-      oCtx.fillStyle = grad;
-      oCtx.beginPath();
-      oCtx.arc(64, 64, 64, 0, Math.PI * 2);
-      oCtx.fill();
-      return offscreen;
-    });
-
-    const parseRGBA = (str: string) => {
-      const vals = str
-        .replace('rgba(', '')
-        .replace(', OPACITY)', '')
-        .split(',')
-        .map(x => parseInt(x.trim()));
-      return { r: vals[0], g: vals[1], b: vals[2] };
+      const rect = container.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      width = Math.max(1, Math.floor(rect.width));
+      height = Math.max(1, Math.floor(rect.height));
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
-    interface NebulaBlob {
-      dx: number;
-      dy: number;
-      sizeRatio: number;
-      angle: number;
-      speed: number;
-      opacityRatio: number;
-    }
+    const drawFrame = () => {
+      if (!isVisible) return;
+      tick += 0.012;
+      ctx.clearRect(0, 0, width, height);
 
-    interface NebulaCluster {
-      originalIndex: number;
-      x: number;
-      y: number;
-      z: number;
-      rot: number;
-      rotSpeed: number;
-      baseSize: number;
-      paletteIndex: number;
-      blobs: NebulaBlob[];
-    }
+      // Draw subtle topographic vector field curves
+      const rows = 11;
+      const cols = 15;
+      const cellW = width / cols;
+      const cellH = height / rows;
 
-    // 3D Volumetric Nebula Corridor Layer Definitions
-    const clusterCount = 10;
-    const nebulaClusters: NebulaCluster[] = [];
+      for (let r = 1; r < rows; r++) {
+        for (let c = 1; c < cols; c++) {
+          const px = c * cellW;
+          const py = r * cellH;
+          const dx = px / width - pointer.x;
+          const dy = py / height - pointer.y;
+          const dist = Math.hypot(dx, dy);
+          const influence = pointer.active ? Math.max(0, 1 - dist * 2.4) : 0;
 
-    for (let i = 0; i < clusterCount; i++) {
-      // Scatter clusters evenly down the corridor (Z-depth spacing)
-      const z = (i / clusterCount) + Math.random() * 0.05;
-      
-      // Place clusters off-center to formulate a beautiful organic space tunnel
-      const angle = (i * (Math.PI / 4.5)) + Math.random() * 0.5;
-      const radius = 0.15 + Math.random() * 0.35;
-      const x = Math.cos(angle) * radius;
-      const y = Math.sin(angle) * radius * 0.8; // slightly flatter ratio for cinema look
+          const angle =
+            Math.sin(c * 0.35 + tick) * 0.9 +
+            Math.cos(r * 0.42 - tick * 0.8) * 0.9 +
+            influence * Math.atan2(dy, dx) * 1.3;
 
-      const blobs: NebulaBlob[] = [];
-      const blobCount = 3 + Math.floor(Math.random() * 3);
-      for (let b = 0; b < blobCount; b++) {
-        const bAngle = Math.random() * Math.PI * 2;
-        const bDist = 0.08 + Math.random() * 0.18;
-        blobs.push({
-          dx: Math.cos(bAngle) * bDist,
-          dy: Math.sin(bAngle) * bDist,
-          sizeRatio: 0.65 + Math.random() * 0.7,
-          angle: Math.random() * Math.PI * 2,
-          speed: (Math.random() * 0.003 + 0.001) * (Math.random() > 0.5 ? 1 : -1),
-          opacityRatio: 0.45 + Math.random() * 0.55
-        });
-      }
+          const len = 8 + influence * 10;
+          const x2 = px + Math.cos(angle) * len;
+          const y2 = py + Math.sin(angle) * len;
 
-      nebulaClusters.push({
-        originalIndex: i,
-        x,
-        y,
-        z,
-        rot: Math.random() * Math.PI * 2,
-        rotSpeed: (Math.random() * 0.0012 + 0.0004) * (Math.random() > 0.5 ? 1 : -1),
-        baseSize: 0.28 + Math.random() * 0.22,
-        paletteIndex: i % PALETTES.length,
-        blobs
-      });
-    }
-
-    // Distant Cinematic 3D Starfield
-    interface SpaceStar {
-      x: number;
-      y: number;
-      z: number;
-      brightness: number;
-      size: number;
-      driftSpeed: number;
-      twinkleOffset: number;
-      twinkleSpeed: number;
-    }
-
-    const starCount = 110;
-    const stars: SpaceStar[] = [];
-    for (let i = 0; i < starCount; i++) {
-      stars.push({
-        x: Math.random() * 2.0 - 1.0,
-        y: Math.random() * 2.0 - 1.0,
-        z: Math.random(),
-        brightness: Math.random() * 0.7 + 0.3,
-        size: Math.random() * 1.5 + 0.4,
-        driftSpeed: Math.random() * 0.0002 + 0.0001,
-        twinkleOffset: Math.random() * Math.PI * 2,
-        twinkleSpeed: 0.02 + Math.random() * 0.04
-      });
-    }
-
-    const OCEAN_WAVE_PRESETS = [
-      { yOffset: 160, amp: 32, freq: 0.0024, speed: 0.0024, c: 'rgba(2, 4, 15, 0.96)', h: 'rgba(6, 182, 212, 0.12)' },
-      { yOffset: 115, amp: 26, freq: 0.0034, speed: -0.0034, c: 'rgba(3, 8, 26, 0.85)', h: 'rgba(147, 51, 234, 0.1)' },
-      { yOffset: 80, amp: 22, freq: 0.0044, speed: 0.0044, c: 'rgba(5, 12, 40, 0.74)', h: 'rgba(236, 72, 153, 0.08)' },
-      { yOffset: 40, amp: 16, freq: 0.0054, speed: -0.0055, c: 'rgba(8, 20, 56, 0.54)', h: 'rgba(34, 211, 238, 0.14)' }
-    ];
-
-    let frame = 0;
-    let prevLookX = 0;
-    let prevLookY = 0;
-
-    // Real-time FPS/performance tracking
-    let lastTime = performance.now();
-    let frameCount = 0;
-    let lowFpsCount = 0;
-    let highFpsCount = 0;
-    let idleFrames = 0;
-    let ecoTransition = perfModeRef.current !== 'professional' ? 1.0 : 0.0;
-    let ultraTransition = perfModeRef.current === 'ultra' ? 1.0 : 0.0;
-
-    function render() {
-      frame++;
-      frameCount++;
-
-      // Smoothly decay scroll velocity over time so warp speed returns to baseline
-      scrollVelocity *= 0.93;
-
-      const currentTime = performance.now();
-      const elapsed = currentTime - lastTime;
-      if (elapsed >= 1000) {
-        const calculatedFps = Math.round((frameCount * 1000) / elapsed);
-        window.dispatchEvent(new CustomEvent('fps-update', { detail: calculatedFps }));
-        frameCount = 0;
-        lastTime = currentTime;
-      }
-
-      // Smoothly interpolate between Professional Mode (0.0), Eco Mode (1.0), and Ultra Eco Mode (1.0 for both)
-      const targetEco = perfModeRef.current !== 'professional' ? 1.0 : 0.0;
-      ecoTransition += (targetEco - ecoTransition) * 0.05;
-
-      const targetUltra = perfModeRef.current === 'ultra' ? 1.0 : 0.0;
-      ultraTransition += (targetUltra - ultraTransition) * 0.05;
-
-      const isEco = perfModeRef.current !== 'professional';
-      const isUltra = perfModeRef.current === 'ultra';
-      
-      // Dynamically scale down canvas physical resolution for high 120 FPS throughput
-      let targetDpr = Math.min(1.25, window.devicePixelRatio || 1);
-      if (perfModeRef.current === 'ultra') {
-        targetDpr = Math.min(0.65, targetDpr); // Dynamic sub-DPI (DPR 0.65) for absolute minimal GPU payload
-      } else if (perfModeRef.current === 'eco') {
-        targetDpr = Math.min(0.85, targetDpr); // Standard 0.85 DPR cap
-      }
-
-      if (currentDpr !== targetDpr) {
-        currentDpr = targetDpr;
-        width = window.innerWidth;
-        height = window.innerHeight;
-        canvas.width = width * currentDpr;
-        canvas.height = height * currentDpr;
-        canvas.style.width = width + 'px';
-        canvas.style.height = height + 'px';
-        ctx.setTransform(1, 0, 0, 1, 0, 0); // Reset scale
-        ctx.scale(currentDpr, currentDpr);
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = perfModeRef.current === 'professional' ? 'high' : 'medium';
-      }
-
-
-      // Smooth mouse coordinates interpolation
-      mouseRef.current.x += (mouseRef.current.targetX - mouseRef.current.x) * 0.05;
-      mouseRef.current.y += (mouseRef.current.targetY - mouseRef.current.y) * 0.05;
-
-      // Velocity scroll decay and acceleration integration
-      // Dynamic slowdown index prioritizing ultimate GPU relief
-      const speedMultiplier = (1.0 - ecoTransition * 0.4) * (1.1 - ultraTransition * 1.05);
-      const speedSetting = speedRef.current * Math.max(0.01, speedMultiplier);
-      const velocityWarpBoost = 1.0 + Math.min(12.0, scrollVelocity * 9.5);
-      
-      // Interpolate current warp speed ref factor smoothly
-      currentWarp.current += (velocityWarpBoost - currentWarp.current) * 0.075;
-
-      // Cinematic slow sway (simulates orbital drift space breathing)
-      const swayX = Math.sin(frame * 0.004) * 0.025;
-      const swayY = Math.cos(frame * 0.005) * 0.015;
-
-      // Final camera Look coordinates projection
-      const lookX = mouseRef.current.x * 0.35 * gravityRef.current + swayX;
-      const lookY = mouseRef.current.y * 0.25 * gravityRef.current + swayY - (scrollRef.current * 0.4);
-
-      // Distant dark background void
-      ctx.fillStyle = '#010103';
-      ctx.fillRect(0, 0, width, height);
-
-      // 1. Render Distant Warping Stars (Perspective 3D field line projection)
-      // Dynamically cap target object counts under power constraints to skip projection math entirely
-      const activeStarCount = perfModeRef.current === 'ultra' ? 20 : perfModeRef.current === 'eco' ? 65 : starCount;
-      for (let i = 0; i < activeStarCount; i++) {
-        const star = stars[i];
-        if (!star) continue;
-
-        // Star camera push forward
-        star.z -= 0.0006 * speedSetting * currentWarp.current;
-        if (star.z <= 0) {
-          star.z = 1.0;
-          star.x = Math.random() * 2.0 - 1.0;
-          star.y = Math.random() * 2.0 - 1.0;
-          star.twinkleOffset = Math.random() * Math.PI * 2;
-          star.twinkleSpeed = 0.02 + Math.random() * 0.04;
-        }
-
-        // Project 3D coordinate to screen with perspective
-        const k = (width + height) * 0.55;
-        const sx = width / 2 + (star.x + lookX) * k / star.z;
-        const sy = height / 2 + (star.y + lookY) * k / star.z;
-
-        // Clip stars outside screen boundaries
-        if (sx < 0 || sx > width || sy < 0 || sy > height) continue;
-
-        // Elegant fade transitions at extremes
-        let starOpacity = star.brightness;
-        
-        // Multiplier for Extra stars on Eco/Ultra mode (smooth transition)
-        if (i >= 45) {
-          starOpacity *= (1.0 - ecoTransition);
-        } else if (i >= 15) {
-          starOpacity *= (1.0 - ultraTransition);
-        }
-        
-        if (starOpacity <= 0.005) continue;
-
-        if (star.z > 0.85) {
-          starOpacity *= (1.0 - star.z) / 0.15; // fade in from infinity
-        } else if (star.z < 0.15) {
-          starOpacity *= star.z / 0.15; // fade out as it approaches camera margins
-        }
-
-        // Render micro-twinkling with randomized star offsets and custom individual rates
-        starOpacity *= (0.65 + 0.35 * Math.sin(frame * star.twinkleSpeed + star.twinkleOffset));
-
-        // Draw relativistic streaking (warping engine streak) if moving very quickly
-        if (currentWarp.current > 1.3) {
-          const prevZ = star.z + 0.0006 * speedSetting * currentWarp.current * 1.5;
-          const psx = width / 2 + (star.x + prevLookX) * k / Math.max(0.005, prevZ);
-          const psy = height / 2 + (star.y + prevLookY) * k / Math.max(0.005, prevZ);
-
-          ctx.strokeStyle = `rgba(255, 255, 255, ${Math.max(0, Math.min(1, starOpacity)) * 0.75})`;
-          ctx.lineWidth = star.size * 0.75;
           ctx.beginPath();
-          ctx.moveTo(psx, psy);
-          ctx.lineTo(sx, sy);
+          ctx.moveTo(px, py);
+          ctx.lineTo(x2, y2);
+          ctx.strokeStyle =
+            influence > 0.18
+              ? `rgba(255, 79, 46, ${0.28 + influence * 0.55})`
+              : 'rgba(243, 238, 229, 0.18)';
+          ctx.lineWidth = influence > 0.18 ? 1.5 : 1;
           ctx.stroke();
-        } else {
-          ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0, Math.min(1, starOpacity))})`;
-          const halfSize = star.size * 0.5;
-          ctx.fillRect(sx - halfSize, sy - halfSize, star.size, star.size);
         }
       }
 
-      // Enable premium screen blending composition for additive cinematic glow effects
-      ctx.globalCompositeOperation = 'screen';
+      // Draw drifting telemetry nodes along the field
+      for (const p of particles) {
+        const angle =
+          Math.sin(p.x * 4.5 + tick) * Math.PI * 0.65 +
+          Math.cos(p.y * 4.2 - tick * 0.7) * Math.PI * 0.65;
+        p.x = (p.x + Math.cos(angle) * p.speed + 1) % 1;
+        p.y = (p.y + Math.sin(angle) * p.speed + 1) % 1;
 
-      const currentMode = engineModeRef.current;
-
-      // 2. Render Singularity Back-Field Gravitational Glow First (behind nebulas)
-      const bhX = width * 0.75 + mouseRef.current.x * 50 * gravityRef.current;
-      const bhY = height * 0.35 + mouseRef.current.y * 50 * gravityRef.current - (scrollRef.current * 150);
-      const R = 44;
-
-      if (currentMode === 'singularity' || currentMode === 'hybrid') {
-        const gravitationalBackglow = ctx.createRadialGradient(bhX, bhY, R * 0.4, bhX, bhY, R * 6.6);
-        gravitationalBackglow.addColorStop(0, 'rgba(0, 0, 0, 1)');
-        gravitationalBackglow.addColorStop(0.1, 'rgba(239, 68, 68, 0.52)');  // deep red gravitational shift
-        gravitationalBackglow.addColorStop(0.24, 'rgba(124, 58, 237, 0.34)'); // violet core
-        gravitationalBackglow.addColorStop(0.55, 'rgba(14, 165, 233, 0.15)'); // sky cyan flare limits
-        gravitationalBackglow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        
-        ctx.fillStyle = gravitationalBackglow;
+        const sx = p.x * width;
+        const sy = p.y * height;
         ctx.beginPath();
-        ctx.arc(bhX, bhY, R * 6.5, 0, Math.PI * 2);
+        ctx.arc(sx, sy, p.hueOffset === '#ff4f2e' ? 2.1 : 1.5, 0, Math.PI * 2);
+        ctx.fillStyle =
+          p.hueOffset === '#ff4f2e'
+            ? 'rgba(255, 79, 46, 0.85)'
+            : 'rgba(243, 238, 229, 0.55)';
         ctx.fill();
       }
 
-      // 3. Render 3D Gaseous Volumetric Nebula Corridor (Only for Nebula & Hybrid Views)
-      // Fully bypass heavy overlapping transparent gradient draws once Ultra Eco transition completes (total CPU/GPU silence for filling)
-      if ((currentMode === 'nebula' || currentMode === 'hybrid') && ultraTransition < 0.99) {
-        const breathingPeriod = 10000; // 10s slow sine wave period
-        const breathingAngle = (Date.now() / breathingPeriod) * Math.PI * 2;
-        const breathingPulse = Math.sin(breathingAngle);
-        const breathingIntensity = 1.0 + 0.15 * breathingPulse; // subtle pulse in intensity
-        const breathingSize = 1.0 + 0.04 * breathingPulse; // subtle physical swell
-
-        // Sort nebulaClusters in-place to avoid array spreading allocation on every frame
-        nebulaClusters.sort((a, b) => b.z - a.z);
-
-        // Core current color schema determination
-        const currentPalette = paletteRef.current;
-        let activeCoreColor = 'rgba(34, 211, 238, OPACITY)';
-        let activeGlowColor = 'rgba(57, 118, 246, OPACITY)';
-
-        if (currentPalette === 'solar') {
-          activeCoreColor = 'rgba(245, 158, 11, OPACITY)';
-          activeGlowColor = 'rgba(238, 79, 79, OPACITY)';
-        } else if (currentPalette === 'cyan') {
-          activeCoreColor = 'rgba(34, 211, 238, OPACITY)';
-          activeGlowColor = 'rgba(57, 118, 246, OPACITY)';
-        } else if (currentPalette === 'violet') {
-          activeCoreColor = 'rgba(167, 139, 250, OPACITY)';
-          activeGlowColor = 'rgba(139, 92, 246, OPACITY)';
-        } else if (currentPalette === 'pink') {
-          activeCoreColor = 'rgba(236, 72, 153, OPACITY)';
-          activeGlowColor = 'rgba(67, 21, 137, OPACITY)';
-        }
-
-        for (let cIdx = 0; cIdx < clusterCount; cIdx++) {
-          const cluster = nebulaClusters[cIdx];
-          const originalIndex = cluster.originalIndex;
-          
-          // Calculate dynamic fading opacity factor for clusters under eco/ultra mode
-          let modeOpacityMultiplier = 1.0;
-          if (originalIndex >= 4) {
-            modeOpacityMultiplier = Math.max(0, 1.0 - ecoTransition);
-          } else {
-            modeOpacityMultiplier = Math.max(0, 1.0 - ultraTransition);
-          }
-          if (modeOpacityMultiplier <= 0.005) {
-            // Bypass rendering if fully transparent/deactivated under eco/ultra mode
-            continue;
-          }
-
-          // Push gaseous cluster Z forward based on interactive warp calculations
-          cluster.z -= 0.00038 * speedSetting * currentWarp.current;
-          cluster.rot += cluster.rotSpeed;
-
-          // Wrap seamlessly
-          if (cluster.z <= 0.005) {
-            cluster.z = 1.0;
-            cluster.rot = Math.random() * Math.PI * 2;
-            const angle = Math.random() * Math.PI * 2;
-            const radius = 0.15 + Math.random() * 0.35;
-            cluster.x = Math.cos(angle) * radius;
-            cluster.y = Math.sin(angle) * radius * 0.8;
-          }
-
-          // Tri-interval opacity tracking envelope for seamless deep loop
-          let clusterOpacity = 0;
-          if (cluster.z > 0.72) {
-            clusterOpacity = (1.0 - cluster.z) / 0.28; // progressive background entry haze
-          } else if (cluster.z < 0.28) {
-            clusterOpacity = cluster.z / 0.28; // smooth cinematic dodge as it exits screen bounds
-          } else {
-            clusterOpacity = 1.0;
-          }
-
-          // Depth-dependent scroll parallax offset (closer clusters move more, deeper clusters move less)
-          const nebulaLookX = swayX + (scrollRef.current * 0.12 * (1.4 - cluster.z));
-          const nebulaLookY = swayY - (scrollRef.current * 0.38 * (1.6 - cluster.z));
-
-          const screenFactor = (width + height) * 0.5;
-          const cx = width / 2 + (cluster.x + nebulaLookX) * screenFactor / (cluster.z + 0.12);
-          const cy = height / 2 + (cluster.y + nebulaLookY) * screenFactor / (cluster.z + 0.12);
-
-          // Visual radius of the overall gaseous corridor
-          const visualClusterSize = (cluster.baseSize * screenFactor * 0.58 * breathingSize) / (cluster.z + 0.15);
-
-          let clusterCoreColor = activeCoreColor;
-          let clusterGlowColor = activeGlowColor;
-
-          if (currentPalette === 'dynamic') {
-            const palette = PALETTES[cluster.paletteIndex];
-            clusterCoreColor = palette.core;
-            clusterGlowColor = palette.glow;
-          }
-
-          // Draw individual volumetric sub-blobs inside the cluster using standard loop to prevent allocations
-          const blobsCount = cluster.blobs.length;
-          for (let blobIdx = 0; blobIdx < blobsCount; blobIdx++) {
-            const blob = cluster.blobs[blobIdx];
-            let blobOpacityFactor = modeOpacityMultiplier;
-            if (blobIdx >= 3) {
-              blobOpacityFactor = Math.min(blobOpacityFactor, Math.max(0, 1.0 - ecoTransition));
-            }
-            if (blobOpacityFactor <= 0.005) continue;
-
-            blob.angle += blob.speed;
-
-            // Rotate inner blob coordinates around cluster core
-            const cos = Math.cos(cluster.rot + blob.angle);
-            const sin = Math.sin(cluster.rot + blob.angle);
-
-            let bx = cx + (blob.dx * cos - blob.dy * sin) * visualClusterSize;
-            let by = cy + (blob.dx * sin + blob.dy * cos) * visualClusterSize;
-
-            // Einstein visual lensing of nebula cloud fields in Hybrid Core mode!
-            // Bypass equations dynamically under Eco Mode to avoid heavy mathematical iterations
-            if (currentMode === 'hybrid' && ecoTransition < 0.95) {
-              const dNebX = bx - bhX;
-              const dNebY = by - bhY;
-              const nebDist = Math.sqrt(dNebX * dNebX + dNebY * dNebY);
-              
-              if (nebDist < 500 && nebDist > 10) {
-                const deflection = (R * R * 4.4) * (1.0 - ecoTransition) / (nebDist + 15);
-                bx += (dNebX / nebDist) * deflection;
-                by += (dNebY / nebDist) * deflection;
-              }
-            }
-
-            const blobSize = visualClusterSize * blob.sizeRatio * 0.85;
-
-            // Perform boundary clip for background efficiency
-            if (bx < -blobSize || bx > width + blobSize || by < -blobSize || by > height + blobSize) continue;
-
-            const calculatedOpacity = clusterOpacity * blob.opacityRatio * 0.23 * breathingIntensity * blobOpacityFactor; // soft glow factor, never clutters text
-
-            ctx.globalAlpha = Math.max(0, Math.min(1, calculatedOpacity));
-
-            // Map current palette selection to the pre-rendered canvas index
-            const paletteIndex = currentPalette === 'dynamic' ? cluster.paletteIndex : 
-                                 currentPalette === 'solar' ? 0 :
-                                 currentPalette === 'cyan' ? 1 :
-                                 currentPalette === 'violet' ? 2 : 3;
-
-            ctx.drawImage(
-              offscreenCanvases[paletteIndex],
-              bx - blobSize,
-              by - blobSize,
-              blobSize * 2,
-              blobSize * 2
-            );
-          }
-        }
-        ctx.globalAlpha = 1.0; // Restore default opacity
-      }
-
-      // 4. Render Singularity Horizon Accretion & Ocean Waves (Only for Singularity & Hybrid Views)
-      if (currentMode === 'singularity' || currentMode === 'hybrid') {
-        // Draw Einstein Ring of warped bright orange lensing photons
-        ctx.strokeStyle = 'rgba(255, 226, 192, 0.85)';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.arc(bhX, bhY, R * 0.96, 0, Math.PI * 2);
-        ctx.stroke();
-
-        const ringShadowBlur = Math.round(18 * (1.0 - ecoTransition));
-        if (ringShadowBlur > 0 && perfModeRef.current === 'professional') {
-          // Layered strokes emulate beautiful shadow glow with massive hardware acceleration
-          ctx.strokeStyle = 'rgba(251, 146, 60, 0.16)';
-          ctx.lineWidth = 5.5;
-          ctx.beginPath();
-          ctx.arc(bhX, bhY, R * 0.96, 0, Math.PI * 2);
-          ctx.stroke();
-          
-          ctx.strokeStyle = 'rgba(251, 146, 60, 0.28)';
-          ctx.lineWidth = 3.0;
-          ctx.beginPath();
-          ctx.arc(bhX, bhY, R * 0.96, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-
-        // Draw deep core event horizon shadow void
-        ctx.fillStyle = '#010103';
-        ctx.beginPath();
-        ctx.arc(bhX, bhY, R * 0.94, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Beautiful flat accretion disk belt running across
-        const beltGrad = ctx.createLinearGradient(bhX - R * 4.6, bhY, bhX + R * 4.6, bhY);
-        beltGrad.addColorStop(0, 'rgba(14, 165, 233, 0)');
-        beltGrad.addColorStop(0.24, 'rgba(124, 58, 237, 0.32)');
-        beltGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.98)');
-        beltGrad.addColorStop(0.76, 'rgba(244, 114, 182, 0.32)');
-        beltGrad.addColorStop(1, 'rgba(14, 165, 233, 0)');
-
-        ctx.strokeStyle = beltGrad;
-        ctx.lineWidth = 3.6;
-        ctx.beginPath();
-        ctx.moveTo(bhX - R * 4.4, bhY);
-        ctx.bezierCurveTo(bhX - R * 1.8, bhY + R * 0.28, bhX + R * 1.8, bhY + R * 0.28, bhX + R * 4.4, bhY);
-        ctx.stroke();
-
-        const beltShadowBlur = Math.round(28 * (1.0 - ecoTransition));
-        if (beltShadowBlur > 0 && perfModeRef.current === 'professional') {
-          ctx.strokeStyle = 'rgba(167, 139, 250, 0.12)';
-          ctx.lineWidth = 9.0;
-          ctx.beginPath();
-          ctx.moveTo(bhX - R * 4.4, bhY);
-          ctx.bezierCurveTo(bhX - R * 1.8, bhY + R * 0.28, bhX + R * 1.8, bhY + R * 0.28, bhX + R * 4.4, bhY);
-          ctx.stroke();
-
-          ctx.strokeStyle = 'rgba(167, 139, 250, 0.24)';
-          ctx.lineWidth = 5.5;
-          ctx.beginPath();
-          ctx.moveTo(bhX - R * 4.4, bhY);
-          ctx.bezierCurveTo(bhX - R * 1.8, bhY + R * 0.28, bhX + R * 1.8, bhY + R * 0.28, bhX + R * 4.4, bhY);
-          ctx.stroke();
-        }
-
-        // MILLER'S COGNITIVE OCEAN WAVES LAYER RENDERERS
-        // Smoothly interpolate wave resolution and fade extra waves to preserve high performance silently
-        if (ultraTransition < 0.99) {
-          const waveStep = Math.round(15 + 45 * ecoTransition + 120 * ultraTransition);
-          const waveScale = (1.1 + scrollRef.current * 1.6) * (1.0 - ultraTransition * 1.0);
-
-          for (let wIdx = 0; wIdx < 4; wIdx++) {
-            const wave = OCEAN_WAVE_PRESETS[wIdx];
-            let waveAlphaFactor = 1.0;
-            if (wIdx >= 2) {
-              waveAlphaFactor = Math.max(0, 1.0 - ecoTransition);
-            }
-            // Ultra Mode: also fade out the remaining first two waves smoothly
-            waveAlphaFactor *= Math.max(0, 1.0 - ultraTransition);
-            if (waveAlphaFactor <= 0.005) continue; // bypass completely when invisible
-
-            ctx.save();
-            ctx.globalAlpha = waveAlphaFactor;
-
-            const calculatedBaseY = height - wave.yOffset + (wIdx * 25) - (scrollRef.current * 110);
-            ctx.fillStyle = wave.c;
-            ctx.beginPath();
-            ctx.moveTo(0, height);
-
-            for (let x = 0; x <= width; x += waveStep) {
-              const angle1 = (x * wave.freq) + (frame * wave.speed);
-              const angle2 = (x * 0.009) - (frame * 0.007);
-              
-              const y = calculatedBaseY + 
-                        Math.sin(angle1) * wave.amp * waveScale + 
-                        Math.cos(angle2) * (wave.amp * 0.25) * waveScale;
-
-              ctx.lineTo(x, y);
-            }
-
-            ctx.lineTo(width, height);
-            ctx.closePath();
-            ctx.fill();
-
-            // Wave sharp horizon lines
-            ctx.strokeStyle = wave.h;
-            ctx.lineWidth = 1.6 + wIdx * 0.4;
-            ctx.beginPath();
-            for (let x = 0; x <= width; x += waveStep) {
-              const angle1 = (x * wave.freq) + (frame * wave.speed);
-              const angle2 = (x * 0.009) - (frame * 0.007);
-              const y = calculatedBaseY + 
-                        Math.sin(angle1) * wave.amp * waveScale + 
-                        Math.cos(angle2) * (wave.amp * 0.25) * waveScale;
-
-              if (x === 0) ctx.moveTo(x, y);
-              else ctx.lineTo(x, y);
-            }
-            ctx.stroke();
-            ctx.restore();
-          }
-        }
-      }
-
-      // 5. Cinematic Widescreen Lighting & Anamorphic Center Flares (Bypassed under Eco Preset to preserve fill rate)
-      if (ecoTransition < 0.95) {
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, 1.0 - ecoTransition);
-        
-        // Deep corridor color ambient bleed overlay
-        const bleedGlow = ctx.createRadialGradient(width / 2, height / 2, 50, width / 2, height / 2, Math.max(width, height) * 0.65);
-        bleedGlow.addColorStop(0, 'rgba(147, 51, 234, 0.09)'); // regal violet space light core
-        bleedGlow.addColorStop(0.4, 'rgba(59, 130, 246, 0.03)');
-        bleedGlow.addColorStop(1, 'rgba(0,0,0,0)');
-        
-        ctx.fillStyle = bleedGlow;
-        ctx.beginPath();
-        ctx.arc(width / 2, height / 2, Math.max(width, height) * 0.65, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Soft center core star background burst
-        const coreStarGlow = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, 70);
-        coreStarGlow.addColorStop(0, 'rgba(255, 255, 255, 0.24)');
-        coreStarGlow.addColorStop(0.5, 'rgba(34, 211, 238, 0.09)');
-        coreStarGlow.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = coreStarGlow;
-        ctx.beginPath();
-        ctx.arc(width / 2, height / 2, 70, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Widescreen thin Horizontal Anamorphic Flare
-        const flareGrad = ctx.createLinearGradient(0, height / 2, width, height / 2);
-        flareGrad.addColorStop(0, 'rgba(34, 211, 238, 0)');
-        flareGrad.addColorStop(0.42, 'rgba(147, 51, 234, 0.07)');
-        flareGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.28)'); // central bright lighting beam
-        flareGrad.addColorStop(0.58, 'rgba(34, 211, 238, 0.07)');
-        flareGrad.addColorStop(1, 'rgba(34, 211, 238, 0)');
-        
-        ctx.fillStyle = flareGrad;
-        ctx.fillRect(0, height / 2 - 1.2, width, 2.4);
-        ctx.restore();
-      }
-
-      // Restore normal source-over rendering state
-      ctx.globalCompositeOperation = 'source-over';
-
-      // Save look coordinates for subsequent frame differentials
-      prevLookX = lookX;
-      prevLookY = lookY;
-
-      if (isLoopRunning) {
-        animFrameId = requestAnimationFrame(render);
-      }
+      rafId = window.requestAnimationFrame(drawFrame);
     };
 
-    render();
+    resize();
+    window.addEventListener('resize', resize, { passive: true });
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        isVisible = Boolean(entry && entry.isIntersecting);
+        window.cancelAnimationFrame(rafId);
+        if (isVisible) {
+          rafId = window.requestAnimationFrame(drawFrame);
+        }
+      },
+      { threshold: 0.08 }
+    );
+    observer.observe(container);
+
+    const onPointerMove = (e: PointerEvent) => {
+      const rect = container.getBoundingClientRect();
+      pointer.x = (e.clientX - rect.left) / Math.max(1, rect.width);
+      pointer.y = (e.clientY - rect.top) / Math.max(1, rect.height);
+      pointer.active = true;
+    };
+
+    const onPointerLeave = () => {
+      pointer.active = false;
+    };
+
+    container.addEventListener('pointermove', onPointerMove, { passive: true });
+    container.addEventListener('pointerleave', onPointerLeave, { passive: true });
 
     return () => {
+      window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('touchstart', handleTouch);
-      window.removeEventListener('touchmove', handleTouch);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      cancelAnimationFrame(animFrameId);
-      window.dispatchEvent(new CustomEvent('fps-update', { detail: null }));
+      observer.disconnect();
+      container.removeEventListener('pointermove', onPointerMove);
+      container.removeEventListener('pointerleave', onPointerLeave);
     };
   }, []);
 
   return (
-    <>
-      <canvas ref={canvasRef} className="fixed inset-0 pointer-events-none z-0 transform-gpu will-change-transform" />
-    </>
-  );
-};
-
-const Navbar = () => {
-  const [isScrolled, setIsScrolled] = useState(false);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [heroScrollRatio, setHeroScrollRatio] = useState(0);
-
-  useEffect(() => {
-    let ticking = false;
-    const handleScroll = () => {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(() => {
-        ticking = false;
-        const scrollY = window.scrollY;
-        const nextScrolled = scrollY > 25;
-        setIsScrolled(prev => prev !== nextScrolled ? nextScrolled : prev);
-
-        const heroHeight = window.innerHeight || 800;
-        const ratio = Math.min(1, Math.max(0, scrollY / heroHeight));
-        const quantizedRatio = Math.round(ratio * 20) / 20;
-        setHeroScrollRatio(prev => prev !== quantizedRatio ? quantizedRatio : prev);
-      });
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    handleScroll();
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  useEffect(() => {
-    if (isMobileMenuOpen) {
-      document.body.style.overflow = 'hidden';
-      if ((window as any).lenis) {
-        (window as any).lenis.stop();
-      }
-    } else {
-      document.body.style.overflow = '';
-      if ((window as any).lenis) {
-        (window as any).lenis.start();
-      }
-    }
-    return () => {
-      document.body.style.overflow = '';
-      if ((window as any).lenis) {
-        (window as any).lenis.start();
-      }
-    };
-  }, [isMobileMenuOpen]);
-
-  const navLinks = [
-    { name: 'About', href: '#about' },
-    { name: 'Evolution', href: '#evolution' },
-    { name: 'Skills', href: '#skills' },
-    { name: 'DSA', href: '#dsa' },
-    { name: 'Projects', href: '#projects' },
-    { name: 'Education', href: '#education' },
-  ];
-
-  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
-    e.preventDefault();
-    if (isMobileMenuOpen) {
-      document.body.style.overflow = '';
-      if ((window as any).lenis) {
-        (window as any).lenis.start();
-      }
-    }
-    const targetId = href.replace('#', '');
-    const el = document.getElementById(targetId);
-    if (el) {
-      window.dispatchEvent(new CustomEvent('nav-section-click', { detail: { sectionId: targetId } }));
-      if ((window as any).lenis) {
-        (window as any).lenis.scrollTo(el, { offset: -40, duration: 1.2 });
-      } else {
-        const rect = el.getBoundingClientRect();
-        const absoluteTop = rect.top + window.pageYOffset;
-        window.scrollTo({
-          top: absoluteTop - 40,
-          behavior: 'smooth'
-        });
-      }
-    }
-    setIsMobileMenuOpen(false);
-  };
-
-  // Dynamic hue and angle shifts driven by hero section scroll ratio
-  const hueShift = Math.round(heroScrollRatio * 140);
-  const gradAngle = 30 + Math.round(heroScrollRatio * 180);
-  const stop1Color = `hsl(${195 + hueShift}, 95%, 62%)`;
-  const stop2Color = `hsl(${265 + hueShift}, 90%, 68%)`;
-  const stop3Color = `hsl(${325 + hueShift}, 92%, 65%)`;
-  const bgGlowOpacity = (0.55 + heroScrollRatio * 0.35).toFixed(2);
-
-  return (
-    <>
-      <nav className="fixed top-0 left-0 right-0 z-50 w-full flex justify-center pointer-events-none p-0">
-        <div 
-          style={{
-            transitionProperty: "transform, width, max-width, border-radius, background-color, border-color, padding, box-shadow, backdrop-filter, -webkit-backdrop-filter",
-            transitionDuration: "700ms",
-            transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
-            transform: `translate3d(0, ${isScrolled ? "12px" : "0px"}, 0)`,
-            maxWidth: isScrolled ? "1280px" : "100vw",
-            willChange: "transform, width, max-width, background-color, border-radius, backdrop-filter",
-            backfaceVisibility: "hidden",
-            WebkitBackfaceVisibility: "hidden"
-          }}
-          className={cn(
-            "w-full border pointer-events-auto",
-            isScrolled 
-              ? "w-[94%] min-[400px]:w-[92%] lg:w-[90%] xl:w-[86%] rounded-full bg-[#0a0d14]/60 backdrop-blur-md border-white/[0.08] px-3 sm:px-4 py-2 sm:py-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(255,255,255,0.12)] hover:border-white/[0.12] lg:px-8 lg:py-3.5" 
-              : "w-full rounded-none bg-transparent border-transparent backdrop-blur-none px-4 py-4 sm:px-6 lg:px-12 lg:py-6 shadow-none"
-          )}
-        >
-          <div className="w-full max-w-7xl mx-auto flex items-center justify-between">
-          <motion.a 
-            href="#" 
-            onClick={(e) => {
-              e.preventDefault();
-              if (isMobileMenuOpen) {
-                document.body.style.overflow = '';
-                if ((window as any).lenis) {
-                  (window as any).lenis.start();
-                }
-                setIsMobileMenuOpen(false);
-              }
-              window.dispatchEvent(new CustomEvent('nav-section-click', { detail: { sectionId: 'hero' } }));
-              if ((window as any).lenis) {
-                (window as any).lenis.scrollTo(0, { duration: 1.2 });
-              } else {
-                window.scrollTo({
-                  top: 0,
-                  behavior: 'smooth'
-                });
-              }
-            }}
-            initial={{ opacity: 0, x: -25 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="text-lg sm:text-xl font-bold tracking-tighter flex items-center gap-2 sm:gap-3 group"
-          >
-            <div className="relative w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center overflow-visible group-hover:scale-110 transition-transform duration-500 shrink-0">
-              <img 
-                src="/APPLOGOV4.png" 
-                alt="AP Logo" 
-                className="w-full h-full object-contain select-none pointer-events-none filter drop-shadow-[0_0_18px_rgba(56,189,248,0.75)] transition-all duration-300" 
-                id="ap-logo"
-              />
-            </div>
-            <span 
-              className="hidden min-[360px]:inline-block tracking-[0.16em] sm:tracking-[0.25em] font-mono text-[9px] min-[400px]:text-[10px] sm:text-[11px] text-white/90"
-            >
-              ABHRADEEP PAL
-            </span>
-          </motion.a>
-
-          {/* Desktop Nav */}
-          <div className="hidden lg:flex items-center gap-3 xl:gap-5">
-            {navLinks.map((link, i) => (
-              <motion.a 
-                key={link.name} 
-                href={link.href}
-                onClick={(e) => handleNavClick(e, link.href)}
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ 
-                  type: "spring", 
-                  stiffness: 260, 
-                  damping: 22, 
-                  delay: i * 0.05 
-                }}
-                whileHover={{ 
-                  scale: 1.05, 
-                  y: -1, 
-                  color: "#ffffff" 
-                }}
-                whileTap={{ scale: 0.95 }}
-                className="text-[10px] font-mono uppercase tracking-[0.2em] text-white/55 relative group"
-              >
-                {link.name}
-                <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-0 h-[2px] rounded bg-gradient-to-r from-blue-400 to-cyan-400 transition-all duration-300 group-hover:w-full" />
-              </motion.a>
-            ))}
-            <WrappedLink />
-            <motion.button 
-              onClick={downloadResumePDF}
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              whileHover={{ 
-                scale: 1.05, 
-                boxShadow: "0 0 20px rgba(56, 189, 248, 0.35)",
-              }}
-              whileTap={{ scale: 0.96 }}
-              transition={{ type: "spring", stiffness: 400, damping: 15 }}
-              className="px-4 py-2 bg-cyan-950/60 hover:bg-cyan-900/80 border border-cyan-400/40 text-cyan-300 font-bold font-mono text-[9px] rounded-lg tracking-wider flex items-center gap-1.5 uppercase transition-all duration-300 shadow-md shadow-cyan-500/10 cursor-pointer"
-              title="Download Abhradeep Pal's Resume PDF"
-            >
-              <Download size={13} className="text-cyan-300 animate-pulse" />
-              <span>RESUME PDF</span>
-            </motion.button>
-            <motion.a 
-              href="#contact" 
-              onClick={(e) => handleNavClick(e, '#contact')}
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              whileHover={{ 
-                scale: 1.05, 
-                boxShadow: "0 0 20px rgba(255,255,255,0.15)",
-                backgroundColor: "rgba(255, 255, 255, 1)",
-                color: "#000000"
-              }}
-              whileTap={{ scale: 0.96 }}
-              transition={{ type: "spring", stiffness: 400, damping: 15 }}
-              className="px-5 py-2 glass-card border border-white/10 transition-colors duration-300 tracking-wider font-mono text-[9px] rounded-lg text-center flex items-center justify-center uppercase"
-            >
-              GET IN TOUCH
-            </motion.a>
-          </div>
-
-          {/* Right Action buttons for Mobile/Tablet */}
-          <div className="flex items-center gap-3 lg:hidden">
-            <WrappedLink />
-            {/* GET IN TOUCH button inside the pill for tablet devices in portrait/landscape mode */}
-            <motion.a 
-              href="#contact" 
-              onClick={(e) => handleNavClick(e, '#contact')}
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              whileHover={{ 
-                scale: 1.05, 
-                boxShadow: "0 0 20px rgba(255,255,255,0.15)",
-                backgroundColor: "rgba(255, 255, 255, 1)",
-                color: "#000000"
-              }}
-              whileTap={{ scale: 0.96 }}
-              transition={{ type: "spring", stiffness: 400, damping: 15 }}
-              className="hidden sm:inline-flex lg:hidden px-4 py-2 bg-white/[0.08] hover:bg-white border border-white/10 text-white hover:text-black transition-colors duration-300 tracking-wider font-mono text-[9px] rounded-lg text-center items-center justify-center uppercase shrink-0"
-            >
-              GET IN TOUCH
-            </motion.a>
-
-            {/* Mobile Toggle Button with high-contrast, larger size, clear outline */}
-            <button 
-              className="lg:hidden text-white hover:text-cyan-400 w-10 h-10 flex items-center justify-center bg-white/[0.08] border border-white/[0.12] rounded-full focus:outline-none hover:bg-white/[0.14] active:scale-90 transition-colors shrink-0 shadow-lg shadow-black/20"
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              aria-label="Toggle Navigation Menu"
-            >
-              {isMobileMenuOpen ? <X size={18} strokeWidth={2.5} /> : <Menu size={18} strokeWidth={2.5} />}
-            </button>
-          </div>
-        </div>
+    <div ref={containerRef} className="flow-art" aria-label="Interactive edge telemetry field artwork">
+      <picture className="block absolute inset-0 w-full h-full">
+        <source srcSet={flowFieldWebp} type="image/webp" />
+        <img
+          src={flowFieldImg}
+          alt="Generative topographic contour lines representing edge telemetry fields"
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className="flow-backdrop"
+        />
+      </picture>
+      <canvas ref={canvasRef} />
+      <div className="flow-caption">
+        <span>Edge Signal Field</span>
+        <span className="text-[#ff6746]">Interactive</span>
       </div>
-    </nav>
-
-      {/* Backdrop Blur Overlay: Fades in background behind mobile menu */}
-      <AnimatePresence>
-        {isMobileMenuOpen && (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-[4px] z-[51] lg:hidden"
-            onClick={() => setIsMobileMenuOpen(false)}
-          />
-        )}
-      </AnimatePresence>
-
-      {/* Fixed Screen-Level Dropdown Menu (Guaranteed never to clip under floating pill boundary animations) */}
-      <AnimatePresence>
-        {isMobileMenuOpen && (
-          <motion.div 
-            initial={{ opacity: 0, y: -12, scale: 0.98, x: "-50%" }}
-            animate={{ opacity: 1, y: 0, scale: 1, x: "-50%" }}
-            exit={{ opacity: 0, y: -12, scale: 0.98, x: "-50%" }}
-            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            data-lenis-prevent
-            className="fixed top-[74px] left-1/2 w-[94%] min-[400px]:w-[92%] max-h-[75vh] overflow-y-auto bg-neutral-950/95 backdrop-blur-3xl border border-white/[0.12] p-5.5 sm:p-6 lg:hidden flex flex-col gap-3 shadow-[0_30px_90px_rgba(0,0,0,0.95),inset_0_1px_1.5px_rgba(255,255,255,0.15)] rounded-[24px] font-mono text-center z-[52] scrollbar-thin scrollbar-thumb-white/10"
-          >
-            {navLinks.map((link, idx) => (
-              <motion.a 
-                initial={{ opacity: 0, x: -12 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: idx * 0.04, duration: 0.2 }}
-                key={link.name} 
-                href={link.href}
-                className="text-xs uppercase tracking-[0.16em] text-white/85 hover:text-white py-3.5 border-b border-white/[0.04] last:border-0 hover:bg-white/[0.05] rounded-[14px] transition-all font-medium"
-                onClick={(e) => handleNavClick(e, link.href)}
-              >
-                {link.name}
-              </motion.a>
-            ))}
-            <motion.button
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: navLinks.length * 0.04 }}
-              onClick={() => {
-                downloadResumePDF();
-                setIsMobileMenuOpen(false);
-              }}
-              className="mt-2 text-center px-5 py-3.5 bg-gradient-to-r from-blue-600 via-cyan-500 to-indigo-600 text-white font-mono text-[10px] font-extrabold rounded-[14px] uppercase flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20 active:scale-[0.98] cursor-pointer"
-            >
-              <Download size={14} className="animate-pulse" />
-              <span>DOWNLOAD RESUME (PDF)</span>
-            </motion.button>
-            <motion.a 
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: navLinks.length * 0.04 + 0.05 }}
-              href="#contact" 
-              className="mt-1 text-center px-5 py-4 bg-white text-black hover:bg-neutral-100 border border-white/10 transition-all duration-300 tracking-[0.16em] font-mono text-[10px] font-extrabold rounded-[14px] uppercase shadow-lg shadow-white/5 active:scale-[0.98]"
-              onClick={(e) => handleNavClick(e, '#contact')}
-            >
-              GET IN TOUCH
-            </motion.a>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </>
-  );
-};
-
-const Section = ({ id, title, subtitle, children, className }: { id: string, title: string, subtitle?: string, children: React.ReactNode, className?: string }) => {
-  const sectionRef = useRef(null);
-  const [pulseActive, setPulseActive] = useState(false);
-
-  useEffect(() => {
-    let timer: NodeJS.Timeout;
-    const handleNavClick = (e: Event) => {
-      const customEvent = e as CustomEvent<{ sectionId: string }>;
-      if (customEvent.detail && customEvent.detail.sectionId === id) {
-        setPulseActive(true);
-        clearTimeout(timer);
-        timer = setTimeout(() => setPulseActive(false), 2000);
-      }
-    };
-    window.addEventListener('nav-section-click', handleNavClick);
-    return () => {
-      window.removeEventListener('nav-section-click', handleNavClick);
-      clearTimeout(timer);
-    };
-  }, [id]);
-
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start end", "end start"]
-  });
-
-  const bgY = useTransform(scrollYProgress, [0, 1], [-45, 45]);
-  const bgY2 = useTransform(scrollYProgress, [0, 1], [45, -45]);
-  const reduced = useReducedMotion();
-  const chapter: Record<string,string> = {about:"Where it began",evolution:"Learning by building",skills:"Tools of the craft",dsa:"Thinking in algorithms",projects:"Ideas made real",education:"The foundation",contact:"What comes next"};
-  const entrance = id === "projects" ? {opacity:0,x:-24} : id === "skills" ? {opacity:0,scale:.98} : id === "education" ? {opacity:0,x:24} : id === "contact" ? {opacity:0,y:12} : {opacity:0,y:20};
-
-  return (
-    <section id={id} ref={sectionRef} className={cn("py-16 sm:py-24 px-4 sm:px-6 relative overflow-hidden transition-all duration-1000", className)}>
-      {/* Gentle, glowing parallax backing node 1 (Bottom Right) */}
-      <motion.div 
-        style={{ y: reduced ? 0 : bgY }}
-        animate={{
-          scale: pulseActive ? [1, 1.3, 1] : 1,
-          opacity: pulseActive ? [0.35, 0.8, 0.35] : 0.35,
-          backgroundColor: pulseActive ? "rgba(34, 211, 238, 0.15)" : "rgba(59, 130, 246, 0.05)"
-        }}
-        transition={{ duration: 1.8, ease: "easeInOut" }}
-        className="absolute -right-48 -bottom-48 w-96 h-96 rounded-full blur-[90px] pointer-events-none" 
-      />
-
-      {/* Gentle, glowing parallax backing node 2 (Top Left) */}
-      <motion.div 
-        style={{ y: reduced ? 0 : bgY2 }}
-        animate={{
-          opacity: pulseActive ? [0.25, 0.65, 0.25] : 0.25,
-          backgroundColor: pulseActive ? "rgba(192, 132, 252, 0.12)" : "rgba(168, 85, 247, 0.03)"
-        }}
-        transition={{ duration: 1.8, ease: "easeInOut" }}
-        className="absolute -left-48 -top-48 w-96 h-96 rounded-full blur-[90px] pointer-events-none" 
-      />
-
-      {/* Dynamic left border beam trace on click */}
-      <motion.div
-        animate={{
-          opacity: pulseActive ? [0, 0.85, 0] : 0,
-          scaleY: pulseActive ? [0.1, 1, 0.1] : 0.1,
-        }}
-        transition={{ duration: 1.8, ease: "easeInOut" }}
-        className="absolute left-0 top-0 bottom-0 w-[3px] bg-gradient-to-b from-cyan-400 via-blue-500 to-purple-600 pointer-events-none origin-top"
-      />
-
-      <motion.div  className="max-w-7xl mx-auto relative z-10">
-        <motion.div 
-          initial={reduced ? false : entrance}
-          whileInView={{ opacity: 1, y: 0, x:0, scale:1 }}
-          viewport={{ once: true, margin: "-20px" }}
-          transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-          className="mb-12 sm:mb-16 section-header border-b border-white/[0.04] pb-6 sm:pb-8 flex flex-col md:flex-row md:items-end justify-between gap-6"
-        >
-          <div className="space-y-3 max-w-3xl">
-            <div className="flex items-center gap-3">
-              <span className="font-mono text-[9px] text-cyan-400 border border-cyan-500/20 px-2 py-0.5 rounded bg-cyan-950/10 tracking-[0.2em] uppercase font-semibold">
-                SEC_{id === "about" ? "01" : id === "evolution" ? "02" : id === "skills" ? "03" : id === "dsa" ? "04" : id === "projects" ? "05" : id === "education" ? "06" : id === "contact" ? "07" : "00"}
-              </span>
-              <span className="text-[10px] font-mono uppercase tracking-[0.3em] text-white/40">{chapter[id] || id}</span>
-            </div>
-            
-            <motion.h2 initial={reduced ? false : {opacity:0,y:14}} whileInView={{opacity:1,y:0}} viewport={{once:true}} transition={{duration:.7,delay:.12}} 
-              className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white uppercase font-space"
-            >
-              {title}
-            </motion.h2>
-            
-            {subtitle && (
-              <p className="text-white/45 text-xs sm:text-sm font-light leading-relaxed max-w-2xl">
-                {subtitle}
-              </p>
-            )}
-          </div>
-          
-          <div className="hidden md:flex items-center gap-4 text-right font-mono text-[9px] text-white/20 select-none">
-            <div className="flex flex-col items-end gap-1">
-              <span>ABHRADEEP PAL</span>
-              <span>PORTFOLIO v2.6.2</span>
-            </div>
-            <div className="h-8 w-[1px] bg-white/10" />
-            <div className="text-white/35 font-semibold text-xs tracking-widest">
-              CU // 2026
-            </div>
-          </div>
-        </motion.div>
-        
-        <div className="section-content">
-          <motion.div
-            
-            transition={{ duration: 0.8, ease: "easeInOut" }}
-          >
-            {children}
-          </motion.div>
-        </div>
-      </motion.div>
-    </section>
-  );
-};
-
-// --- Custom Interactive Visual Diagrams inside Project Cards ---
-
-const ProjectVisual = ({ title }: { title: string }) => {
-  const [telemetryVal, setTelemetryVal] = useState(74);
-
-  useEffect(() => {
-    if (title.toLowerCase().includes("aquasense")) {
-      const interval = setInterval(() => {
-        setTelemetryVal(prev => {
-          const change = Math.random() * 6 - 3;
-          return Math.max(50, Math.min(95, parseFloat((prev + change).toFixed(1))));
-        });
-      }, 3000);
-      return () => clearInterval(interval);
-    }
-  }, [title]);
-
-  if (title.toLowerCase().includes("plant")) {
-    return (
-      <div className="mt-6 p-4 bg-black/45 border border-white/5 rounded-2xl font-mono text-[9px] text-white/50 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/5 pb-2 text-blue-400 gap-1">
-          <span className="truncate">PIPELINE: EFFICIENTNET-B0</span>
-          <span className="text-emerald-400 font-bold tracking-widest text-[8px] whitespace-nowrap">● LIVE INFERENCE</span>
-        </div>
-        <div className="flex items-center gap-3 py-1">
-          <div className="w-[60px] sm:w-[70px] h-[50px] border border-dashed border-white/10 rounded flex flex-col justify-center items-center shrink-0">
-            <span className="text-[7px] text-white/20">INPUT</span>
-            <span className="text-blue-400 font-bold text-[7.5px] truncate max-w-full">LEAF.PNG</span>
-          </div>
-          <ArrowRight size={10} className="text-white/20 shrink-0" />
-          <div className="flex-1 min-w-0 space-y-1.5">
-            <div className="flex justify-between text-[7px] gap-1">
-              <span className="truncate">[L0] CONV MB-CONV</span>
-              <span className="text-blue-400 shrink-0">112x112x32</span>
-            </div>
-            <div className="h-1 bg-white/5 rounded overflow-hidden">
-              <div className="h-full w-full bg-blue-500 animate-[pulse_2s_infinite]" />
-            </div>
-            <div className="flex justify-between text-[7px] gap-1">
-              <span className="truncate">[L16] GAP + SOFTMAX</span>
-              <span className="text-purple-400 font-bold shrink-0">BATCH: 1</span>
-            </div>
-            <div className="h-1 bg-white/5 rounded overflow-hidden">
-              <div className="h-full w-5/6 bg-purple-500" />
-            </div>
-          </div>
-        </div>
-        <div className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-2 border-t border-white/5 text-center">
-          <div className="bg-white/5 p-1 sm:p-1.5 rounded">
-            <span className="text-white/20 block text-[7px]">ACCURACY</span>
-            <span className="text-emerald-400 font-bold text-[10px] sm:text-xs">94.2%</span>
-          </div>
-          <div className="bg-white/5 p-1 sm:p-1.5 rounded">
-            <span className="text-white/20 block text-[7px]">LATENCY</span>
-            <span className="text-yellow-400 font-bold text-[10px] sm:text-xs">45ms</span>
-          </div>
-          <div className="bg-white/5 p-1 sm:p-1.5 rounded">
-            <span className="text-white/20 block text-[7px]">TOP-1 ACC</span>
-            <span className="text-blue-400 font-bold text-[10px] sm:text-xs">91.4%</span>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (title.toLowerCase().includes("wardrobe")) {
-    return (
-      <div className="mt-6 p-4 bg-black/45 border border-white/5 rounded-2xl font-mono text-[9px] text-white/50 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/5 pb-2 text-purple-400 gap-1">
-          <span className="truncate">SCHEMATIC: STATE AUTOMATION</span>
-          <span className="text-purple-400 animate-pulse whitespace-nowrap">● PAT_PENDING</span>
-        </div>
-        <div className="flex flex-row items-center justify-between gap-1 text-center text-[7px] sm:text-[7.5px] overflow-x-auto pb-1">
-          <div className="bg-white/5 p-1 sm:p-1.5 rounded flex-1 border border-white/5 min-w-[50px]">
-            <span className="text-blue-400 font-bold block mb-0.5 whitespace-nowrap">RFID</span>
-            <span className="text-white/20 text-[6.5px]">[SENSING]</span>
-          </div>
-          <ArrowRight size={8} className="text-white/20 shrink-0" />
-          <div className="bg-white/10 p-1 sm:p-1.5 rounded flex-1 border border-purple-500/30 min-w-[50px]">
-            <span className="text-white font-bold block mb-0.5 whitespace-nowrap">ESP32</span>
-            <span className="text-purple-400 text-[6.5px]">[AUTO]</span>
-          </div>
-          <ArrowRight size={8} className="text-white/20 shrink-0" />
-          <div className="bg-white/5 p-1 sm:p-1.5 rounded flex-1 border border-white/5 min-w-[50px]">
-            <span className="text-cyan-400 font-bold block mb-0.5 whitespace-nowrap">ACT</span>
-            <span className="text-white/20 text-[6.5px]">[DISPATCH]</span>
-          </div>
-        </div>
-        <div className="bg-white/5 p-1.5 sm:p-2 rounded-lg border border-white/5 flex justify-between items-center text-[7px] sm:text-[7.5px]">
-          <span>STATE TRANSLATION SYSTEM</span>
-          <span className="text-purple-400 bg-purple-500/10 px-1.5 py-0.5 rounded uppercase font-semibold text-[6.5px] sm:text-[7.5px]">ACTIVE LOGIC</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (title.toLowerCase().includes("aquasense")) {
-    return (
-      <div className="mt-6 p-4 bg-black/45 border border-white/5 rounded-2xl font-mono text-[9px] text-white/50 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/5 pb-2 text-blue-400 gap-1">
-          <span className="truncate">TELEMETRY STREAM: UBIDOTS</span>
-          <span className="text-cyan-400 font-bold animate-[pulse_1s_infinite] whitespace-nowrap">● TRANSMITTING</span>
-        </div>
-        <div className="space-y-2">
-          <div className="flex justify-between text-[7px]">
-            <span>TELEMETRY METRICS</span>
-            <span className="text-blue-400 font-bold">{telemetryVal}%</span>
-          </div>
-          <div className="h-10 w-full bg-blue-950/15 rounded flex items-end gap-[1px] sm:gap-[2px] p-1 border border-white/5 overflow-hidden">
-            {[42, 48, 55, 43, 64, 52, 60, 68, 77, 85, 71, 62, 75, 81, telemetryVal].map((val, idx) => {
-              return (
-                <div 
-                  key={idx} 
-                  className="bg-gradient-to-t from-blue-500 to-cyan-400 rounded-t-[1px] w-full transition-all duration-300" 
-                  style={{ height: `${val}%` }} 
-                />
-              );
-            })}
-          </div>
-        </div>
-        <div className="flex justify-between text-[7px] sm:text-[7.5px] text-white/25">
-          <span>INT: 200MS</span>
-          <span>WIFI: CONNECTED</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (title.toLowerCase().includes("radar")) {
-    return (
-      <div className="mt-6 p-4 bg-black/45 border border-white/5 rounded-2xl font-mono text-[9px] text-white/50 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/5 pb-2 text-cyan-400 gap-1">
-          <span className="truncate">RADIAL SWEEP VISUALIZER</span>
-          <span className="text-cyan-400 font-bold animate-pulse whitespace-nowrap">● SCANNING 360°</span>
-        </div>
-        <div className="relative h-20 bg-cyan-950/5 rounded-xl overflow-hidden border border-cyan-500/10 flex items-center justify-center">
-          <div className="absolute w-16 h-16 border border-dashed border-cyan-500/20 rounded-full top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
-          <div className="absolute w-8 h-8 border border-dashed border-cyan-500/20 rounded-full top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
-          <div 
-            className="absolute origin-right w-[40px] h-0.5 bg-gradient-to-r from-transparent to-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.5)] top-1/2 -mt-[1px] animate-[spin_3s_linear_infinite]"
-            style={{ 
-              left: 'calc(50% - 40px)'
-            }}
-          />
-          <div className="absolute bottom-1/3 right-1/4 w-1 h-1 bg-red-500 rounded-full animate-ping" />
-          <div className="absolute bottom-1/3 right-1/4 w-1.5 h-1.5 bg-red-400 rounded-full" />
-          <span className="absolute bottom-1 right-2 text-[6px] sm:text-[6.5px] text-red-500 font-bold bg-black/60 px-1 py-0.5 rounded">OBSTACLE: 14.5CM</span>
-        </div>
-        <div className="flex justify-between text-[7px] text-white/25">
-          <span>SERVO ROT: 50HZ</span>
-          <span>STEP VECTOR: 1°</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (title.toLowerCase().includes("algorithmic")) {
-    return (
-      <div className="mt-6 p-4 bg-black/45 border border-white/5 rounded-2xl font-mono text-[9px] text-white/50 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/5 pb-2 text-white/40 gap-1">
-          <span className="truncate">ALGORITHMIC RUNTIME PROFILES</span>
-          <span className="text-yellow-400 font-semibold text-[8px] whitespace-nowrap">C++ CONTEXT</span>
-        </div>
-        <div className="space-y-2 font-mono text-[7.5px] sm:text-[8px] leading-normal">
-          <div className="flex gap-1">
-            <span className="text-blue-400">#include</span>
-            <span>&lt;vector&gt;</span>
-          </div>
-          <div className="bg-white/5 p-1.5 rounded text-white/30 space-y-0.5 text-[7px] sm:text-[7.5px]">
-            <div><span className="text-purple-400">template</span> &lt;<span className="text-purple-400">typename</span> T&gt;</div>
-            <div><span className="text-purple-400">void</span> optimize(Node* h) &#123;</div>
-            <div className="pl-2">if (!h) return;</div>
-            <div>&#125;</div>
-          </div>
-          <div className="grid grid-cols-2 gap-1.5 text-center text-[7px] sm:text-[7.5px] pt-0.5">
-            <div className="bg-white/5 py-1 rounded text-emerald-400 font-bold">TIME: O(log N)</div>
-            <div className="bg-white/5 py-1 rounded text-blue-400 font-bold">SPACE: O(1)</div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (title.toLowerCase().includes("line following")) {
-    return (
-      <div className="mt-6 p-4 bg-black/45 border border-white/5 rounded-2xl font-mono text-[9px] text-white/50 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-white/5 pb-2 text-amber-500 gap-1">
-          <span className="truncate">PD FEEDBACK LOOP REGISTERS</span>
-          <span className="text-emerald-400 font-bold whitespace-nowrap">● SPEED LOCKED</span>
-        </div>
-        <div className="space-y-2">
-          <div className="flex flex-wrap justify-center gap-1.5 items-center text-[7px] sm:text-[7.5px]">
-            <span className="px-1.5 py-0.5 bg-white/5 border border-white/5 text-amber-400 rounded">L: [1]</span>
-            <span className="px-1.5 py-0.5 bg-white/5 border border-white/5 text-emerald-400 rounded">C: [0]</span>
-            <span className="px-1.5 py-0.5 bg-white/5 border border-white/5 text-amber-400 rounded">R: [1]</span>
-          </div>
-          <div className="bg-white/5 p-2 rounded border border-white/5 text-[7px] sm:text-[7.5px] text-center text-white/30">
-            <div className="text-white font-bold mb-0.5">Output = Kp*e + Kd*de/dt</div>
-            <div className="truncate">L-Motor: <span className="text-blue-400">180 PWM</span> | R-Motor: <span className="text-blue-400">180 PWM</span></div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return null;
-};
-
-const ProjectCard = ({ project, index }: { project: typeof PROJECTS[0], index: number }) => (
-  <motion.div
-    initial={{ opacity: 0, y: 20 }}
-    whileInView={{ opacity: 1, y: 0 }}
-    viewport={{ once: true, margin: "-20px" }}
-    transition={{ 
-      type: "spring",
-      stiffness: 120,
-      damping: 18,
-      delay: index * 0.04
-    }}
-    whileHover={{ 
-      y: -10, 
-      scale: 1.02,
-      boxShadow: "0 20px 40px rgba(0,0,0,0.45)",
-      transition: { type: "spring", stiffness: 350, damping: 18 }
-    }}
-    className="group relative glass-card p-6 sm:p-8 md:p-10 rounded-2xl card-glow flex flex-col justify-between h-full"
-  >
-    {/* Animated Background Gradient on Hover */}
-    <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 via-purple-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 rounded-2xl pointer-events-none" />
-    
-    <div className="relative z-10 flex-grow flex flex-col justify-between">
-      <div>
-        <div className="flex justify-between items-start gap-4 mb-6 sm:mb-8">
-          <div className="w-11 h-11 sm:w-12 sm:h-12 glass-card rounded-2xl flex items-center justify-center text-white/80 group-hover:scale-105 group-hover:bg-white group-hover:text-black transition-all duration-500 shrink-0">
-            <Cpu size={22} className="sm:size-[24px]" />
-          </div>
-          <div className="flex flex-wrap gap-1 justify-end max-w-[70%]">
-            {project.tech.map(t => (
-              <span key={t} className="text-[7.5px] sm:text-[8px] font-mono uppercase tracking-wider text-white/40 border border-white/5 px-2 py-0.5 rounded-md bg-white/5">
-                {t}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        <span className="text-[8px] font-mono text-blue-400 uppercase tracking-widest block mb-1.5">{project.focus}</span>
-        <h3 className="text-xl sm:text-2xl font-bold mb-2.5 group-hover:text-blue-400 transition-colors duration-500 tracking-tight leading-tight">{project.title}</h3>
-        <p className="text-white/45 text-xs leading-relaxed mb-5 font-light">
-          {project.description}
-        </p>
-
-        <div className="space-y-2 mb-5">
-          {project.features.map((feature, i) => (
-            <div key={i} className="flex items-start gap-2 text-[10px] sm:text-[11px] text-white/35 leading-normal">
-              <div className="mt-1.5 w-1 h-1 rounded-full bg-blue-500 shrink-0" />
-              <span>{feature}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        {/* Dynamic Interactive Architectural Graphic Rendering */}
-        <ProjectVisual title={project.title} />
-
-        <div className="pt-5 border-t border-white/5 mt-5 flex items-center justify-between text-[9px] sm:text-[10px] font-mono">
-          <div className="flex items-center gap-1.5 text-white/30 max-w-[80%]">
-            <Sparkles size={11} className="text-blue-400 shrink-0" />
-            <span className="truncate">Impact: {project.impact}</span>
-          </div>
-          <motion.a 
-            href={PROFILE.actualGithub}
-            target="_blank"
-            rel="noopener noreferrer"
-            whileHover={{ 
-              scale: 1.15, 
-              rotate: 45,
-              borderColor: 'rgba(96,165,250,0.3)',
-              color: '#38bdf8',
-              transition: { type: 'spring', stiffness: 450, damping: 10 }
-            }}
-            whileTap={{ scale: 0.9 }}
-            className="w-7.5 h-7.5 sm:w-8 sm:h-8 glass-card rounded-xl flex items-center justify-center text-white/30 hover:text-white transition-colors ml-2 shrink-0"
-          >
-            <ExternalLink size={13} />
-          </motion.a>
-        </div>
+      <div className="flow-footer">
+        <span>Move cursor to disturb field</span>
+        <span>ESP32 · EfficientNet · C++</span>
       </div>
     </div>
-  </motion.div>
-);
-
-// --- Mandatory Engineering Evolution Timeline Section ---
-
-const TimelineSection = () => {
-  const containerRef = useRef(null);
-  
-  const { scrollYProgress } = useScroll({
-    target: containerRef,
-    offset: ["start center", "end center"]
-  });
-
-  const springScroll = useSpring(scrollYProgress, { stiffness: 45, damping: 22 });
-
-  const roadmap = [
-    {
-      semester: "Semester 1",
-      title: "Embedded Systems & IoT Foundations",
-      theme: "Foundational engineering systems",
-      projects: [
-        "AquaSense — Smart Water Monitoring & Telemetry System",
-        "Autonomous Line Following & Obstacle Avoidance Robot"
-      ],
-      focus: [
-        "ESP32 / MCU architecture",
-        "Multi-sensor hardware structures",
-        "IoT telemetry primitives",
-        "Locomotion & proportional control logic",
-        "Arduino IDE & Embedded C/C++"
-      ],
-      description: "Established fundamental low-level programming routines, real-time sensing feedback loops, and raw telemetry stream transmission pathways.",
-      color: "from-blue-500 to-cyan-400"
-    },
-    {
-      semester: "Semester 2",
-      title: "AI & Intelligent Monitoring Systems",
-      theme: "Advanced intelligent systems engineering",
-      projects: [
-        "AI-Powered Plant Disease Detection System",
-        "Smart Wardrobe System (Patent-Based)",
-        "Smart Radar Detection & Telemetry System"
-      ],
-      focus: [
-        "Artificial Intelligence / Neural nets",
-        "EfficientNet-B0 transfer learning",
-        "Computer Vision & pipeline optimizations",
-        "Low-latency firmware automation states",
-        "Edge-Cloud telemetry synchronization"
-      ],
-      description: "Imparted modern model inferences directly at the operational edge, optimizing convolutional neural grids and drafting patented smart mechanics.",
-      color: "from-purple-500 to-pink-500"
-    }
-  ];
-
-  return (
-    <Section id="evolution" title="Engineering Evolution" subtitle="Bridging low-level telemetry systems with edge artificial intelligence over my academic trajectory.">
-      <div ref={containerRef} className="relative border-l border-white/5 ml-2.5 sm:ml-4 md:ml-10 pl-5 sm:pl-8 md:pl-16 space-y-12 sm:space-y-16 py-4">
-        {/* Scroll-driven growth vertical timeline line */}
-        <motion.div 
-          style={{ 
-            scaleY: springScroll,
-            originY: 0
-          }}
-          className="absolute top-0 left-0 w-[2px] h-full bg-gradient-to-b from-blue-500 via-purple-500 to-pink-500 pointer-events-none rounded-full shadow-[0_0_10px_rgba(168,85,247,0.3)]" 
-        />
-        
-        {roadmap.map((milestone, idx) => (
-          <ScrollReveal key={idx} delay={idx * 0.15} yOffset={25}>
-            <div className="relative">
-              {/* Timeline center node that wakes on scroll */}
-              <motion.div 
-                initial={{ scale: 0.8, opacity: 0.5 }}
-                whileInView={{ scale: 1.1, opacity: 1 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.6, delay: idx * 0.2 }}
-                className={cn(
-                  "absolute left-0 top-6 -translate-x-1/2 w-4 h-4 rounded-full bg-black border-2 flex items-center justify-center z-10",
-                  idx === 0 ? "border-blue-500 shadow-[0_0_12px_rgba(59,130,246,0.5)]" : "border-purple-500 shadow-[0_0_12px_rgba(168,85,247,0.5)]"
-                )}
-              >
-                <div className={cn(
-                  "w-1.5 h-1.5 rounded-full animate-pulse",
-                  idx === 0 ? "bg-cyan-400" : "bg-purple-400"
-                )} />
-              </motion.div>
-
-              {/* Content Card layout */}
-              <div className="glass-card p-5 sm:p-8 md:p-10 rounded-2xl card-glow hover:border-white/10 transition-colors duration-500">
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6 mb-6 sm:mb-8 border-b border-white/5 pb-5 sm:pb-6">
-                  <div>
-                    <span className={cn(
-                      "px-3 py-0.5 sm:px-4 sm:py-1 rounded-full text-[8px] sm:text-[9px] font-mono uppercase tracking-widest font-bold",
-                      idx === 0 ? "bg-blue-500/10 text-blue-400 border border-blue-500/20" : "bg-purple-500/10 text-purple-400 border border-purple-500/20"
-                    )}>
-                      {milestone.semester}
-                    </span>
-                    <h3 className="text-lg sm:text-xl md:text-2xl font-bold tracking-tight mt-2.5 sm:mt-3 text-white leading-tight">{milestone.title}</h3>
-                  </div>
-                  <div className="text-left lg:text-right text-[9px] sm:text-[10px] font-mono text-white/30 uppercase tracking-widest shrink-0">
-                    <span>THEME: </span>
-                    <span className="text-white block font-medium mt-0.5 sm:mt-1">{milestone.theme}</span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
-                  <div className="space-y-4 sm:space-y-5">
-                    <p className="text-xs sm:text-sm font-light text-white/55 leading-relaxed">
-                      {milestone.description}
-                    </p>
-                    <div>
-                      <h4 className="text-[9px] sm:text-[10px] font-mono uppercase text-white/25 tracking-widest mb-3">Core Focus Areas</h4>
-                      <div className="flex flex-wrap gap-1.5 sm:gap-2">
-                        {milestone.focus.map((f, i) => (
-                          <span key={i} className="px-2 sm:px-2.5 py-0.5 sm:py-1 bg-white/5 border border-white/5 rounded-md text-[8px] sm:text-[9px] font-mono text-white/50">
-                            {f}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="bg-black/30 border border-white/5 rounded-[1.2rem] sm:rounded-[1.5rem] p-4 sm:p-6 md:p-8 flex flex-col justify-between gap-6">
-                    <div>
-                      <h4 className="text-[9px] sm:text-[10px] font-mono uppercase text-white/25 tracking-widest mb-3.5">Milestone Projects</h4>
-                      <ul className="space-y-2.5 sm:space-y-3">
-                        {milestone.projects.map((proj, i) => (
-                          <li key={i} className="flex gap-2 items-start text-[11px] sm:text-xs text-white/70 leading-relaxed">
-                            <Zap size={10} className={cn("mt-1 shrink-0", idx === 0 ? "text-blue-400" : "text-purple-400")} />
-                            <span>{proj}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div className="pt-4 border-t border-white/5 mt-4 flex justify-between items-center text-[8px] sm:text-[9px] font-mono">
-                      <span className="text-white/20">TRAJECTORY LOG:</span>
-                      <span className={cn(
-                        "font-semibold uppercase tracking-widest",
-                        idx === 0 ? "text-cyan-400" : "text-purple-400"
-                      )}>
-                        {idx === 0 ? "Hardware Layer Standardized" : "AI Cognitive Layer Stacked"}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </ScrollReveal>
-        ))}
-      </div>
-    </Section>
   );
 };
 
-// --- DSA Progress & Problem Solving Section ---
+/* ==========================================================================
+   MAIN PORTFOLIO APPLICATION
+   ========================================================================== */
 
-const formatProblemTitle = (slug: string): string => {
-  if (!slug) return "Unresolved";
-  const match = slug.match(/^(\d+)-(.*)$/);
-  if (match) {
-    const num = parseInt(match[1], 10);
-    const rest = match[2];
-    const words = rest
-      .split("-")
-      .map(w => w.charAt(0).toUpperCase() + w.slice(1))
-      .filter(Boolean)
-      .join(" ");
-    return `${num}. ${words}`;
-  }
-  return slug
-    .split("-")
-    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
-    .filter(Boolean)
-    .join(" ");
-};
+export default function App() {
+  const heroRef = useRef<HTMLElement | null>(null);
+  const maintenanceEnabled = isMaintenanceModeEnabled();
+  const connectivity = useConnectivity();
 
-const parseReadmeData = (readmeText: string, rootDirs: string[] = []) => {
-  const lines = readmeText.split("\n");
-  let currentTopic = "";
-  
-  const uniqueProblems = new Set<string>();
-  const problemDifficulties = new Map<string, string>();
-  const topicProblems = new Map<string, Set<string>>();
+  // Route classification: portfolio (/), standalone Career Wrapped (/wrapped/2026), or custom 404
+  const [routeMatch, setRouteMatch] = useState<AppRouteMatch>(() =>
+    typeof window !== 'undefined' ? resolveAppRoute(window.location.pathname) : 'portfolio'
+  );
+  const [attemptedPath, setAttemptedPath] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.location.pathname : '/'
+  );
+  const isWrappedRoute = routeMatch === 'wrapped';
+  const [enteredFromBanner, setEnteredFromBanner] = useState<boolean>(false);
+  const [wrappedResetKey, setWrappedResetKey] = useState<number>(0);
+  const [openMethodIndex, setOpenMethodIndex] = useState<number | null>(0);
+  const [wrappedPortalActive, setWrappedPortalActive] = useState<boolean>(false);
+  const [wrappedClosingLoaderActive, setWrappedClosingLoaderActive] = useState<boolean>(false);
+  const savedPortfolioScrollYRef = useRef<number>(0);
 
-  for (let line of lines) {
-    line = line.trim();
-    if (line.startsWith("## ") || line.startsWith("### ")) {
-      currentTopic = line.replace(/^##+\s+/, "").trim();
-      if (currentTopic && currentTopic.toLowerCase() !== "leetcode topics" && !topicProblems.has(currentTopic)) {
-        topicProblems.set(currentTopic, new Set<string>());
-      }
-    } else if (currentTopic && currentTopic.toLowerCase() !== "leetcode topics" && line.startsWith("|") && !line.includes("Problem Name") && !line.includes("---")) {
-      const parts = line.split("|").map(p => p.trim()).filter(Boolean);
-      if (parts.length >= 2) {
-        const linkPart = parts[0];
-        const difficultyPart = parts[1];
+  // Context-aware welcome loader (only plays on initial entry to the main portfolio, never consecutively with Wrapped or fallback routes)
+  const [loaderActive, setLoaderActive] = useState<boolean>(() =>
+    typeof window !== 'undefined'
+      ? !maintenanceEnabled && resolveAppRoute(window.location.pathname) === 'portfolio'
+      : false
+  );
 
-        const nameMatch = linkPart.match(/\[([^\]]+)\]/);
-        if (nameMatch) {
-          const problemName = nameMatch[1].trim();
-          const rawDiff = difficultyPart.trim();
-          const difficulty = rawDiff.charAt(0).toUpperCase() + rawDiff.slice(1).toLowerCase();
+  const handleLoaderComplete = React.useCallback(() => {
+    setLoaderActive(false);
+  }, []);
 
-          uniqueProblems.add(problemName);
-          problemDifficulties.set(problemName, difficulty);
+  const handleWrappedClosingComplete = React.useCallback(() => {
+    setWrappedClosingLoaderActive(false);
+  }, []);
 
-          if (!topicProblems.has(currentTopic)) {
-            topicProblems.set(currentTopic, new Set<string>());
-          }
-          topicProblems.get(currentTopic)!.add(problemName);
-        }
-      }
-    }
-  }
-
-  const totalSolved = uniqueProblems.size;
-
-  let easyCount = 0;
-  let mediumCount = 0;
-  let hardCount = 0;
-  problemDifficulties.forEach((diff) => {
-    if (diff === "Easy") easyCount++;
-    else if (diff === "Medium") mediumCount++;
-    else if (diff === "Hard") hardCount++;
-  });
-
-  const parsedTopics: any[] = [];
-  topicProblems.forEach((problemsSet, topicName) => {
-    if (problemsSet.size > 0) {
-      const topicEasy = Array.from(problemsSet).filter(p => problemDifficulties.get(p) === "Easy").length;
-      const topicMedium = Array.from(problemsSet).filter(p => problemDifficulties.get(p) === "Medium").length;
-      const topicHard = Array.from(problemsSet).filter(p => problemDifficulties.get(p) === "Hard").length;
-
-      parsedTopics.push({
-        name: topicName,
-        count: problemsSet.size,
-        problems: Array.from(problemsSet),
-        easyCount: topicEasy,
-        mediumCount: topicMedium,
-        hardCount: topicHard
-      });
-    }
-  });
-
-  // Determine latest solved problem - STRICTLY NO alphabetical or numeric sorting
-  let latestProblemRaw = "";
-  let latestDifficulty = "Easy";
-  if (rootDirs.length > 0) {
-    // Select first verified folder without sorting
-    latestProblemRaw = rootDirs[0];
-    latestDifficulty = problemDifficulties.get(latestProblemRaw) || "Easy";
-  } else if (uniqueProblems.size > 0) {
-    // Select first unique problem without sorting
-    latestProblemRaw = Array.from(uniqueProblems)[0];
-    latestDifficulty = problemDifficulties.get(latestProblemRaw) || "Easy";
-  } else {
-    latestProblemRaw = "1051-height-checker";
-    latestDifficulty = "Easy";
-  }
-
-  const latestProblem = formatProblemTitle(latestProblemRaw);
-
-  return {
-    totalSolved,
-    difficultyBreakdown: {
-      Easy: easyCount,
-      Medium: mediumCount,
-      Hard: hardCount
-    },
-    topics: parsedTopics,
-    latestProblem,
-    latestDifficulty,
-    lastUpdated: new Date().toISOString(),
-    latestSolvedAt: new Date().toISOString(),
-    isFallback: false
-  };
-};
-
-interface Milestone {
-  name: string;
-  threshold: number;
-}
-
-const getMilestoneDetails = (solved: number) => {
-  const baseMilestones: Milestone[] = [
-    { name: "Beginner", threshold: 0 },
-    { name: "Starter", threshold: 25 },
-    { name: "Consistent", threshold: 50 },
-    { name: "Centurion", threshold: 100 },
-    { name: "Elite", threshold: 150 },
-    { name: "Master", threshold: 250 },
-    { name: "Legend", threshold: 500 },
-    { name: "Grandmaster", threshold: 750 },
-    { name: "Infinity", threshold: 1000 }
-  ];
-
-  let currentMilestone: Milestone;
-  let nextMilestone: Milestone;
-
-  if (solved < 1000) {
-    let curIdx = 0;
-    for (let i = 0; i < baseMilestones.length; i++) {
-      if (solved >= baseMilestones[i].threshold) {
-        curIdx = i;
-      }
-    }
-    currentMilestone = baseMilestones[curIdx];
-    if (curIdx < baseMilestones.length - 1) {
-      nextMilestone = baseMilestones[curIdx + 1];
-    } else {
-      nextMilestone = {
-        name: "Infinity Class I",
-        threshold: 1250
-      };
-    }
-  } else {
-    const step = 250;
-    const nextThreshold = Math.floor(solved / step) * step + (solved % step === 0 ? 0 : step);
-    const finalNextThreshold = nextThreshold === solved ? solved + step : nextThreshold;
-    const currentThreshold = finalNextThreshold - step;
-
-    const romanize = (num: number): string => {
-      if (isNaN(num) || num <= 0) return "";
-      const lookup: Record<string, number> = { M: 1000, CM: 900, D: 500, CD: 400, C: 100, XC: 90, L: 50, XL: 40, X: 10, IX: 9, V: 5, IV: 4, I: 1 };
-      let roman = "";
-      let remaining = num;
-      for (const k in lookup) {
-        while (remaining >= lookup[k]) {
-          roman += k;
-          remaining -= lookup[k];
-        }
-      }
-      return roman;
-    };
-
-    const getInfinityClassName = (threshold: number) => {
-      if (threshold === 1000) return "Infinity";
-      const classNum = (threshold - 1000) / 250;
-      return `Infinity Class ${romanize(classNum) || classNum}`;
-    };
-
-    currentMilestone = {
-      name: getInfinityClassName(currentThreshold),
-      threshold: currentThreshold
-    };
-    nextMilestone = {
-      name: getInfinityClassName(finalNextThreshold),
-      threshold: finalNextThreshold
-    };
-  }
-
-  const completionPercentage = Math.min(100, Math.round((solved / nextMilestone.threshold) * 100));
-
-  return {
-    currentMilestone,
-    nextMilestone,
-    currentTarget: nextMilestone.threshold,
-    completionPercentage
-  };
-};
-
-const getCompletionDateForTarget = (target: number, totalSolved: number, lastUpdatedISO: string) => {
-  if (totalSolved < target) return null;
-  try {
-    const lastUpdated = new Date(lastUpdatedISO);
-    const diff = totalSolved - target;
-    const daysAgo = diff * 1.2;
-    const milestoneDate = new Date(lastUpdated.getTime() - daysAgo * 24 * 60 * 60 * 1000);
-    return milestoneDate.toISOString();
-  } catch {
-    return new Date().toISOString();
-  }
-};
-
-interface CodeforcesData {
-  handle: string;
-  rating: number;
-  maxRating: number;
-  rank: string;
-  maxRank: string;
-  contribution: number;
-  friendOfCount: number;
-  avatar: string;
-  titlePhoto: string;
-  totalSolved: number;
-  totalSubmissions: number;
-  tagsMap: Record<string, number>;
-  days?: HeatmapDay[];
-  recentAc: Array<{
-    id: number;
-    contestId: number;
-    index: string;
-    name: string;
-    rating: number | null;
-    tags: string[];
-    timestamp: number;
-    language: string;
-  }>;
-}
-
-const CodeforcesTelemetry: React.FC = () => {
-  const [cfData, setCfData] = useState<CodeforcesData | null>(null);
-  const [cfLoading, setCfLoading] = useState(true);
+  const heroVideoRef = useRef<HTMLVideoElement | null>(null);
+  const [heroVideoFailed, setHeroVideoFailed] = useState(false);
+  const heroInViewRef = useRef<boolean>(true);
+  const [isMobileHeroViewport, setIsMobileHeroViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 767 : false
+  );
 
   useEffect(() => {
-    let active = true;
-    const fetchCf = async () => {
+    const onResize = () => {
+      setIsMobileHeroViewport(window.innerWidth <= 767);
+    };
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const handleHeroVideoCanPlay = React.useCallback(() => {
+    const vid = heroVideoRef.current;
+    if (!vid) return;
+    vid.defaultMuted = true;
+    vid.muted = true;
+    if (heroInViewRef.current && vid.paused) {
+      vid.play().catch(() => {});
+    }
+  }, []);
+
+  // Pause Hero background video when the Hero is covered or leaves the viewport, and resume when visible
+  useEffect(() => {
+    if (routeMatch !== 'portfolio' || maintenanceEnabled || heroVideoFailed) return;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) {
+      heroVideoRef.current?.pause();
+      return;
+    }
+
+    const vidEl = heroVideoRef.current;
+    if (vidEl) {
+      vidEl.defaultMuted = true;
+      vidEl.muted = true;
+    }
+
+    let isIntersecting = true;
+
+    const syncPlaybackState = () => {
+      const vid = heroVideoRef.current;
+      if (!vid) return;
+      const aboutEl = document.getElementById('about');
+      const coveredByAbout = aboutEl
+        ? aboutEl.getBoundingClientRect().top <= 16
+        : window.scrollY >= window.innerHeight * 0.94;
+      const shouldPlay = !document.hidden && isIntersecting && !coveredByAbout;
+      heroInViewRef.current = shouldPlay;
+
+      if (shouldPlay) {
+        vid.defaultMuted = true;
+        vid.muted = true;
+        if (vid.paused && vid.readyState >= 2) {
+          vid.play().catch(() => {});
+        }
+      } else if (!vid.paused) {
+        vid.pause();
+      }
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          isIntersecting = entry.isIntersecting && entry.intersectionRatio > 0.05;
+          syncPlaybackState();
+        }
+      },
+      { threshold: [0, 0.05, 0.25] }
+    );
+
+    if (heroRef.current) {
+      observer.observe(heroRef.current);
+    }
+
+    window.addEventListener('scroll', syncPlaybackState, { passive: true });
+    document.addEventListener('visibilitychange', syncPlaybackState);
+    syncPlaybackState();
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', syncPlaybackState);
+      document.removeEventListener('visibilitychange', syncPlaybackState);
+    };
+  }, [routeMatch, maintenanceEnabled, heroVideoFailed, isMobileHeroViewport]);
+
+  const handleLoaderExitStart = React.useCallback(() => {
+    const hero = heroRef.current;
+    if (!hero) return;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (!prefersReducedMotion && heroVideoRef.current) {
+      heroVideoRef.current.play().catch(() => {});
+    }
+
+    if (prefersReducedMotion) return;
+
+    const mediaWrapEl = hero.querySelector('.hero-media-wrap');
+    const nameChars = hero.querySelectorAll('.hero-char');
+    const navItems = hero.querySelectorAll('.topbar .wordmark, .topbar .topnav a, .topbar .hero-nav-actions > *');
+    const scrollCueEl = hero.querySelector('.hero-base');
+
+    const tl = gsap.timeline({ defaults: { ease: 'expo.out' } });
+
+    // 1. Reveal the landscape gradually after the existing loader
+    if (mediaWrapEl) {
+      tl.fromTo(
+        mediaWrapEl,
+        { scale: 1.06, opacity: 0.15 },
+        {
+          scale: 1,
+          opacity: 1,
+          duration: 1.45,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity'
+        },
+        0
+      );
+    }
+
+    // 2. Introduce Abhradeep Pal using precision text-mask animations
+    if (nameChars.length > 0) {
+      tl.fromTo(
+        nameChars,
+        { yPercent: 112, opacity: 0 },
+        {
+          yPercent: 0,
+          opacity: 1,
+          duration: 0.95,
+          stagger: 0.028,
+          ease: 'expo.out',
+          clearProps: 'transform,opacity'
+        },
+        0.22
+      );
+    }
+
+    // 3. Reveal minimal transparent navigation with subtle staggered motion
+    if (navItems.length > 0) {
+      tl.fromTo(
+        navItems,
+        { y: -12, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.7,
+          stagger: 0.045,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity'
+        },
+        0.44
+      );
+    }
+
+    // 4. Introduce the scroll indicator last
+    if (scrollCueEl) {
+      tl.fromTo(
+        scrollCueEl,
+        { y: 14, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.72,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity'
+        },
+        0.74
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const nextRoute = resolveAppRoute(window.location.pathname);
+      setRouteMatch(nextRoute);
+      setAttemptedPath(window.location.pathname);
+      if (nextRoute !== 'portfolio') {
+        setLoaderActive(false);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const handleLaunchWrapped = () => {
+    if (typeof window !== 'undefined') {
+      savedPortfolioScrollYRef.current = window.scrollY || 0;
+    }
+    setLoaderActive(false);
+    setEnteredFromBanner(true);
+    setWrappedPortalActive(true);
+    window.history.pushState({}, '', '/wrapped/2026');
+    setRouteMatch('wrapped');
+    setAttemptedPath('/wrapped/2026');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    window.setTimeout(() => setWrappedPortalActive(false), 520);
+  };
+
+  const handleExitWrapped = () => {
+    const targetScrollY = savedPortfolioScrollYRef.current;
+    setLoaderActive(false);
+    setEnteredFromBanner(false);
+    setWrappedPortalActive(false);
+    setWrappedClosingLoaderActive(true);
+    window.history.pushState({}, '', '/');
+    setRouteMatch('portfolio');
+    setAttemptedPath('/');
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: targetScrollY, behavior: 'auto' });
+      ScrollTrigger.refresh();
+    });
+  };
+
+  const handleWrappedClosingExitStart = React.useCallback(() => {
+    const targetScrollY = savedPortfolioScrollYRef.current;
+    window.scrollTo({ top: targetScrollY, behavior: 'auto' });
+    ScrollTrigger.refresh();
+    if (targetScrollY < 120) {
+      handleLoaderExitStart();
+    }
+  }, [handleLoaderExitStart]);
+
+  const handleNavigateHomeFromFallback = () => {
+    setLoaderActive(false);
+    setEnteredFromBanner(false);
+    window.history.pushState({}, '', '/');
+    setRouteMatch('portfolio');
+    setAttemptedPath('/');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const handleExploreProjectsFrom404 = () => {
+    setLoaderActive(false);
+    setEnteredFromBanner(false);
+    window.history.pushState({}, '', '/#projects');
+    setRouteMatch('portfolio');
+    setAttemptedPath('/');
+    window.setTimeout(() => {
+      const el = document.getElementById('projects');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth' });
+      }
+    }, 80);
+  };
+
+  const handleGoBackFrom404 = () => {
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+      window.history.back();
+    } else {
+      handleNavigateHomeFromFallback();
+    }
+  };
+
+  // Live IST Clock & Dynamic Time, Location & Situation-Aware Greetings
+  const [istTime, setIstTime] = useState<string>('');
+  const [localHour, setLocalHour] = useState<number>(() => getLocalHour24());
+  const [visitCount] = useState<number>(() => recordAndGetVisitCount());
+  const [greetingIndex, setGreetingIndex] = useState<number>(0);
+  const dynamicGreetings = useMemo(() => {
+    const timeZone =
+      typeof Intl !== 'undefined'
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone
+        : undefined;
+    const locale = typeof navigator !== 'undefined' ? navigator.language : undefined;
+    return getDynamicGreetings({
+      now: new Date(),
+      timeZone,
+      locale,
+      visitCount,
+      isOffline: !connectivity.isOnline,
+      isMobile: isMobileHeroViewport
+    });
+  }, [localHour, visitCount, connectivity.isOnline, isMobileHeroViewport]);
+  const activeGreeting = dynamicGreetings[greetingIndex % dynamicGreetings.length] || 'Welcome in';
+  // Rotating role descriptor in Hero
+  const [roleIndex, setRoleIndex] = useState(0);
+  const roles = [
+    'AI & Embedded Systems Engineer · Edge Computer Vision',
+    'B.E. CSE (AI & ML) @ Chandigarh University · CGPA 8.135',
+    'ESP32 Telemetry · EfficientNet-B3 · Algorithmic C++'
+  ];
+
+  // Mobile Menu Drawer
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Toolkit Category Filter
+  const [activeSkillFilter, setActiveSkillFilter] = useState<'all' | 'ai' | 'embedded' | 'core' | 'tools' | 'next'>('all');
+
+  // Telemetry Platform Tab & Topic Drawer (with localStorage cache + backoff retry + slow-connection tracking)
+  const [telemetryPlatform, setTelemetryPlatform] = useState<'all' | 'leetcode' | 'codeforces' | 'github'>('all');
+  const [dsaStats, setDsaStats] = useState<DsaProgressData | null>(() => readTelemetryCache<DsaProgressData>('dsa')?.data ?? null);
+  const [dsaCachedAt, setDsaCachedAt] = useState<string | null>(() => readTelemetryCache<DsaProgressData>('dsa')?.cachedAt ?? null);
+  const [dsaUsingCache, setDsaUsingCache] = useState<boolean>(false);
+  const [dsaLoading, setDsaLoading] = useState<boolean>(true);
+  const [dsaFailed, setDsaFailed] = useState<boolean>(false);
+  const [dsaSlow, setDsaSlow] = useState<boolean>(false);
+  const [dsaRetryAttempt, setDsaRetryAttempt] = useState<number>(0);
+
+  const [cfStats, setCfStats] = useState<CodeforcesProgressData | null>(() => readTelemetryCache<CodeforcesProgressData>('codeforces')?.data ?? null);
+  const [cfCachedAt, setCfCachedAt] = useState<string | null>(() => readTelemetryCache<CodeforcesProgressData>('codeforces')?.cachedAt ?? null);
+  const [cfUsingCache, setCfUsingCache] = useState<boolean>(false);
+  const [cfLoading, setCfLoading] = useState<boolean>(true);
+  const [cfFailed, setCfFailed] = useState<boolean>(false);
+  const [cfSlow, setCfSlow] = useState<boolean>(false);
+  const [cfRetryAttempt, setCfRetryAttempt] = useState<number>(0);
+
+  const [ghStats, setGhStats] = useState<GitHubTelemetryData | null>(() => readTelemetryCache<GitHubTelemetryData>('github_summary')?.data ?? null);
+  const [ghLoading, setGhLoading] = useState<boolean>(true);
+  const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
+
+  // Contact Form State
+  const [contactForm, setContactForm] = useState({
+    name: '',
+    email: '',
+    subject: '',
+    message: ''
+  });
+  const [contactStatus, setContactStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
+  const [contactFeedback, setContactFeedback] = useState<string>('');
+  const [copiedEmail, setCopiedEmail] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+
+  // 1. Live IST Clock updater
+  useEffect(() => {
+    const updateClock = () => {
       try {
-        const res = await fetch('/api/codeforces-progress');
-        if (res.ok) {
-          const json = await res.json();
-          if (active && json) {
-            setCfData(json);
-          }
-        }
-      } catch (err) {
-        console.warn("[Codeforces telemetry] Error loading CF data:", err);
-      } finally {
-        if (active) setCfLoading(false);
+        const formatted = new Intl.DateTimeFormat('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: true
+        }).format(new Date());
+        setIstTime(`${formatted.toUpperCase()} IST`);
+        const currentLocalHour = getLocalHour24(new Date());
+        setLocalHour((prev) => (prev === currentLocalHour ? prev : currentLocalHour));
+      } catch {
+        setIstTime('IST (UTC+5:30)');
       }
     };
-    fetchCf();
-    return () => { active = false; };
+    updateClock();
+    const timer = window.setInterval(updateClock, 1000);
+    return () => window.clearInterval(timer);
   }, []);
 
-  if (cfLoading) {
-    return (
-      <div className="p-8 glass-card rounded-2xl relative overflow-hidden animate-pulse space-y-4 border border-blue-500/20">
-        <div className="h-6 bg-white/5 rounded w-1/4"></div>
-        <div className="h-24 bg-white/5 rounded w-full"></div>
-      </div>
-    );
-  }
-
-  const data = cfData || {
-    handle: "Abhradeep_06",
-    rating: 359,
-    maxRating: 359,
-    rank: "newbie",
-    maxRank: "newbie",
-    contribution: 0,
-    friendOfCount: 2,
-    avatar: "https://userpic.codeforces.org/no-avatar.jpg",
-    titlePhoto: "https://userpic.codeforces.org/no-title.jpg",
-    totalSolved: 2,
-    totalSubmissions: 12,
-    tagsMap: { "greedy": 1, "math": 1, "number theory": 1 },
-    recentAc: [
-      { id: 383852719, contestId: 102961, index: "H", name: "Maximum Subarray Sum", rating: null, tags: [], timestamp: 1784737877, language: "C++17 (GCC 7-32)" },
-      { id: 380804247, contestId: 2241, index: "A", name: "Divide and Conquer", rating: 800, tags: ["greedy", "math", "number theory"], timestamp: 1782835331, language: "C++17 (GCC 7-32)" }
-    ]
-  };
-
-  const getRankBadgeColor = (rankStr: string) => {
-    const r = rankStr.toLowerCase();
-    if (r.includes("grandmaster")) return "text-red-400 bg-red-950/40 border-red-500/40";
-    if (r.includes("master")) return "text-amber-400 bg-amber-950/40 border-amber-500/40";
-    if (r.includes("expert")) return "text-blue-400 bg-blue-950/40 border-blue-500/40";
-    if (r.includes("specialist")) return "text-cyan-400 bg-cyan-950/40 border-cyan-500/40";
-    if (r.includes("pupil")) return "text-emerald-400 bg-emerald-950/40 border-emerald-500/40";
-    return "text-gray-300 bg-zinc-900 border-white/10";
-  };
-
-  const nextRankTarget = 1200;
-  const ratingProgress = Math.min(100, Math.round((data.rating / nextRankTarget) * 100));
-  const accuracy = data.totalSubmissions > 0 ? ((data.totalSolved / data.totalSubmissions) * 100).toFixed(1) : "0.0";
-
-  return (
-    <div className="p-6 sm:p-8 bg-zinc-950/40 border border-blue-500/20 hover:border-blue-500/40 rounded-2xl space-y-6 transition-all duration-300 relative overflow-hidden shadow-[0_4px_25px_rgba(59,130,246,0.04)]">
-      {/* Top Profile Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/5 pb-5">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-blue-500/10 border border-blue-500/25 flex items-center justify-center shrink-0 overflow-hidden">
-            <CodeforcesIcon size={26} />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold text-white font-mono">{data.handle}</h3>
-              <span className={`text-[9px] font-mono uppercase px-2 py-0.5 rounded-full border font-semibold ${getRankBadgeColor(data.rank)}`}>
-                {data.rank}
-              </span>
-            </div>
-            <p className="text-xs text-white/40 font-mono mt-0.5">Codeforces Competitive Telemetry</p>
-          </div>
-        </div>
-
-        <a
-          href={`https://codeforces.com/profile/${data.handle}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 hover:border-blue-500/50 rounded-xl text-xs font-mono text-blue-400 font-semibold transition-all duration-200 self-start sm:self-auto"
-        >
-          <span>VIEW CODEFORCES PROFILE</span>
-          <ExternalLink size={12} />
-        </a>
-      </div>
-
-      {/* Rating & Metric Stats Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="p-4 bg-zinc-900/60 border border-white/5 rounded-xl space-y-1">
-          <span className="text-[9px] font-mono text-white/40 uppercase block">Rating</span>
-          <div className="text-xl font-bold font-sans text-blue-400 flex items-baseline gap-1">
-            {data.rating}
-            <span className="text-[10px] text-white/30 font-mono font-normal">/ {data.maxRating} max</span>
-          </div>
-        </div>
-
-        <div className="p-4 bg-zinc-900/60 border border-white/5 rounded-xl space-y-1">
-          <span className="text-[9px] font-mono text-white/40 uppercase block">Solved Problems</span>
-          <div className="text-xl font-bold font-sans text-emerald-400">{data.totalSolved}</div>
-        </div>
-
-        <div className="p-4 bg-zinc-900/60 border border-white/5 rounded-xl space-y-1">
-          <span className="text-[9px] font-mono text-white/40 uppercase block">Submissions</span>
-          <div className="text-xl font-bold font-sans text-white/90">{data.totalSubmissions}</div>
-        </div>
-
-        <div className="p-4 bg-zinc-900/60 border border-white/5 rounded-xl space-y-1">
-          <span className="text-[9px] font-mono text-white/40 uppercase block">Accuracy Rate</span>
-          <div className="text-xl font-bold font-sans text-cyan-400">{accuracy}%</div>
-        </div>
-      </div>
-
-      {/* Rating Progress Target Bar */}
-      <div className="p-4 bg-zinc-900/40 border border-white/5 rounded-xl space-y-2">
-        <div className="flex justify-between items-center text-xs font-mono">
-          <span className="text-white/60">Rating Progress to Pupil Tier (1200)</span>
-          <span className="text-blue-400 font-bold">{data.rating} / 1200 ({ratingProgress}%)</span>
-        </div>
-        <div className="h-1.5 bg-zinc-950 rounded-full overflow-hidden">
-          <div className="h-full bg-gradient-to-r from-blue-500 via-cyan-400 to-indigo-500 rounded-full transition-all duration-500" style={{ width: `${ratingProgress}%` }} />
-        </div>
-      </div>
-
-      {/* Recent AC Submissions */}
-      {data.recentAc && data.recentAc.length > 0 && (
-        <div className="space-y-3">
-          <h4 className="font-mono text-xs font-bold text-blue-400 uppercase tracking-wider flex items-center gap-2 border-b border-white/5 pb-2">
-            <CodeforcesIcon size={14} />
-            Accepted Submissions on Codeforces
-          </h4>
-          <div className="space-y-2">
-            {data.recentAc.map((sub) => {
-              const problemUrl = sub.contestId
-                ? `https://codeforces.com/contest/${sub.contestId}/problem/${sub.index}`
-                : `https://codeforces.com/problemset/problem/${sub.index}`;
-              return (
-                <a
-                  key={sub.id}
-                  href={problemUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="p-3.5 bg-zinc-900/40 hover:bg-blue-950/20 border border-white/5 hover:border-blue-500/30 rounded-xl flex items-center justify-between group transition-all duration-200"
-                >
-                  <div className="flex items-center gap-3 truncate pr-2">
-                    <span className="text-xs font-mono font-bold text-blue-400 bg-blue-950/40 border border-blue-500/20 px-2 py-0.5 rounded shrink-0">
-                      {sub.contestId ? `${sub.contestId}${sub.index}` : sub.index}
-                    </span>
-                    <span className="text-xs font-medium text-white/90 group-hover:text-blue-400 transition-colors truncate">
-                      {sub.name}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {sub.rating ? (
-                      <span className="text-[9px] font-mono text-amber-400 bg-amber-950/30 border border-amber-500/20 px-1.5 py-0.5 rounded">
-                        ★ {sub.rating}
-                      </span>
-                    ) : (
-                      <span className="text-[9px] font-mono text-white/30 bg-zinc-800 px-1.5 py-0.5 rounded">
-                        Practice
-                      </span>
-                    )}
-                    <ExternalLink size={12} className="text-white/30 group-hover:text-blue-400 transition-colors" />
-                  </div>
-                </a>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Tag Distribution */}
-      {Object.keys(data.tagsMap || {}).length > 0 && (
-        <div className="pt-2">
-          <span className="text-[9px] font-mono text-white/40 uppercase block mb-2">Codeforces Topics</span>
-          <div className="flex flex-wrap gap-1.5">
-            {Object.entries(data.tagsMap).map(([tag, count]) => (
-              <span key={tag} className="text-[10px] font-mono text-blue-300 bg-blue-950/30 border border-blue-500/20 px-2.5 py-0.5 rounded-full capitalize">
-                {tag} ({count})
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
-
-const formatDate = (isoStr: string) => {
-  try {
-    const date = new Date(isoStr);
-    return date.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  } catch {
-    return 'Recently';
-  }
-};
-
-const DSAProgressSection = () => {
-  const [data, setData] = useState<Record<string, {count: number | null; status: string; updatedAt?: string}>>({});
-  const [loading, setLoading] = useState(true);
+  // 1B. Cycle dynamic greetings smoothly inside the hero attribution line
   useEffect(() => {
-    const controller = new AbortController();
-    fetch('/api/coding-summary', {signal: controller.signal})
-      .then(res => { if (!res.ok) throw new Error('Stats unavailable'); return res.json(); })
-      .then(value => { if (!controller.signal.aborted) setData(value); })
-      .catch(() => {})
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, []);
-  const platforms = [
-    {key:'leetcode', name:'LeetCode', label:'Problems solved', href:PROFILE.leetcode, snapshot:125},
-    {key:'hackerrank', name:'HackerRank', label:'Problems solved', href:PROFILE.hackerrank, snapshot:87},
-    {key:'codechef', name:'CodeChef', label:'Problems solved', href:'https://www.codechef.com/users/cuchd_cc_589', snapshot:36},
-    {key:'codeforces', name:'Codeforces', label:'Problems solved', href:PROFILE.codeforces, snapshot:2},
-    {key:'github', name:'GitHub', label:'Public repositories', href:PROFILE.actualGithub, snapshot:9}
-  ];
-  return (
-    <Section id="dsa" title="Algorithmic Coding" subtitle="Problem solving across platforms and open-source repositories.">
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-        {platforms.map(p => {
-          const stat = data[p.key];
-          const live = stat && typeof stat.count === 'number';
-          return <a key={p.key} href={p.href} target="_blank" rel="noopener noreferrer" className="glass-card rounded-2xl p-5 flex flex-col gap-2 hover:border-cyan-400/40 transition-colors">
-            <span className="text-sm font-medium text-white/80">{p.name}</span>
-            <span className="text-3xl font-display font-bold text-white tabular-nums">{live ? stat.count : loading && ['leetcode','codeforces','github'].includes(p.key) ? '…' : p.snapshot}</span>
-            <span className="text-xs text-white/60">{p.label}</span>
-            <span className="text-[10px] font-mono text-white/50">{live ? (stat.status === 'stale' ? 'Cached · ' : 'Synced · ') + (stat.updatedAt?.slice(0,10) || '') : 'Snapshot · Dec 5, 2026'}</span>
-          </a>;
-        })}
-      </div>
-    </Section>
-  );
-};
+    if (typeof window === 'undefined') return;
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (motionQuery.matches) return;
 
-interface FloatingPerformanceWidgetProps {
-  perfMode: PerfMode;
-  setPerfMode: (mode: PerfMode) => void;
-  autoOptimize: boolean;
-  setAutoOptimize: (val: boolean) => void;
-}
+    const timer = window.setInterval(() => {
+      if (!document.hidden) {
+        setGreetingIndex((prev) => getNextGreetingIndex(prev, dynamicGreetings.length));
+      }
+    }, 4200);
+    return () => window.clearInterval(timer);
+  }, [dynamicGreetings.length]);
 
-const FloatingPerformanceWidget = ({
-  perfMode,
-  setPerfMode,
-  autoOptimize,
-  setAutoOptimize
-}: FloatingPerformanceWidgetProps) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const [currentFps, setCurrentFps] = useState<number | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-
+  // 2. Subtle role cycler
   useEffect(() => {
-    const handleFpsUpdate = (e: Event) => {
-      setCurrentFps((e as CustomEvent).detail);
+    const timer = window.setInterval(() => {
+      setRoleIndex((prev) => (prev + 1) % roles.length);
+    }, 3800);
+    return () => window.clearInterval(timer);
+  }, [roles.length]);
+
+  // 3. RAF-throttled Kinetic Typography & Restrained Ambient Illumination (CSS custom properties only, zero React re-renders)
+  useEffect(() => {
+    const hero = heroRef.current;
+    if (!hero) return;
+    let rafId = 0;
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const rect = hero.getBoundingClientRect();
+        const rx = Math.min(1, Math.max(0, (e.clientX - rect.left) / Math.max(1, rect.width)));
+        const ry = Math.min(1, Math.max(0, (e.clientY - rect.top) / Math.max(1, rect.height)));
+        const nx = rx - 0.5;
+        const ny = ry - 0.5;
+        hero.style.setProperty('--sun-x', `${(nx * 40).toFixed(1)}px`);
+        hero.style.setProperty('--sun-y', `${(ny * 24).toFixed(1)}px`);
+        hero.style.setProperty('--cursor-x', `${(rx * 100).toFixed(1)}%`);
+        hero.style.setProperty('--cursor-y', `${(ry * 100).toFixed(1)}%`);
+        hero.style.setProperty('--typo-weight-sans', `${Math.round(790 + nx * 100)}`);
+        hero.style.setProperty('--typo-weight-serif', `${Math.round(490 - nx * 80)}`);
+        hero.style.setProperty('--typo-tracking', `${(-0.046 + nx * 0.007).toFixed(4)}em`);
+        hero.style.setProperty('--typo-shift-x', `${(nx * 8).toFixed(2)}px`);
+      });
     };
-    window.addEventListener('fps-update', handleFpsUpdate);
+
+    hero.addEventListener('pointermove', onPointerMove, { passive: true });
     return () => {
-      window.removeEventListener('fps-update', handleFpsUpdate);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      hero.removeEventListener('pointermove', onPointerMove);
     };
   }, []);
 
+  // 3B. Cinematic Chapter-to-Chapter Scroll Choreography (Hero -> About -> Journey -> Selected Work -> Credentials -> Telemetry -> Contact -> Footer)
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
+    if (routeMatch !== 'portfolio' || maintenanceEnabled) return;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) return;
+
+    const ctx = gsap.context(() => {
+      // 1. Cinematic Transition: Landscape Opening Sequence (.hero) -> Cream-Coloured Editorial About Section (#about)
+      //    As the visitor scrolls, the cinematic landscape masks and warms into the cream archival paper About chapter
+      //    while the warm-ivory title typography glides upward and hands off to the editorial About heading.
+      if (heroRef.current) {
+        const heroCoverTl = gsap.timeline({
+          scrollTrigger: {
+            trigger: '#about',
+            start: 'top bottom',
+            end: 'top top',
+            scrub: 0.4
+          }
+        });
+
+        heroCoverTl
+          .to(
+            heroRef.current,
+            {
+              '--hero-cover-veil': 0.96,
+              ease: 'none'
+            },
+            0
+          )
+          .to(
+            '.hero-media-wrap',
+            {
+              scale: 1.08,
+              yPercent: 10,
+              ease: 'none'
+            },
+            0
+          )
+          .to(
+            '.hero-base',
+            {
+              y: -20,
+              opacity: 0,
+              duration: 0.36,
+              ease: 'power1.inOut'
+            },
+            0
+          )
+          .to(
+            '#hero-name .hero-word-sans',
+            {
+              y: -56,
+              opacity: 0,
+              duration: 0.62,
+              ease: 'power2.inOut'
+            },
+            0.05
+          )
+          .to(
+            '#hero-name .surname',
+            {
+              y: -42,
+              opacity: 0,
+              duration: 0.64,
+              ease: 'power2.inOut'
+            },
+            0.1
+          );
       }
-    };
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen]);
 
-  const getStatusColor = () => {
-    if (currentFps === null) return 'text-zinc-400 bg-zinc-500/20 border-zinc-500/30';
-    if (currentFps >= 50) return 'text-green-400 bg-green-500/10 border-green-500/20';
-    if (currentFps >= 30) return 'text-yellow-400 bg-yellow-500/10 border-yellow-500/20';
-    return 'text-rose-400 bg-rose-500/10 border-rose-500/20';
-  };
-
-  const getStatusLabel = () => {
-    if (currentFps === null) return 'STANDBY';
-    if (currentFps >= 50) return 'OPTIMAL';
-    if (currentFps >= 30) return 'STABLE';
-    return 'THROTTLED';
-  };
-
-  return (
-    <div ref={containerRef} className="fixed bottom-6 left-6 z-[90] font-sans">
-      {/* Trigger Button */}
-      <motion.button
-        onClick={() => setIsOpen(!isOpen)}
-        whileHover={{ scale: 1.05 }}
-        whileTap={{ scale: 0.95 }}
-        className="flex items-center gap-2.5 px-4 py-2.5 bg-neutral-950/80 border border-white/10 rounded-full shadow-[0_8px_32px_rgba(0,0,0,0.5)] backdrop-blur-md hover:border-cyan-500/30 transition-all duration-300"
-      >
-        <span className="relative flex h-2 w-2">
-          {autoOptimize ? (
-            <>
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
-            </>
-          ) : (
-            <span className={`relative inline-flex rounded-full h-2 w-2 ${
-              perfMode === 'professional' ? 'bg-cyan-500 shadow-[0_0_8px_#22d3ee]' :
-              perfMode === 'eco' ? 'bg-yellow-500 shadow-[0_0_8px_#f59e0b]' :
-              'bg-rose-500 shadow-[0_0_8px_#f43f5e]'
-            }`}></span>
-          )}
-        </span>
-
-        <Cpu size={14} className={`text-cyan-400 ${currentFps !== null && currentFps > 0 ? 'animate-spin' : ''}`} style={{ animationDuration: currentFps !== null ? `${Math.max(1, 10 - currentFps/6)}s` : '6s' }} />
-        
-        <span className="font-mono text-[10px] uppercase tracking-wider text-white/90 font-medium select-none">
-          {currentFps !== null ? `${currentFps} FPS` : 'TELEMETRY'}
-        </span>
-      </motion.button>
-
-      {/* Flyout Telemetry Card */}
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: 15, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.95 }}
-            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute bottom-14 left-0 w-[320px] bg-neutral-950/95 border border-white/10 rounded-2xl shadow-[0_12px_45px_rgba(0,0,0,0.8)] backdrop-blur-xl p-5 overflow-hidden"
-          >
-            {/* Cyber Grid BG Overlay */}
-            <div 
-              className="absolute inset-0 pointer-events-none opacity-5 select-none"
-              style={{
-                backgroundImage: `
-                  linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-                  linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px)
-                `,
-                backgroundSize: '16px 16px'
-              }}
-            />
-
-            {/* Glowing Corner Accents */}
-            <div className="absolute top-0 left-0 w-2 h-2 border-t border-l border-cyan-500/45 rounded-tl-sm pointer-events-none" />
-            <div className="absolute top-0 right-0 w-2 h-2 border-t border-r border-cyan-500/45 rounded-tr-sm pointer-events-none" />
-            <div className="absolute bottom-0 left-0 w-2 h-2 border-b border-l border-cyan-500/45 rounded-bl-sm pointer-events-none" />
-            <div className="absolute bottom-0 right-0 w-2 h-2 border-b border-r border-cyan-500/45 rounded-br-sm pointer-events-none" />
-
-            {/* Title / Header */}
-            <div className="flex items-center justify-between mb-4 relative z-10">
-              <div className="flex items-center gap-1.5">
-                <Gauge size={14} className="text-cyan-400 animate-pulse" />
-                <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-white/50 font-bold">
-                  Telemetry // Optimization
-                </span>
-              </div>
-              <button 
-                onClick={() => setIsOpen(false)}
-                className="p-1 rounded-md hover:bg-white/5 text-white/40 hover:text-white transition-colors"
-              >
-                <X size={12} />
-              </button>
-            </div>
-
-            {/* Main Stats Display */}
-            <div className="bg-white/[0.02] border border-white/5 rounded-xl p-3 mb-4 space-y-2.5 relative z-10">
-              {/* FPS Counter and Status */}
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="font-mono text-[8px] uppercase tracking-wider text-white/40 block">Graphics Engine Rate</span>
-                  <div className="flex items-baseline gap-1.5 mt-0.5">
-                    <span className="text-2xl font-black font-mono tracking-tight text-white leading-none">
-                      {currentFps !== null ? currentFps : '--'}
-                    </span>
-                    <span className="font-mono text-[9px] text-white/50 uppercase">FPS</span>
-                  </div>
-                </div>
-                <div className={`px-2 py-0.5 rounded border text-[8px] font-mono font-bold uppercase tracking-wider ${getStatusColor()}`}>
-                  {getStatusLabel()}
-                </div>
-              </div>
-
-              {/* Progress/Gauge Bar */}
-              <div className="w-full h-1.5 bg-zinc-900 rounded-full overflow-hidden flex">
-                <div 
-                  className={`h-full rounded-full transition-all duration-500 ease-out ${
-                    currentFps === null ? 'w-0 bg-zinc-700' :
-                    currentFps >= 55 ? 'bg-cyan-500' :
-                    currentFps >= 45 ? 'bg-green-500' :
-                    currentFps >= 30 ? 'bg-yellow-500' :
-                    'bg-rose-500'
-                  }`}
-                  style={{ width: `${currentFps !== null ? Math.min(100, (currentFps / 60) * 100) : 0}%` }}
-                />
-              </div>
-
-              {/* Advanced specs breakdown */}
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 pt-1.5 border-t border-white/5 font-mono text-[9px]">
-                <div>
-                  <span className="text-white/30 block uppercase">Canvas Scale:</span>
-                  <span className="text-white/80 font-medium">
-                    {perfMode === 'professional' ? '1.80x (Ultra HD)' :
-                     perfMode === 'eco' ? '1.00x (Standard)' :
-                     '0.65x (Low-Res)'}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-white/30 block uppercase">Nebula Load:</span>
-                  <span className="text-white/80 font-medium">
-                    {perfMode === 'professional' ? '16 Clusters (Full)' :
-                     perfMode === 'eco' ? '4 Clusters (Eco)' :
-                     'Bypassed'}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-white/30 block uppercase">Star Projectors:</span>
-                  <span className="text-white/80 font-medium">
-                    {perfMode === 'professional' ? '200 Particles' :
-                     perfMode === 'eco' ? '65 Particles' :
-                     '20 Particles'}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-white/30 block uppercase">Engine State:</span>
-                  <span className="text-white/80 font-medium">
-                    {perfMode === 'ultra' ? 'Power-Saving' : 'Continuous'}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Selector Buttons */}
-            <div className="space-y-2 relative z-10">
-              <span className="font-mono text-[8px] uppercase tracking-wider text-white/40 block mb-1">Dynamics Mode Selector</span>
-              
-              {/* Professional Button */}
-              <button
-                onClick={() => {
-                  setPerfMode('professional');
-                  setAutoOptimize(false);
-                }}
-                className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-left transition-all duration-300 ${
-                  perfMode === 'professional'
-                    ? 'bg-cyan-500/10 border-cyan-500/40 text-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.15)]'
-                    : 'bg-neutral-900/60 border-white/5 hover:border-cyan-500/20 text-white/70 hover:text-white hover:bg-neutral-900'
-                }`}
-              >
-                <div>
-                  <div className="font-mono text-[9px] uppercase tracking-wider font-bold text-white/90">Professional Mode</div>
-                  <div className="text-[8px] text-white/40 mt-0.5 leading-relaxed font-light">Max details, full Volumetric Nebula, 200 twinkling stars</div>
-                </div>
-                {perfMode === 'professional' && <Check size={12} className="text-cyan-400 shrink-0" />}
-              </button>
-
-              {/* Balanced Eco Button */}
-              <button
-                onClick={() => {
-                  setPerfMode('eco');
-                  setAutoOptimize(false);
-                }}
-                className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-left transition-all duration-300 ${
-                  perfMode === 'eco'
-                    ? 'bg-yellow-500/10 border-yellow-500/40 text-yellow-400 shadow-[0_0_12px_rgba(245,158,11,0.15)]'
-                    : 'bg-neutral-900/60 border-white/5 hover:border-yellow-500/20 text-white/70 hover:text-white hover:bg-neutral-900'
-                }`}
-              >
-                <div>
-                  <div className="font-mono text-[9px] uppercase tracking-wider font-bold text-white/90">Balanced Eco</div>
-                  <div className="text-[8px] text-white/40 mt-0.5 leading-relaxed font-light font-sans">Optimized 2-stop gradients, 65 stars, standard DPI</div>
-                </div>
-                {perfMode === 'eco' && <Check size={12} className="text-yellow-400 shrink-0" />}
-              </button>
-
-              {/* Ultra Eco Button */}
-              <button
-                onClick={() => {
-                  setPerfMode('ultra');
-                  setAutoOptimize(false);
-                }}
-                className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-left transition-all duration-300 ${
-                  perfMode === 'ultra'
-                    ? 'bg-rose-500/10 border-rose-500/40 text-rose-400 shadow-[0_0_12px_rgba(244,63,94,0.15)]'
-                    : 'bg-neutral-900/60 border-white/5 hover:border-rose-500/20 text-white/70 hover:text-white hover:bg-neutral-900'
-                }`}
-              >
-                <div>
-                  <div className="font-mono text-[9px] uppercase tracking-wider font-bold text-white/90">Ultra Eco Saver</div>
-                  <div className="text-[8px] text-white/40 mt-0.5 leading-relaxed font-light">Bypasses corridor, 20 stars, 20 FPS target, standby deep sleep</div>
-                </div>
-                {perfMode === 'ultra' && <Check size={12} className="text-rose-400 shrink-0" />}
-              </button>
-            </div>
-
-            {/* Auto Optimize Toggle Option */}
-            <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between relative z-10">
-              <div className="flex-1 pr-4">
-                <span className="font-mono text-[9px] uppercase tracking-wider text-white/80 block">Telemetry Auto-Optimize</span>
-                <span className="text-[8px] text-white/40 leading-tight block mt-0.5 font-light">Continuously gauges frames to adjust resolution & counts</span>
-              </div>
-              <button
-                onClick={() => {
-                  const target = !autoOptimize;
-                  setAutoOptimize(target);
-                  if (target) {
-                    setPerfMode('professional');
-                  }
-                }}
-                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                  autoOptimize ? 'bg-cyan-500' : 'bg-zinc-800'
-                }`}
-              >
-                <span
-                  className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                    autoOptimize ? 'translate-x-4' : 'translate-x-0'
-                  }`}
-                />
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-};
-
-interface DsaProgressRingProps {
-  totalSolved: number;
-  currentTarget: number;
-  easyCount?: number;
-  mediumCount?: number;
-  hardCount?: number;
-  hoveredStat?: string;
-  setHoveredStat?: (stat: string) => void;
-  nextMilestoneName?: string;
-}
-
-const DsaProgressRing: React.FC<DsaProgressRingProps> = ({ 
-  totalSolved, 
-  currentTarget,
-  easyCount = 0,
-  mediumCount = 0,
-  hardCount = 0,
-  hoveredStat = "total",
-  setHoveredStat,
-  nextMilestoneName = "Consistent"
-}) => {
-  const [localHovered, setLocalHovered] = useState<string | null>(null);
-  const [showTooltip, setShowTooltip] = useState(false);
-  const activeStat = setHoveredStat ? hoveredStat : (localHovered || "total");
-
-  // Percent calculations
-  const totalPercent = currentTarget > 0 ? Math.min(100, Math.round((totalSolved / currentTarget) * 100)) : 0;
-  const easyPercent = totalSolved > 0 ? Math.round((easyCount / totalSolved) * 100) : 0;
-  const mediumPercent = totalSolved > 0 ? Math.round((mediumCount / totalSolved) * 100) : 0;
-  const hardPercent = totalSolved > 0 ? Math.round((hardCount / totalSolved) * 100) : 0;
-
-  // Concentric circle parameters
-  // Outer (Total / Main)
-  const rTotal = 86;
-  const cTotal = 2 * Math.PI * rTotal; // ~540.35
-  
-  // Easy (Emerald)
-  const rEasy = 70;
-  const cEasy = 2 * Math.PI * rEasy; // ~439.82
-  
-  // Medium (Amber)
-  const rMedium = 54;
-  const cMedium = 2 * Math.PI * rMedium; // ~339.29
-  
-  // Hard (Rose)
-  const rHard = 38;
-  const cHard = 2 * Math.PI * rHard; // ~238.76
-
-  const strokeWidth = 8;
-
-  // Handle setting hover
-  const triggerHover = (stat: string) => {
-    if (setHoveredStat) {
-      setHoveredStat(stat);
-    } else {
-      setLocalHovered(stat);
-    }
-  };
-
-  const clearHover = () => {
-    if (setHoveredStat) {
-      setHoveredStat("total");
-    } else {
-      setLocalHovered(null);
-    }
-  };
-  
-  return (
-    <div 
-      className="relative flex flex-col items-center justify-center select-none cursor-help"
-      onMouseEnter={() => setShowTooltip(true)}
-      onMouseLeave={() => setShowTooltip(false)}
-    >
-      <style>{`
-        @keyframes textGlow {
-          0%, 100% {
-            filter: drop-shadow(0 0 4px rgba(34, 211, 238, 0.4)) drop-shadow(0 0 10px rgba(168, 85, 247, 0.2));
+      // 0. Hairline scroll progress bar (GPU scaleX only)
+      const progressBar = document.querySelector('.editorial-scroll-progress');
+      if (progressBar) {
+        gsap.to(progressBar, {
+          scaleX: 1,
+          ease: 'none',
+          scrollTrigger: {
+            start: 0,
+            end: 'max',
+            scrub: 0.15
           }
-          50% {
-            filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.8)) drop-shadow(0 0 18px rgba(168, 85, 247, 0.5));
+        });
+      }
+
+      // 1B. Coordinated typography entrance on the cream-coloured About section
+      gsap.fromTo(
+        '#about .about-chapter-header .eyebrow, #about .about-chapter-header .display, #about .about-narrative-col, #about .about-dossier-col',
+        { y: 28, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.82,
+          stagger: 0.08,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '#about',
+            start: 'top 84%',
+            once: true
           }
         }
-        @keyframes textShine {
-          0% {
-            background-position: 0% 50%;
-          }
-          50% {
-            background-position: 100% 50%;
-          }
-          100% {
-            background-position: 200% 50%;
+      );
+
+      // 1C. Reversible scroll-linked depth on inner About flow-field backdrop (GPU only)
+      gsap.fromTo(
+        '#about .flow-art picture',
+        { yPercent: 4, scale: 1.04 },
+        {
+          yPercent: -4,
+          scale: 1,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: '#about',
+            start: 'top bottom',
+            end: 'bottom top',
+            scrub: true
           }
         }
-        .animate-text-glow {
-          animation: textGlow 3s ease-in-out infinite;
+      );
+
+      // 2. Cinematic Transition: Journey Chapter (.journey-chapter) -> Selected Work Chapter (.work-section)
+      //    Interpolate only the lightweight CSS veil variable so rapid/reverse scrolling remains smooth
+      //    and Selected Work cards reach full brightness promptly once in view.
+      gsap.fromTo(
+        '.work-section',
+        { '--work-cover-veil': 0.3 },
+        {
+          '--work-cover-veil': 0,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: '.journey-chapter',
+            start: 'bottom bottom',
+            end: 'bottom 25%',
+            scrub: true
+          }
         }
-        .animate-text-shine {
-          background-size: 200% auto;
-          animation: textShine 4s linear infinite;
+      );
+
+      // 3. Cinematic Transition: Selected Work Chapter (.work-section) -> Credentials Chapter (.credentials-chapter)
+      //    Delay darkening until Credentials overlaps the lower viewport so active cards stay crisp.
+      gsap.fromTo(
+        '.work-section',
+        { '--work-cover-veil': 0 },
+        {
+          '--work-cover-veil': 0.34,
+          ease: 'none',
+          immediateRender: false,
+          scrollTrigger: {
+            trigger: '.credentials-chapter',
+            start: 'top 62%',
+            end: 'top 8%',
+            scrub: true
+          }
         }
-      `}</style>
+      );
 
-      {/* Floating Tooltip card */}
-      <AnimatePresence>
-        {showTooltip && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 10 }}
-            className="absolute -top-24 z-50 p-3 bg-zinc-950/95 backdrop-blur-md border border-cyan-500/30 rounded-xl shadow-[0_4px_20px_rgba(6,180,210,0.15)] text-left min-w-[180px] text-xs space-y-1.5 pointer-events-none"
-          >
-            <div className="font-bold text-white/90 border-b border-white/5 pb-1 flex justify-between items-center">
-              <span>Telemetry Overview</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-            </div>
-            <div className="text-white/60 font-mono text-[10px] space-y-0.5">
-              <div>🎯 Solved: <span className="text-cyan-400 font-bold">{totalSolved} Problems</span></div>
-              <div>📈 Next Target: <span className="text-purple-400 font-bold">{currentTarget} ({nextMilestoneName})</span></div>
-              <div>⏳ Remaining: <span className="text-amber-400 font-bold">{Math.max(0, currentTarget - totalSolved)} Problems</span></div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      // 4. Independent Chapter Entrances for Journey, Credentials, Telemetry, Contact, and Footer
+      gsap.utils
+        .toArray<HTMLElement>(
+          '.journey-chapter #education, .credentials-chapter .cohesive-credentials-toolbox, .telemetry-chapter #dsa'
+        )
+        .forEach((chapterEl) => {
+          gsap.fromTo(
+            chapterEl,
+            { y: 32, opacity: 0 },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.8,
+              ease: 'power3.out',
+              scrollTrigger: {
+                trigger: chapterEl,
+                start: 'top 85%',
+                once: true
+              }
+            }
+          );
+        });
 
-      <svg width="220" height="220" viewBox="0 0 220 220" className="transform -rotate-90">
-        <defs>
-          <linearGradient id="cosmic-ring-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-            <animateTransform 
-              attributeName="gradientTransform" 
-              type="rotate" 
-              from="0 0.5 0.5" 
-              to="360 0.5 0.5" 
-              dur="6s" 
-              repeatCount="indefinite" 
-            />
-            <stop offset="0%" stopColor="#3b82f6" />
-            <stop offset="33%" stopColor="#a855f7" />
-            <stop offset="66%" stopColor="#06b6d4" />
-            <stop offset="100%" stopColor="#3b82f6" />
-          </linearGradient>
-          <filter id="ring-glow" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="6" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
-        
-        {/* Track Circles (gray backgrounds) */}
-        <circle cx="110" cy="110" r={rTotal} stroke="rgba(255, 255, 255, 0.02)" strokeWidth={strokeWidth} fill="transparent" />
-        <circle cx="110" cy="110" r={rEasy} stroke="rgba(16, 185, 129, 0.03)" strokeWidth={strokeWidth} fill="transparent" />
-        <circle cx="110" cy="110" r={rMedium} stroke="rgba(245, 158, 11, 0.03)" strokeWidth={strokeWidth} fill="transparent" />
-        <circle cx="110" cy="110" r={rHard} stroke="rgba(239, 68, 68, 0.03)" strokeWidth={strokeWidth} fill="transparent" />
+      gsap.fromTo(
+        '.contact-copy, .contact-form',
+        { y: 28, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.78,
+          stagger: 0.1,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.contact-section',
+            start: 'top 84%',
+            once: true
+          }
+        }
+      );
 
-        {/* 1. Total solved progress (Outer ring) */}
-        <motion.circle
-          cx="110" cy="110" r={rTotal}
-          stroke="url(#cosmic-ring-gradient)"
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-          fill="transparent"
-          opacity={activeStat === "total" ? 1 : 0.25}
-          className="cursor-pointer transition-all duration-300"
-          onMouseEnter={() => triggerHover("total")}
-          onMouseLeave={clearHover}
-          initial={{ strokeDasharray: cTotal, strokeDashoffset: cTotal }}
-          animate={{ strokeDashoffset: cTotal - (totalPercent / 100) * cTotal }}
-          transition={{ duration: 1.5, ease: "easeOut" }}
-          style={{ strokeDasharray: cTotal }}
-        />
+      gsap.fromTo(
+        '.cinematic-outro-section .cinematic-outro-inner',
+        { y: 26, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.78,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.cinematic-outro-section',
+            start: 'top 86%',
+            once: true
+          }
+        }
+      );
 
-        {/* 2. Easy progress */}
-        <motion.circle
-          cx="110" cy="110" r={rEasy}
-          stroke="#10b981"
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-          fill="transparent"
-          opacity={activeStat === "easy" ? 1 : 0.35}
-          className="cursor-pointer transition-all duration-300"
-          onMouseEnter={() => triggerHover("easy")}
-          onMouseLeave={clearHover}
-          initial={{ strokeDasharray: cEasy, strokeDashoffset: cEasy }}
-          animate={{ strokeDashoffset: cEasy - (easyPercent / 100) * cEasy }}
-          transition={{ duration: 1.5, ease: "easeOut", delay: 0.1 }}
-          style={{ strokeDasharray: cEasy }}
-        />
+      gsap.fromTo(
+        '.footer-section .footer',
+        { y: 24, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.75,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '.footer-section',
+            start: 'top 90%',
+            once: true
+          }
+        }
+      );
 
-        {/* 3. Medium progress */}
-        <motion.circle
-          cx="110" cy="110" r={rMedium}
-          stroke="#f59e0b"
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-          fill="transparent"
-          opacity={activeStat === "medium" ? 1 : 0.35}
-          className="cursor-pointer transition-all duration-300"
-          onMouseEnter={() => triggerHover("medium")}
-          onMouseLeave={clearHover}
-          initial={{ strokeDasharray: cMedium, strokeDashoffset: cMedium }}
-          animate={{ strokeDashoffset: cMedium - (mediumPercent / 100) * cMedium }}
-          transition={{ duration: 1.5, ease: "easeOut", delay: 0.2 }}
-          style={{ strokeDasharray: cMedium }}
-        />
+      // About Me progressive narrative phrase illumination
+      gsap.fromTo(
+        '.narrative-highlight-word',
+        { '--highlight-fill': '0%' },
+        {
+          '--highlight-fill': '100%',
+          stagger: 0.14,
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: '#about',
+            start: 'top 76%',
+            end: 'bottom 45%',
+            scrub: 0.5
+          }
+        }
+      );
 
-        {/* 4. Hard progress */}
-        <motion.circle
-          cx="110" cy="110" r={rHard}
-          stroke="#ef4444"
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-          fill="transparent"
-          opacity={activeStat === "hard" ? 1 : 0.35}
-          className="cursor-pointer transition-all duration-300"
-          onMouseEnter={() => triggerHover("hard")}
-          onMouseLeave={clearHover}
-          initial={{ strokeDasharray: cHard, strokeDashoffset: cHard }}
-          animate={{ strokeDashoffset: cHard - (hardPercent / 100) * cHard }}
-          transition={{ duration: 1.5, ease: "easeOut", delay: 0.3 }}
-          style={{ strokeDasharray: cHard }}
-        />
-      </svg>
+      // About Me InteractiveFlowField subtle reversible mask reveal
+      gsap.fromTo(
+        '#about .flow-art',
+        { clipPath: 'inset(6% 4% 6% 4% round 28px)', opacity: 0.8 },
+        {
+          clipPath: 'inset(0% 0% 0% 0% round 28px)',
+          opacity: 1,
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: '#about',
+            start: 'top 88%',
+            end: 'top 38%',
+            scrub: 0.35
+          }
+        }
+      );
 
-      {/* Center of circle */}
-      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
-        <div className={`text-[10px] font-mono uppercase tracking-wider ${
-          activeStat === "easy" ? "text-emerald-400" :
-          activeStat === "medium" ? "text-amber-400" :
-          activeStat === "hard" ? "text-rose-400" : "text-white/40"
-        }`}>
-          {activeStat === "total" ? "Solved" : activeStat === "easy" ? "Easy" : activeStat === "medium" ? "Medium" : "Hard"}
-        </div>
-        <div className={`text-4xl font-extrabold my-0.5 font-sans ${
-          activeStat === "easy" ? "text-emerald-400" :
-          activeStat === "medium" ? "text-amber-400" :
-          activeStat === "hard" ? "text-rose-400" : "text-white"
-        }`}>
-          {activeStat === "total" ? totalSolved : activeStat === "easy" ? easyCount : activeStat === "medium" ? mediumCount : hardCount}
-        </div>
-        <div className={`text-[10px] font-mono ${
-          activeStat === "easy" ? "text-emerald-400/60" :
-          activeStat === "medium" ? "text-amber-400/60" :
-          activeStat === "hard" ? "text-rose-400/60" : "text-white/40"
-        }`}>
-          {activeStat === "total" ? `${totalPercent}% of Target` : `${activeStat === "easy" ? easyPercent : activeStat === "medium" ? mediumPercent : hardPercent}% of Solved`}
-        </div>
-      </div>
-    </div>
-  );
-};
+      // Subtle reversible vertical reveal on chapter subdisplay headings
+      gsap.utils
+        .toArray<HTMLElement>('.journey-chapter .subdisplay, .credentials-chapter .subdisplay, .telemetry-chapter .subdisplay')
+        .forEach((heading) => {
+          gsap.fromTo(
+            heading,
+            { y: 18, opacity: 0.35 },
+            {
+              y: 0,
+              opacity: 1,
+              ease: 'power2.out',
+              scrollTrigger: {
+                trigger: heading,
+                start: 'top 92%',
+                end: 'top 64%',
+                scrub: 0.35
+              }
+            }
+          );
+        });
 
-interface DsaStatRowProps {
-  label: string;
-  solved: number;
-  total: number;
-  colorClass: string;
-  dotColor: string;
-  gradientClass: string;
-}
-
-const DsaStatRow: React.FC<DsaStatRowProps> = ({ 
-  label, 
-  solved, 
-  total, 
-  colorClass, 
-  dotColor,
-  gradientClass 
-}) => {
-  const percent = total > 0 ? Math.min(100, Math.round((solved / total) * 100)) : 0;
-  
-  return (
-    <div className="space-y-3 group/row p-4 bg-zinc-900/15 border border-white/[0.02] hover:border-white/[0.07] rounded-xl hover:bg-zinc-900/35 transition-all duration-300 relative overflow-hidden">
-      <div className="absolute left-0 top-0 bottom-0 w-[2px] opacity-0 group-hover/row:opacity-100 transition-opacity duration-300 bg-current" style={{ color: label === "Easy" ? "#34d399" : label === "Medium" ? "#fbbf24" : "#f87171" }} />
-      <div className="flex justify-between items-center text-xs sm:text-sm font-mono">
-        <div className="flex items-center gap-2.5">
-          <span className={`w-2 h-2 rounded-full ${dotColor} relative flex items-center justify-center`}>
-            <span className={`absolute inline-flex h-full w-full rounded-full ${dotColor} opacity-75 animate-ping`} />
-          </span>
-          <span className={`font-semibold tracking-wider uppercase text-[11px] ${colorClass}`}>{label}</span>
-        </div>
-        <div className="text-right text-[11px]">
-          <span className="text-white font-bold">{solved}</span>
-          <span className="text-white/30 mx-1.5">/</span>
-          <span className="text-white/40">{total}</span>
-          <span className="text-[10px] text-white/30 ml-2 font-medium">({percent}%)</span>
-        </div>
-      </div>
-      
-      {/* Bar container */}
-      <div className="relative h-[6px] bg-zinc-950/80 rounded-full overflow-hidden border border-white/[0.04]">
-        <motion.div 
-          className={`h-full rounded-full ${gradientClass} shadow-[0_0_8px_rgba(34,211,238,0.15)]`}
-          initial={{ width: 0 }}
-          animate={{ width: `${percent}%` }}
-          transition={{ duration: 1.4, ease: "easeOut" }}
-        />
-      </div>
-    </div>
-  );
-};
-
-function PortfolioApp() {
-  const heroRef = useRef(null);
-  const [formState, setFormState] = useState({ name: '', email: '', subject: '', message: '' });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [copySuccess, setCopySuccess] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [perfMode, setPerfMode] = useState<PerfMode>('professional');
-  const [autoOptimize, setAutoOptimize] = useState(true);
-  const [dispatchDetails, setDispatchDetails] = useState<{ delivered?: boolean; fallbackUsed?: boolean } | null>(null);
-  const [activeCinematic, setActiveCinematic] = useState(0);
-
-  const h3Ref = useRef<HTMLHeadingElement>(null);
-  const h3RafRef = useRef<number | null>(null);
-
-  const handleH3MouseMove = (e: React.MouseEvent<HTMLHeadingElement>) => {
-    const el = e.currentTarget;
-    const clientX = e.clientX;
-    const clientY = e.clientY;
-    if (h3RafRef.current !== null) {
-      cancelAnimationFrame(h3RafRef.current);
-    }
-    h3RafRef.current = requestAnimationFrame(() => {
-      const rect = el.getBoundingClientRect();
-      const x = clientX - rect.left;
-      const y = clientY - rect.top;
-      el.style.backgroundImage = `radial-gradient(circle 90px at ${x}px ${y}px, rgb(34, 211, 238) 0%, rgb(129, 140, 248) 45%, rgb(224, 231, 255) 80%, rgb(255, 255, 255) 100%)`;
-      el.style.webkitBackgroundClip = 'text';
-      el.style.backgroundClip = 'text';
+      // Contact closing headline word-by-word reveal
+      gsap.fromTo(
+        '.talk-title-word',
+        { y: 28, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.65,
+          stagger: 0.08,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: '#contact',
+            start: 'top 82%',
+            once: true
+          }
+        }
+      );
     });
-  };
 
-  const handleH3MouseLeave = (e: React.MouseEvent<HTMLHeadingElement>) => {
-    if (h3RafRef.current !== null) {
-      cancelAnimationFrame(h3RafRef.current);
+    return () => ctx.revert();
+  }, [routeMatch, maintenanceEnabled]);
+
+  // 4. Live Dynamic Telemetry Fetching (LeetCode + lchub, Codeforces, GitHub) with cache & backoff recovery
+  const loadDsaTelemetry = React.useCallback(async (isManualRetry = false) => {
+    setDsaLoading(true);
+    setDsaSlow(false);
+    if (isManualRetry) {
+      setDsaRetryAttempt((n) => n + 1);
     }
-    const el = e.currentTarget;
-    el.style.backgroundImage = '';
-  };
-
-  // Auto transition the cinematic teaser slides
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setActiveCinematic((prev) => (prev === 0 ? 1 : 0));
-    }, 4800);
-    return () => clearInterval(interval);
+    try {
+      const data = await fetchJsonWithTimeout<DsaProgressData>('/api/dsa-progress', {
+        onSlow: () => setDsaSlow(true)
+      });
+      setDsaStats(data);
+      const ts = writeTelemetryCache('dsa', data);
+      setDsaCachedAt(ts);
+      setDsaUsingCache(false);
+      setDsaFailed(false);
+      setDsaRetryAttempt(0);
+    } catch {
+      const cached = readTelemetryCache<DsaProgressData>('dsa');
+      if (cached?.data) {
+        setDsaStats(cached.data);
+        setDsaCachedAt(cached.cachedAt);
+        setDsaUsingCache(true);
+      }
+      setDsaFailed(true);
+    } finally {
+      setDsaLoading(false);
+      setDsaSlow(false);
+    }
   }, []);
 
-  // Clear toast notifications after brief period
-  useEffect(() => {
-    if (toastMessage) {
-      const timer = setTimeout(() => setToastMessage(null), 4000);
-      return () => clearTimeout(timer);
+  const loadCfTelemetry = React.useCallback(async (isManualRetry = false) => {
+    setCfLoading(true);
+    setCfSlow(false);
+    if (isManualRetry) {
+      setCfRetryAttempt((n) => n + 1);
     }
-  }, [toastMessage]);
-
-  const handleFormSubmit = async (e: React.FormEvent) => {
- e.preventDefault(); if(isSubmitting)return; setIsSubmitting(true);setSubmitError(null);
- try {const response=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(formState),signal:AbortSignal.timeout(12000)});
- const result=await response.json();if(!response.ok||result.delivered!==true)throw new Error('Direct sending is unavailable. You can still open your email app below.');
- setDispatchDetails({delivered:true});setIsSubmitted(true);
- }catch{setSubmitError('Direct sending is unavailable. Your message is preserved — use the email option below.');}finally{setIsSubmitting(false);}
- };
- const emailDraft = 'mailto:'+PROFILE.email+'?subject='+encodeURIComponent(formState.subject||'Portfolio inquiry')+'&body='+encodeURIComponent(formState.message+'\n\n'+formState.name+'\n'+formState.email);
- 
- const copyToClipboard = () => {
-    const text = `===========================================
-ABHRADEEP PAL PORTFOLIO DISPATCH SYSTEM
-===========================================
-SENDER INFO:
-  Name: ${formState.name}
-  Email: ${formState.email}
-  Subject: ${formState.subject || 'General Inquiry'}
-  Timestamp: ${new Date().toLocaleString()}
-
-MESSAGE PAYLOAD:
-${formState.message}
-
-===========================================
-AI & EMBEDDED SYSTEMS ENGINEERING PORTFOLIO
-===========================================`;
-
-    navigator.clipboard.writeText(text).then(() => {
-      setCopySuccess(true);
-      setToastMessage("Message copied.");
-      setTimeout(() => setCopySuccess(false), 3000);
-    }).catch(() => setToastMessage("Clipboard unavailable."));
-  };
-
-  const { scrollYProgress: heroScrollY } = useScroll({
-    target: heroRef,
-    offset: ["start start", "end start"]
-  });
-
-  const bgY = useTransform(heroScrollY, [0, 1], ["0%", "20%"]);
-  const heroScale = useTransform(heroScrollY, [0, 1], [1, 0.94]);
-  const heroOpacity = useTransform(heroScrollY, [0, 0.85], [1, 0]);
-  const blobY1 = useTransform(heroScrollY, [0, 1], ["0px", "140px"]);
-  const blobY2 = useTransform(heroScrollY, [0, 1], ["0px", "-100px"]);
-
-  // Scrolling depth layers for cinematic parallax (No excessive motion, matching scroll-linked speed elegantly)
-  const badgeY = useTransform(heroScrollY, [0, 1], ["0px", "-140px"]);
-  const nameY = useTransform(heroScrollY, [0, 1], ["0px", "-90px"]);
-  const textY = useTransform(heroScrollY, [0, 1], ["0px", "-50px"]);
-  const ctaY = useTransform(heroScrollY, [0, 1], ["0px", "-15px"]);
-
-  const heroContainerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.12,
-        delayChildren: 0.25
+    try {
+      const data = await fetchJsonWithTimeout<CodeforcesProgressData>('/api/codeforces-progress', {
+        onSlow: () => setCfSlow(true)
+      });
+      setCfStats(data);
+      const ts = writeTelemetryCache('codeforces', data);
+      setCfCachedAt(ts);
+      setCfUsingCache(false);
+      setCfFailed(false);
+      setCfRetryAttempt(0);
+    } catch {
+      const cached = readTelemetryCache<CodeforcesProgressData>('codeforces');
+      if (cached?.data) {
+        setCfStats(cached.data);
+        setCfCachedAt(cached.cachedAt);
+        setCfUsingCache(true);
       }
+      setCfFailed(true);
+    } finally {
+      setCfLoading(false);
+      setCfSlow(false);
     }
-  };
+  }, []);
 
-  const nameContainerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.35,
-        delayChildren: 0.45
+  const loadGhSummaryTelemetry = React.useCallback(async () => {
+    setGhLoading(true);
+    try {
+      const data = await fetchJsonWithTimeout<GitHubTelemetryData>('/api/github-contributions');
+      setGhStats(data);
+      writeTelemetryCache('github_summary', data);
+    } catch {
+      const cached = readTelemetryCache<GitHubTelemetryData>('github_summary');
+      if (cached?.data) {
+        setGhStats(cached.data);
       }
+    } finally {
+      setGhLoading(false);
+    }
+  }, []);
+
+  // Unified live coding statistics are fetched and cached (30m KV + client cache) inside <AlgorithmicCodingSection />
+  // to prevent duplicate requests on mount, scroll, tab switch, or animation.
+
+  // Aggregate 365-day activity across platforms for the unified view
+  const combinedActivityDays = useMemo<HeatmapDay[]>(() => {
+    const map = new Map<string, number>();
+    (dsaStats?.activityDays || []).forEach((d) => {
+      map.set(d.date, (map.get(d.date) || 0) + (d.count || 0));
+    });
+    (cfStats?.activityDays || []).forEach((d) => {
+      map.set(d.date, (map.get(d.date) || 0) + (d.count || 0));
+    });
+    (ghStats?.days || []).forEach((d) => {
+      map.set(d.date, (map.get(d.date) || 0) + (d.count || 0));
+    });
+
+    if (map.size === 0) return [];
+
+    return Array.from(map.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, count]) => ({
+        date,
+        count,
+        level: count === 0 ? 0 : count <= 2 ? 1 : count <= 5 ? 2 : count <= 9 ? 3 : 4
+      }));
+  }, [dsaStats, cfStats, ghStats]);
+
+  const filteredSkills = useMemo(() => {
+    if (activeSkillFilter === 'all') return TOOLKIT_CARDS;
+    return TOOLKIT_CARDS.filter((c) => c.categoryKey === activeSkillFilter);
+  }, [activeSkillFilter]);
+
+  const activeTopicObj = useMemo(() => {
+    if (!selectedTopic || !dsaStats?.topicBreakdown) return null;
+    return dsaStats.topicBreakdown.find((t) => t.topic === selectedTopic) || null;
+  }, [selectedTopic, dsaStats]);
+
+  const handleCopyEmail = async () => {
+    try {
+      await navigator.clipboard.writeText(PROFILE.email);
+      setCopiedEmail(true);
+      window.setTimeout(() => setCopiedEmail(false), 2400);
+    } catch {
+      setCopiedEmail(false);
     }
   };
 
-  const nameWordVariants = {
-    hidden: { 
-       
-      opacity: 0, 
-      y: 40,
-      scale: 1.08
-    },
-    visible: {
-      
-      opacity: 1,
-      y: 0,
-      scale: 1,
-      transition: {
-        duration: 1.35,
-        ease: [0.16, 1, 0.3, 1] as const
-      }
+  const handleResumeDownload = () => {
+    setIsDownloadingPdf(true);
+    try {
+      downloadResumePDF();
+    } finally {
+      window.setTimeout(() => setIsDownloadingPdf(false), 800);
     }
   };
 
-  const heroItemVariants = {
-    hidden: { opacity: 0, y: 30 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: {
-        duration: 1.2,
-        ease: [0.16, 1, 0.3, 1] as const
-      }
+  const handleContactSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!contactForm.name.trim() || !contactForm.email.trim() || !contactForm.message.trim()) {
+      setContactStatus('error');
+      setContactFeedback('Please fill in your name, email, and message.');
+      return;
     }
-  };
 
-  useEffect(() => {
-    let lenis: Lenis | null = null;
-    let rafId: number;
+    setContactStatus('sending');
+    setContactFeedback('');
 
     try {
-      lenis = new Lenis({
-        duration: 0.9,
-        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-        orientation: 'vertical',
-        gestureOrientation: 'vertical',
-        smoothWheel: true,
-        wheelMultiplier: 1.0,
-        touchMultiplier: 1.0,
-        infinite: false,
-        syncTouch: false,
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: contactForm.name.trim(),
+          email: contactForm.email.trim(),
+          subject: contactForm.subject.trim() || `Portfolio Inquiry from ${contactForm.name.trim()}`,
+          message: contactForm.message.trim()
+        })
       });
+      const result = await response.json();
 
-      (window as any).lenis = lenis;
-
-      const raf = (time: number) => {
-        if (lenis && !document.hidden) {
-          lenis.raf(time);
-        }
-        rafId = requestAnimationFrame(raf);
-      };
-
-      rafId = requestAnimationFrame(raf);
-    } catch (err) {
-      console.warn("Lenis smooth scroll initialization bypassed (running in fallback environment):", err);
+      if (response.ok && result.success === true && result.delivered === true) {
+        setContactStatus('success');
+        setContactFeedback('Message delivered. Abhradeep will respond shortly.');
+        setContactForm({ name: '', email: '', subject: '', message: '' });
+      } else {
+        setContactStatus('error');
+        setContactFeedback(result.error || 'Unable to send message right now. Please email directly.');
+      }
+    } catch {
+      setContactStatus('error');
+      setContactFeedback('Network error while sending. Please use the direct email link.');
     }
+  };
 
-    return () => {
-      if (rafId) {
-        cancelAnimationFrame(rafId);
-      }
-      if (lenis) {
-        try {
-          lenis.destroy();
-        } catch (destroyErr) {
-          console.warn("Error destroying Lenis instance:", destroyErr);
-        }
-      }
-      (window as any).lenis = null;
-    };
-  }, []);
+  if (maintenanceEnabled) {
+    return <MaintenancePage />;
+  }
+
+  if (routeMatch === 'not-found') {
+    return (
+      <>
+        <NotFoundPage
+          attemptedPath={attemptedPath}
+          onGoHome={handleNavigateHomeFromFallback}
+          onGoBack={handleGoBackFrom404}
+          onExploreProjects={handleExploreProjectsFrom404}
+        />
+        <ConnectivityStatusOverlay
+          isOnline={connectivity.isOnline}
+          isChecking={connectivity.isChecking}
+          justReconnected={connectivity.justReconnected}
+          offlineOverlayDismissed={connectivity.offlineOverlayDismissed}
+          onRetryConnection={connectivity.checkConnection}
+          onViewCachedPortfolio={connectivity.dismissOfflineOverlay}
+          onReturnHome={handleNavigateHomeFromFallback}
+          onDismissReconnected={connectivity.dismissReconnectedToast}
+        />
+      </>
+    );
+  }
+
+  if (isWrappedRoute) {
+    return (
+      <>
+        <ErrorBoundary
+          scope="wrapped"
+          resetKey={wrappedResetKey}
+          onReset={() => setWrappedResetKey((k) => k + 1)}
+          onReturnHome={handleExitWrapped}
+        >
+          <React.Suspense fallback={<WrappedSuspenseFallback />}>
+            <WrappedPage
+              onExitToPortfolio={handleExitWrapped}
+              playEntryTransition={enteredFromBanner}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
+        <ConnectivityStatusOverlay
+          isOnline={connectivity.isOnline}
+          isChecking={connectivity.isChecking}
+          justReconnected={connectivity.justReconnected}
+          offlineOverlayDismissed={connectivity.offlineOverlayDismissed}
+          onRetryConnection={connectivity.checkConnection}
+          onViewCachedPortfolio={connectivity.dismissOfflineOverlay}
+          onReturnHome={handleExitWrapped}
+          onDismissReconnected={connectivity.dismissReconnectedToast}
+          isWrapped
+        />
+      </>
+    );
+  }
 
   return (
-    <div className={cn(
-      "min-h-screen bg-black text-white selection:bg-blue-500 selection:text-white font-sans overflow-x-hidden antialiased",
-      perfMode === 'ultra' && "ultra-eco"
-    )}>
-      <CustomCursor />
-      <ScrollProgress />
-      <ScrollNavigator />
-      <ParticleBackground 
-        perfMode={perfMode} 
-        setPerfMode={setPerfMode} 
-        setToastMessage={setToastMessage}
-        autoOptimize={autoOptimize}
-        setAutoOptimize={setAutoOptimize}
+    <div id="top" className="min-h-screen selection:bg-[#ff4f2e] selection:text-[#171511]">
+      <ConnectivityStatusOverlay
+        isOnline={connectivity.isOnline}
+        isChecking={connectivity.isChecking}
+        justReconnected={connectivity.justReconnected}
+        offlineOverlayDismissed={connectivity.offlineOverlayDismissed}
+        onRetryConnection={connectivity.checkConnection}
+        onViewCachedPortfolio={connectivity.dismissOfflineOverlay}
+        onReturnHome={handleNavigateHomeFromFallback}
+        onDismissReconnected={connectivity.dismissReconnectedToast}
       />
-      <div className="bg-mesh" />
-      <Navbar />
 
+      {wrappedPortalActive && (
+        <div className="wrapped-shared-transition-portal" aria-hidden="true">
+          <span className="portfolio-loader-glass-emblem">
+            <picture className="inline-flex shrink-0">
+              <source srcSet="/APPLOGOV4-96.webp" type="image/webp" />
+              <img
+                src="/APPLOGOV4.png"
+                alt="AP"
+                width={32}
+                height={32}
+                decoding="async"
+                className="portfolio-loader-minimal-logo-img"
+              />
+            </picture>
+          </span>
+        </div>
+      )}
 
-      {/* Hero Section */}
-      <section id="hero" ref={heroRef} className="relative min-h-screen py-24 md:py-0 md:h-screen flex items-center px-4 sm:px-6 overflow-hidden">
-        {/* Subtle Premium Blueprint Coordinate Grid Overlay, fading at bottom */}
-        <div 
-          className="absolute inset-0 pointer-events-none opacity-[0.14] select-none z-0"
-          style={{
-            backgroundImage: `
-              radial-gradient(circle at 50% 50%, transparent 20%, #000000 95%),
-              linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-              linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px)
-            `,
-            backgroundSize: '100% 100%, 36px 36px, 36px 36px'
-          }}
+      {wrappedClosingLoaderActive && (
+        <PortfolioLoader
+          variant="wrapped-closing"
+          onExitStart={handleWrappedClosingExitStart}
+          onComplete={handleWrappedClosingComplete}
         />
+      )}
 
-        {/* Cinematic layered parallax background depths */}
-        <motion.div style={{ y: bgY }} className="absolute inset-0 hero-bg pointer-events-none opacity-20 z-0">
-          <motion.div style={{ y: blobY1 }} className="absolute top-1/4 left-1/4 w-96 h-96 bg-blue-500/15 rounded-full blur-[90px]" />
-          <motion.div style={{ y: blobY2 }} className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-purple-500/15 rounded-full blur-[90px]" />
-        </motion.div>
+      {loaderActive && (
+        <PortfolioLoader
+          criticalAssetSrc="/assets/aistudio/hero_landscape_1440p_poster.jpg?v=6"
+          onExitStart={handleLoaderExitStart}
+          onComplete={handleLoaderComplete}
+        />
+      )}
 
-        <motion.div 
-          variants={heroContainerVariants}
-          initial="hidden"
-          animate="visible"
-          style={{ scale: heroScale, opacity: heroOpacity }}
-          className="max-w-7xl mx-auto w-full relative z-10 hero-content"
-        >
-          <motion.div 
-            variants={heroItemVariants}
-            style={{ y: badgeY }}
-            className="inline-flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-full glass-card text-[8px] min-[385px]:text-[9px] font-mono text-cyan-400 mb-8 tracking-[0.08em] min-[385px]:tracking-[0.2em] border border-cyan-500/20 bg-cyan-950/20 shadow-[0_4px_12px_rgba(34,211,238,0.1)] max-w-full"
-          >
-            <Zap size={10} className="animate-pulse text-cyan-400 shrink-0" />
-            <span className="font-semibold uppercase whitespace-normal text-left">ENGINEERING EDGE AI SYSTEM ARCHITECTURES</span>
-          </motion.div>
-          
-          <motion.h1 
-            variants={nameContainerVariants}
-            initial="hidden"
-            animate="visible"
-            style={{ y: nameY }}
-            className="text-[11vw] sm:text-6xl md:text-7xl lg:text-8xl xl:text-[8rem] font-bold tracking-tighter mb-6 leading-[0.9] sm:leading-[0.85] uppercase"
-          >
-            <motion.span className="block" variants={nameWordVariants}>
-              {PROFILE.name.split(' ')[0]}
-            </motion.span>
-            <motion.span className="text-gradient block" variants={nameWordVariants}>
-              {PROFILE.name.split(' ')[1]}
-            </motion.span>
-          </motion.h1>
-          
-          <motion.div 
-            variants={heroItemVariants}
-            style={{ y: textY }}
-            className="text-[11px] min-[360px]:text-xs min-[400px]:text-sm sm:text-lg md:text-xl lg:text-[1.5rem] xl:text-[1.75rem] text-white/50 max-w-full sm:max-w-2xl mb-10 leading-normal font-light font-mono min-h-[1.5rem] sm:min-h-[2.5rem] whitespace-nowrap overflow-hidden text-ellipsis"
-          >
-            <Typewriter
-              options={{
-                strings: [
-                  "AI & Intelligent Embedded Systems Engineer",
-                  "Edge AI & IoT Hardware Developer",
-                  "Intelligent Monitoring Specialist",
-                  "Optimizing Telemetry Architectures"
-                ],
-                autoStart: true,
-                loop: true,
-                delay: 45,
-                deleteSpeed: 25,
-              }}
+      {/* Subtle hairline editorial scroll-progress indicator */}
+      <div className="editorial-scroll-progress" aria-hidden="true" />
+
+      {/* Main Portfolio Navbar: Full-Width Transparent at Hero Top -> Floating Liquid Glass Pill on Scroll */}
+      <LiquidGlassNavbar
+        onLaunchWrapped={handleLaunchWrapped}
+        mobileMenuOpen={mobileMenuOpen}
+        setMobileMenuOpen={setMobileMenuOpen}
+      />
+
+      {/* ====================================================================
+          CHAPTER 1: HERO — CINEMATIC OPENING TITLE SEQUENCE (Full Viewport)
+         ==================================================================== */}
+      <header ref={heroRef} className="hero">
+        {/* Edge-to-Edge Cinematic Landscape Video Background with Static Poster Fallback */}
+        <div className="hero-media-wrap" aria-hidden="true">
+          <picture className="block absolute inset-0 w-full h-full">
+            <source
+              srcSet="/assets/aistudio/hero_landscape_poster_1280.webp 1280w, /assets/aistudio/hero_landscape_poster_1920.webp 1920w"
+              sizes="100vw"
+              type="image/webp"
             />
-          </motion.div>
- 
-          <motion.div 
-            variants={heroItemVariants}
-            style={{ y: ctaY }}
-            className="flex flex-wrap gap-5 items-center"
-          >
-            <motion.a 
-              href="#projects" 
-              onClick={(e) => {
-                e.preventDefault();
-                const el = document.getElementById("projects");
-                if (el) {
-                  window.dispatchEvent(new CustomEvent('nav-section-click', { detail: { sectionId: 'projects' } }));
-                  if ((window as any).lenis) {
-                    (window as any).lenis.scrollTo(el, { offset: -40, duration: 1.2 });
-                  } else {
-                    const rect = el.getBoundingClientRect();
-                    const absoluteTop = rect.top + window.pageYOffset;
-                    window.scrollTo({
-                      top: absoluteTop - 40,
-                      behavior: 'smooth'
-                    });
-                  }
+            <img
+              src="/assets/aistudio/hero_landscape_1440p_poster.jpg?v=6"
+              alt=""
+              className="hero-video-poster"
+              decoding="async"
+              fetchPriority="high"
+            />
+          </picture>
+          {!heroVideoFailed && (
+            <video
+              key={isMobileHeroViewport ? 'hero-vid-720p-v6' : 'hero-vid-1440p-v6'}
+              ref={heroVideoRef}
+              className="hero-video"
+              poster="/assets/aistudio/hero_landscape_1440p_poster.jpg?v=6"
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="auto"
+              onCanPlay={handleHeroVideoCanPlay}
+              onError={() => setHeroVideoFailed(true)}
+            >
+              <source
+                src={
+                  isMobileHeroViewport
+                    ? '/assets/aistudio/hero_landscape_720p.webm?v=6'
+                    : '/assets/aistudio/hero_landscape_1440p.webm?v=6'
                 }
-              }}
-              whileHover={{ scale: 1.03, boxShadow: "0 0 25px rgba(255, 255, 255, 0.25)" }}
-              whileTap={{ scale: 0.97 }}
-              className="group px-8 py-4 bg-white text-black font-extrabold rounded-full flex items-center gap-2.5 hover:shadow-[0_0_35px_rgba(255,255,255,0.35)] transition-all duration-300 tracking-[0.16em] text-[11px]"
-            >
-              EXPLORE WORKS
-              <ArrowRight size={16} className="group-hover:translate-x-1.5 transition-transform duration-300" />
-            </motion.a>
+                type="video/webm"
+              />
+              <source
+                src={
+                  isMobileHeroViewport
+                    ? '/assets/aistudio/hero_landscape_720p.mp4?v=6'
+                    : '/assets/aistudio/hero_landscape_1440p.mp4?v=6'
+                }
+                type="video/mp4"
+              />
+            </video>
+          )}
+          <div className="hero-video-scrim" />
+        </div>
 
-            <motion.button
-              onClick={downloadResumePDF}
-              whileHover={{ scale: 1.04, boxShadow: "0 0 30px rgba(56, 189, 248, 0.35)" }}
-              whileTap={{ scale: 0.96 }}
-              className="group px-7 py-4 bg-gradient-to-r from-blue-950/90 via-slate-900 to-cyan-950/90 hover:from-blue-900 hover:to-cyan-900 border border-cyan-400/40 text-cyan-300 font-extrabold rounded-full flex items-center gap-2.5 transition-all duration-300 tracking-[0.16em] text-[11px] shadow-[0_0_20px_rgba(56,189,248,0.15)] cursor-pointer"
-            >
-              <Download size={16} className="text-cyan-400 group-hover:translate-y-0.5 transition-transform duration-300 animate-pulse" />
-              <span>DOWNLOAD RESUME PDF</span>
-            </motion.button>
-            
-            <WrappedLink hero />
-            <div className="flex items-center gap-6 px-4">
-              {[
-                { icon: Github, href: PROFILE.actualGithub, title: "GitHub" },
-                { icon: Linkedin, href: PROFILE.linkedin, title: "LinkedIn" },
-                { icon: LeetCodeIcon, href: PROFILE.leetcode, title: "LeetCode" },
-                { icon: HackerRankIcon, href: PROFILE.hackerrank, title: "HackerRank" },
-                { icon: CodeforcesIcon, href: PROFILE.codeforces, title: "Codeforces" },
-                { icon: Mail, href: `mailto:${PROFILE.email}`, title: "Email" }
-              ].map((social, i) => (
-                <motion.a 
-                  key={i}
-                  href={social.href} 
-                  target={social.href.startsWith('mailto') ? undefined : "_blank"}
-                  rel={social.href.startsWith('mailto') ? undefined : "noopener noreferrer"}
-                  title={social.title}
-                  whileHover={{ 
-                    y: -6,
-                    scale: 1.15,
-                    color: '#60A5FA'
-                  }}
-                  whileTap={{ scale: 0.92, y: 0 }}
-                  transition={{ type: "spring", stiffness: 450, damping: 18 }}
-                  className="text-white/60 hover:text-white transition-colors cursor-pointer"
-                >
-                  <social.icon size={20} />
-                </motion.a>
-              ))}
+        {/* Preserves exact Hero flex vertical balance while LiquidGlassNavbar floats in fixed viewport coordinates */}
+        <div className="topbar-hero-spacer" aria-hidden="true" />
+
+        {/* Full-Viewport Cinematic Title Frame — Abhradeep Pal as the Sole Dominant Element */}
+        <div className="hero-stage">
+          <div className="hero-opening-composition">
+            <div className="name-block">
+              <h1 id="hero-name" aria-label="Abhradeep Pal.">
+                <span className="hero-word-sans" aria-hidden="true">
+                  {'Abhradeep'.split('').map((ch, idx) => (
+                    <span key={`fn-${idx}`} className="hero-char-mask">
+                      <span className="hero-char">{ch}</span>
+                    </span>
+                  ))}
+                </span>
+                <span className="surname" aria-hidden="true">
+                  {'Pal'.split('').map((ch, idx) => (
+                    <span key={`ln-${idx}`} className="hero-char-mask">
+                      <span className="hero-char">{ch}</span>
+                    </span>
+                  ))}
+                  <span className="hero-char-mask">
+                    <span className="hero-char name-stop">.</span>
+                  </span>
+                </span>
+              </h1>
             </div>
-          </motion.div>
-        </motion.div>
- 
-        {/* Decorative elements side rail with pulsating dynamic engine status */}
-        <div className="absolute right-10 top-1/2 -translate-y-1/2 hidden xl:flex flex-col gap-10 items-center select-none pointer-events-none z-10">
-          <div className="w-[1px] h-28 bg-gradient-to-b from-transparent via-white/20 to-transparent" />
-          <div className="flex flex-col items-center gap-5">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span>
+          </div>
+        </div>
+
+        {/* Minimal Scroll Indicator & Preserved Artwork Attribution at the Bottom */}
+        <div className="hero-base">
+          <div className="hero-attribution">
+            <span className="hero-greeting-line" aria-live="polite">
+              <span key={activeGreeting} className="hero-greeting-text">
+                {activeGreeting}
+              </span>
+              <span className="hero-attribution-sep" aria-hidden="true">
+                ·
+              </span>
+              <span>Bankura, IN · {istTime || 'IST'}</span>
             </span>
-            <p className="text-[8.5px] font-mono text-white/25 uppercase tracking-[0.7em] [writing-mode:vertical-rl] rotate-180 font-medium">
-              SCROLL TO EXPLORE
-            </p>
           </div>
-          <div className="w-[1px] h-28 bg-gradient-to-b from-transparent via-white/20 to-transparent" />
+
+          <a href="#about" className="scroll-cue" aria-label="Scroll to About section">
+            <span className="scroll-cue-label">Scroll</span>
+            <span className="scroll-cue-track" aria-hidden="true">
+              <span className="scroll-cue-thumb" />
+            </span>
+          </a>
         </div>
-      </section>
+      </header>
 
-      {/* Narrative (About) Section updated to reduce text-density */}
-      <Section id="about" title="The Narrative" subtitle="The balance of high-level algorithmic logic and target hardware precision.">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
-          <div className="lg:col-span-7 space-y-8 sm:space-y-10">
-            <div className="space-y-6 text-xs sm:text-sm text-white/50 leading-relaxed font-light">
-              <ScrollReveal delay={0} yOffset={20}>
-                <div className="border-l-2 border-blue-500 pl-4">
-                  <p className="text-white font-mono text-xs uppercase tracking-widest mb-1.5 text-blue-400 font-semibold">01 / CORE SYNTHESIS</p>
-                  <p className="text-white/80 text-sm sm:text-base leading-relaxed">{ABOUT_INTRO}</p>
-                </div>
-              </ScrollReveal>
-              
-              <ScrollReveal delay={0.15} yOffset={20}>
-                <div className="border-l-2 border-purple-500 pl-4">
-                  <p className="text-white font-mono text-xs uppercase tracking-widest mb-1.5 text-purple-400 font-semibold">02 / EMBEDDED AI SPECIALIZATION</p>
-                  <p className="text-white/80 text-sm sm:text-base leading-relaxed">{ABOUT_TECH_SPECIALIZATION}</p>
-                </div>
-              </ScrollReveal>
-              
-              <ScrollReveal delay={0.3} yOffset={20}>
-                <div className="border-l-2 border-pink-500 pl-4">
-                  <p className="text-white font-mono text-xs uppercase tracking-widest mb-1.5 text-pink-400 font-semibold">03 / ENGINEERING TARGET</p>
-                  <p className="text-white/80 text-sm sm:text-base leading-relaxed">{ABOUT_DIRECTION}</p>
-                </div>
-              </ScrollReveal>
-            </div>
-            
-            <ScrollReveal delay={0.4} yOffset={20}>
-              <motion.div 
-                whileHover={{ x: 6 }}
-                className="p-6 sm:p-8 glass-card border-l-4 border-blue-500/50 rounded-2xl card-glow"
-              >
-                <h4 className="text-[10px] font-mono uppercase tracking-[0.3em] mb-3 sm:mb-4 text-blue-400">Core Architecture Mission</h4>
-                <p className="text-xs sm:text-sm font-light italic text-white/80 leading-relaxed">"{CAREER_OBJECTIVE}"</p>
-              </motion.div>
-            </ScrollReveal>
-          </div>
-          
-          <div className="lg:col-span-5 grid grid-cols-2 gap-4">
-            {[
-              { label: 'PROTOTYPES', value: '05+', icon: Layers },
-              { label: 'UNIVERSITY', value: 'CU', icon: Globe },
-              { label: 'LOCATION', value: 'IND', icon: MapPin },
-              { label: 'CENTRIC FOCUS', value: 'AI/IOT', icon: Cpu }
-            ].map((stat, i) => (
-              <ScrollReveal key={i} delay={i * 0.08} yOffset={15}>
-                <motion.div 
-                  whileHover={{ 
-                    scale: 1.04, 
-                    y: -4,
-                    borderColor: 'rgba(59,130,246,0.2)' 
-                  }}
-                  transition={{ type: "spring", stiffness: 400, damping: 20 }}
-                  className="aspect-square glass-card p-4 sm:p-6 md:p-8 flex flex-col justify-between group transition-colors duration-500 card-glow"
-                >
-                  <stat.icon size={18} className="text-white/15 group-hover:text-blue-400 transition-colors" />
-                  <div>
-                    <span className="text-2xl sm:text-3xl md:text-4xl font-bold block mb-1 tracking-tighter text-white">{stat.value}</span>
-                    <span className="text-[8px] sm:text-[9px] font-mono text-white/30 uppercase tracking-widest block">{stat.label}</span>
-                  </div>
-                </motion.div>
-              </ScrollReveal>
-            ))}
-          </div>
-        </div>
-      </Section>
-
-      {/* Engineering Evolution Section (Timeline) */}
-      <TimelineSection />
-
-      {/* Skills Section */}
-      <Section id="skills" title="Technical Arsenal" className="bg-zinc-950/20">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {SKILLS.map((skillGroup, i) => (
-            <ScrollReveal key={skillGroup.category} delay={i * 0.08} yOffset={25} className="h-full">
-              <motion.div
-                whileHover={{ 
-                  y: -6, 
-                  scale: 1.015,
-                  borderColor: 'rgba(59,130,246,0.2)'
-                }}
-                transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                className="p-6 sm:p-8 md:p-10 glass-card rounded-2xl transition-colors duration-500 group card-glow h-full"
-              >
-                <div className="mb-6 sm:mb-8 text-white/25 group-hover:text-blue-400 transition-colors duration-500">
-                  <skillGroup.icon size={28} className="sm:size-[32px]" />
-                </div>
-                <h3 className="text-base sm:text-lg font-bold mb-4 sm:mb-6 tracking-tight text-white">{skillGroup.category}</h3>
-                <div className="flex flex-wrap gap-1.5 sm:gap-2">
-                  {skillGroup.items.map(skill => (
-                    <motion.span 
-                      key={skill} 
-                      whileHover={{ 
-                        scale: 1.06, 
-                        color: '#60a5fa', 
-                        borderColor: 'rgba(96,165,250,0.3)', 
-                        backgroundColor: 'rgba(96,165,250,0.08)' 
-                      }}
-                      transition={{ type: "spring", stiffness: 500, damping: 15 }}
-                      className="px-3 py-1 bg-white/5 border border-white/5 text-[8px] sm:text-[9px] font-mono text-white/45 rounded-lg transition-all cursor-default"
-                    >
-                      {skill}
-                    </motion.span>
-                  ))}
-                </div>
-              </motion.div>
-            </ScrollReveal>
-          ))}
-        </div>
-      </Section>
-
-      {/* DSA Progress Section */}
-      <DSAProgressSection />
-
-      {/* Selected Works (Projects) Section */}
-      <Section id="projects" title="Selected Works" subtitle="Complete system designs proving practical performance metrics.">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {PROJECTS.map((project, i) => (
-            <ProjectCard key={project.title} project={project} index={i} />
-          ))}
-        </div>
-      </Section>
-
-      {/* Academic Path (Education) Section */}
-      <Section id="education" title="Academic Path" className="bg-zinc-950/20">
-        <div className="space-y-6">
-          {EDUCATION.map((edu, i) => (
-            <ScrollReveal key={`${edu.institution}-${edu.degree}`} delay={i * 0.1} xOffset={i % 2 === 0 ? -30 : 30} yOffset={0}>
-              <motion.div
-                className="flex flex-col md:flex-row gap-6 md:gap-8 md:items-center justify-between p-6 sm:p-8 md:p-10 glass-card rounded-2xl group hover:border-blue-500/20 transition-colors duration-500 card-glow"
-              >
-                <div className="flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-3.5 mb-4 sm:mb-5">
-                    <div className="w-9 h-9 sm:w-10 sm:h-10 glass-card rounded-xl flex items-center justify-center text-blue-400 shrink-0">
-                      <Globe size={18} className="sm:size-[20px]" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-lg sm:text-xl md:text-2xl font-bold tracking-tight text-white leading-tight">{edu.institution}</h3>
-                      <p className="text-white/55 text-xs font-light mt-0.5 truncate">{edu.degree}</p>
-                    </div>
-                  </div>
-                  
-                  <div className="flex flex-wrap items-center gap-3 sm:gap-4 mt-4 sm:mt-6">
-                    {edu.metricValue && (
-                      <div className="flex items-center gap-2 bg-white/5 border border-white/5 px-2.5 py-1 rounded-lg">
-                        <span className="text-[8px] sm:text-[9px] font-mono text-white/40 uppercase tracking-widest">{edu.metricType}:</span>
-                        <span className="text-[11px] sm:text-xs font-mono font-bold text-blue-400">{edu.metricValue}</span>
-                      </div>
-                    )}
-                    {edu.highlights.map(h => (
-                      <span key={h} className="text-[8px] sm:text-[9px] font-mono text-white/30 flex items-center gap-2 uppercase tracking-wider">
-                        <div className="w-1.5 h-1.5 bg-blue-500 rounded-full shadow-[0_0_8px_rgba(59,130,246,0.5)] shrink-0" />
-                        {h}
-                      </span>
-                    ))}
-                  </div>
-
-                  {edu.institution === "Chandigarh University" && (
-                    <div className="mt-5 p-4 bg-white/5 border border-white/10 rounded-xl max-w-sm flex flex-col min-[380px]:flex-row min-[380px]:items-center justify-between gap-4 card-glow relative overflow-hidden group/chart">
-                      {/* Subtle warm glow background */}
-                      <div className="absolute -inset-10 bg-gradient-to-tr from-cyan-500/5 to-purple-500/10 opacity-35 blur-2xl rounded-xl pointer-events-none" />
-                      
-                      <div className="space-y-1.5 relative z-10 text-left">
-                        <span className="text-[9px] font-mono text-cyan-400 uppercase tracking-widest block font-bold">SGPA Progression</span>
-                        <div className="space-y-0.5 font-mono text-[9px] text-white/50">
-                          <div className="flex items-center gap-1.5">
-                            <div className="w-1 h-1 rounded-full bg-cyan-400" />
-                            <span>Semester 1 SGPA: <strong className="text-white font-medium">8.14</strong></span>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <div className="w-1 h-1 rounded-full bg-purple-400" />
-                            <span>Semester 2 SGPA: <strong className="text-white font-medium">8.13</strong></span>
-                          </div>
-                        </div>
-                      </div>
-                      
-                      <div className="w-full min-[380px]:w-28 h-10 relative z-10 shrink-0">
-                        <ResponsiveContainer width="100%" height={40} minWidth={1} minHeight={40}>
-                          <LineChart 
-                            data={[
-                              { sem: "Sem 1", sgpa: 8.14 },
-                              { sem: "Sem 2", sgpa: 8.13 }
-                            ]}
-                            margin={{ top: 4, right: 4, left: 4, bottom: 4 }}
-                          >
-                            <XAxis dataKey="sem" hide />
-                            <YAxis domain={[8.12, 8.15]} hide />
-                            <ChartTooltip
-                              cursor={{ stroke: 'rgba(255,255,255,0.08)', strokeWidth: 1 }}
-                              content={({ active, payload }) => {
-                                  if (active && payload && payload.length) {
-                                    return (
-                                      <div className="bg-zinc-950/90 border border-white/10 px-1.5 py-0.5 rounded text-[8px] font-mono text-white/90 shadow-xl">
-                                        {payload[0].payload.sem}: <span className="font-bold text-cyan-400">{payload[0].value}</span>
-                                      </div>
-                                    );
-                                  }
-                                  return null;
-                                }}
-                            />
-                            <Line
-                              type="monotone"
-                              dataKey="sgpa"
-                              stroke="url(#educationGrad)"
-                              strokeWidth={2}
-                              dot={{ r: 3, stroke: '#22d3ee', strokeWidth: 1, fill: '#090d16' }}
-                              activeDot={{ r: 4, stroke: '#ffffff', strokeWidth: 1.5, fill: '#8b5cf6' }}
-                            />
-                            <defs>
-                              <linearGradient id="educationGrad" x1="0" y1="0" x2="1" y2="0">
-                                <stop offset="0%" stopColor="#22d3ee" />
-                                <stop offset="100%" stopColor="#a78bfa" />
-                              </linearGradient>
-                            </defs>
-                          </LineChart>
-                        </ResponsiveContainer>
-                      </div>
-                    </div>
-                  )}
-                </div>
-                
-                <div className="text-left md:text-right shrink-0 border-l md:border-l-0 md:border-r border-white/5 pl-4 md:pl-0 md:pr-6 mt-4 md:mt-0">
-                  <div className="text-lg sm:text-xl font-bold mb-1 tracking-tighter text-white">{edu.period}</div>
-                  <div className="text-[8px] sm:text-[9px] font-mono text-white/30 uppercase tracking-widest">{edu.location}</div>
-                </div>
-              </motion.div>
-            </ScrollReveal>
-          ))}
-
-          {/* Gradually appearing Future Roadmap Card */}
-          <ScrollReveal delay={0.3} yOffset={30}>
-            <motion.div
-              className="flex flex-col md:flex-row gap-6 md:gap-8 md:items-center justify-between p-6 sm:p-8 md:p-10 border border-dashed border-blue-500/20 bg-blue-500/[0.01] rounded-2xl group hover:border-blue-500/40 hover:bg-blue-500/[0.02] transition-all card-glow"
-            >
-              <div className="flex-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-3.5 mb-4 sm:mb-5">
-                  <div className="w-9 h-9 sm:w-10 sm:h-10 bg-blue-500/10 rounded-xl flex items-center justify-center text-blue-400 shrink-0">
-                    <Sparkles size={18} className="sm:size-[20px] animate-pulse" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-lg sm:text-xl md:text-2xl font-bold tracking-tight text-white leading-tight flex items-center gap-2">
-                      Academic & Engineering Trajectory Roadmap <span className="text-[9px] px-2 py-0.5 bg-blue-500/15 text-blue-300 font-mono tracking-widest uppercase rounded">FUTURE REACH</span>
-                    </h3>
-                    <p className="text-white/55 text-xs font-light mt-0.5 truncate">Focusing on modern microprocessors, custom RTL logic, and advanced cognitive networks</p>
-                  </div>
-                </div>
-                
-                <div className="flex flex-wrap items-center gap-3 sm:gap-4 mt-4 sm:mt-6">
-                  {[
-                    "AI Agents & Low-Latency Systems Research",
-                    "Edge Computing Node & Power-Optimized Microcontrollers",
-                    "Core RTOS & Hardware Telemetry Optimizations"
-                  ].map(item => (
-                    <span key={item} className="text-[8px] sm:text-[9px] font-mono text-blue-400/80 flex items-center gap-2 uppercase tracking-wider">
-                      <div className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-ping shrink-0" />
-                      {item}
-                    </span>
-                  ))}
-                </div>
+      <main>
+        {/* ====================================================================
+            CHAPTER 2: ABOUT — INDEPENDENT NARRATIVE, FOCUS & AVAILABILITY CHAPTER
+           ==================================================================== */}
+        <section id="about" className="chapter-section about-chapter" aria-label="About Abhradeep Pal">
+          <div className="chapter-container">
+            <div className="about-chapter-header">
+              <div className="eyebrow">
+                <span className="rule" />
+                <span>About</span>
               </div>
-              
-              <div className="text-left md:text-right shrink-0 border-l md:border-l-0 md:border-r border-white/5 pl-4 md:pl-0 md:pr-6 mt-4 md:mt-0">
-                <div className="text-lg sm:text-xl font-bold mb-1 tracking-tighter text-blue-400">2027 — 2029</div>
-                <div className="text-[8px] sm:text-[9px] font-mono text-white/30 uppercase tracking-widest">Next-Gen Hardware/Software</div>
-              </div>
-            </motion.div>
-          </ScrollReveal>
-        </div>
-      </Section>
-
-      {/* Contact Section updated with requested professional placeholders */}
-      <Section id="contact" title="Initiate Contact" subtitle="The next chapter starts with a conversation.">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16">
-          <div className="lg:col-span-5 space-y-6 sm:space-y-8">
-            <ScrollReveal delay={0} yOffset={25}>
-              <p className="text-xl sm:text-2xl font-light text-white/45 leading-relaxed">
-                Open to <span className="text-white font-medium">internships</span>, collaborative engineering projects, and <span className="text-white font-medium font-mono">AI/Embedded Systems</span> opportunities. Let us connect.
-              </p>
-            </ScrollReveal>
-            
-            <div className="grid grid-cols-1 min-[450px]:grid-cols-2 gap-4">
-               {[
-                 { icon: Mail, label: 'Email Address', value: PROFILE.email, href: `mailto:${PROFILE.email}` },
-                 { icon: Linkedin, label: 'LinkedIn', value: 'Abhradeep Pal', href: PROFILE.linkedin },
-                 { icon: Github, label: 'GitHub', value: '@palabhradeep635', href: PROFILE.actualGithub },
-                 { icon: LeetCodeIcon, label: 'LeetCode', value: 'abhradeep06', href: PROFILE.leetcode },
-                 { icon: HackerRankIcon, label: 'HackerRank', value: '25BAI70056', href: PROFILE.hackerrank },
-                 { icon: CodeforcesIcon, label: 'Codeforces', value: 'Abhradeep_06', href: PROFILE.codeforces }
-               ].map((item, i) => (
-                <ScrollReveal key={i} delay={i * 0.08} yOffset={20}>
-                  <motion.a 
-                    href={item.href}
-                    target={item.href.startsWith('mailto') ? undefined : "_blank"}
-                    rel={item.href.startsWith('mailto') ? undefined : "noopener noreferrer"}
-                    whileHover={{ y: -3 }}
-                    className="p-4 sm:p-6 glass-card rounded-2xl group hover:border-blue-500/20 transition-colors duration-500 card-glow min-w-0 block w-full text-left"
-                  >
-                    <item.icon size={18} className="text-white/15 mb-3 sm:mb-4 group-hover:text-blue-400 transition-colors" />
-                    <p className="text-[7.5px] sm:text-[8px] font-mono text-white/25 uppercase tracking-widest mb-1 truncate">{item.label}</p>
-                    <p className="text-[10px] sm:text-xs font-medium truncate text-white/80">{item.value}</p>
-                  </motion.a>
-                </ScrollReveal>
-              ))}
+              <h2 className="display">
+                Behind the <em>systems.</em>
+              </h2>
             </div>
-          </div>
 
-          <div className="lg:col-span-7">
-            <ScrollReveal delay={0.2} yOffset={25}>
-              <div className="glass-card p-6 sm:p-8 md:p-10 rounded-2xl relative card-glow overflow-hidden">
-                <div className="absolute top-0 right-0 p-8 opacity-5 pointer-events-none">
-                  <Mail size={100} />
-                </div>
+            <div className="about-editorial-grid">
+              {/* Left Column: Concise Engineering Narrative, Consolidated Facts & Actions */}
+              <div className="about-narrative-col story">
+                <p className="story-lead">
+                  B.E. Computer Science (
+                  <span className="narrative-highlight-word">AI &amp; ML</span>) at Chandigarh
+                  University (8.135 CGPA) — building{' '}
+                  <span className="narrative-highlight-word">computer vision</span>,{' '}
+                  <span className="narrative-highlight-word">embedded IoT</span>, and{' '}
+                  <span className="narrative-highlight-word">full-stack software</span>.
+                </p>
 
-                <AnimatePresence mode="wait">
-                  {!isSubmitted ? (
-                    <motion.form 
-                      key="contact-form"
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -10 }}
-                      className="space-y-6 relative z-10" 
-                      onSubmit={handleFormSubmit}
-                    >
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="space-y-2">
-                          <label htmlFor="form-name" className="text-[11px] font-mono text-white/70 uppercase tracking-[0.2em] block">Full Name</label>
-                          <input 
-                            id="form-name"
-                            type="text" 
-                            required
-                            value={formState.name}
-                            onChange={(e) => setFormState({ ...formState, name: e.target.value })}
-                            className="w-full bg-white/5 border border-white/10 rounded-xl p-4 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all placeholder:text-white/15 text-base sm:text-xs" 
-                            placeholder="e.g. Hiring Manager" 
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <label htmlFor="form-email" className="text-[11px] font-mono text-white/70 uppercase tracking-[0.2em] block">Email Address</label>
-                          <input 
-                            id="form-email"
-                            type="email" 
-                            required
-                            value={formState.email}
-                            onChange={(e) => setFormState({ ...formState, email: e.target.value })}
-                            className="w-full bg-white/5 border border-white/10 rounded-xl p-4 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all placeholder:text-white/15 text-base sm:text-xs" 
-                            placeholder="e.g. recruiter@company.com" 
-                          />
-                        </div>
-                      </div>
+                <p>
+                  Led <span className="narrative-highlight-word">Team Zevrae</span> through its
+                  B2C-to-B2B apparel pivot (5,000+ units fulfilled), maintain a C++17 DSA archive,
+                  and hold 20 verified certificates.
+                </p>
 
-                      <div className="space-y-2">
-                        <label htmlFor="form-subject" className="text-[11px] font-mono text-white/70 uppercase tracking-[0.2em] block">Subject (Optional)</label>
-                        <input 
-                          id="form-subject"
-                          type="text" 
-                          value={formState.subject}
-                          onChange={(e) => setFormState({ ...formState, subject: e.target.value })}
-                          className="w-full bg-white/5 border border-white/10 rounded-xl p-4 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all placeholder:text-white/15 text-base sm:text-xs" 
-                          placeholder="e.g. Embedded AI Internship Opportunity" 
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <div className="flex justify-between items-center">
-                          <label htmlFor="form-message" className="text-[11px] font-mono text-white/70 uppercase tracking-[0.2em] block">Your Message</label>
-                          <span className="text-[8px] font-mono text-white/20">{formState.message.length} chars</span>
-                        </div>
-                        <textarea 
-                          id="form-message"
-                          rows={5} 
-                      required
-                      value={formState.message}
-                      onChange={(e) => setFormState({ ...formState, message: e.target.value })}
-                      className="w-full bg-white/5 border border-white/10 rounded-xl p-4 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all placeholder:text-white/15 resize-none text-base sm:text-xs leading-relaxed" 
-                      placeholder="Specify project requirements, internship scopes, or collaboration ideas..." 
-                    />
-                  </div>
-
-                  {submitError && (
-                    <motion.div 
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl flex items-start gap-2.5 text-xs text-red-400"
-                    >
-                      <AlertCircle size={16} className="shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-semibold font-mono text-[9px] uppercase tracking-wider block mb-0.5">Unable to send</span>
-                        {submitError}
-                      </div>
-                    </motion.div>
-                  )}
-
-                  <motion.button 
-                    type="submit"
-                    disabled={isSubmitting}
-                    whileHover={{ scale: 1.01, boxShadow: "0 0 15px rgba(59, 130, 246, 0.15)" }}
-                    whileTap={{ scale: 0.99 }}
-                    className="w-full py-4 bg-blue-500 hover:bg-blue-600 font-bold rounded-xl transition-all tracking-[0.2em] text-[10px] text-white flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                  >
-                    {isSubmitting ? (
-                      <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />
-                    ) : (
-                      <>
-                        <Zap size={14} />
-                        SEND MESSAGE
-                      </>
-                    )}
-                  </motion.button>
-                  <a href={emailDraft} className="block text-center text-sm text-cyan-300 underline underline-offset-4">Open in email app</a>
-                </motion.form>
-              ) : (
-                <motion.div 
-                  key="success-container"
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  transition={{ duration: 0.4, ease: "easeOut" }}
-                  className="space-y-6 relative z-10 py-4 text-center"
-                >
-                  <div role="status" aria-live="polite" className="py-10 px-3 space-y-6">
-                    <motion.div initial={{opacity:0,scale:.85}} animate={{opacity:1,scale:1}} transition={{duration:.45}} className="mx-auto w-24 h-24 rounded-full border border-cyan-300/30 bg-gradient-to-br from-cyan-400/15 to-violet-500/20 flex items-center justify-center">
-                      <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true"><motion.path d="M12 24l8 8 17-18" stroke="#a5f3fc" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" initial={{pathLength:0}} animate={{pathLength:1}} transition={{duration:.55,delay:.15}}/></svg>
-                    </motion.div>
-                    <p className="text-xs tracking-[.2em] uppercase text-cyan-300 font-mono">Connection made</p>
-                    <h4 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">Thanks for reaching out.</h4>
-                    <p className="text-sm text-white/70 leading-relaxed max-w-sm mx-auto">Your message has been accepted by the email service. I look forward to connecting with you.</p>
-                    <div className="border-t border-white/10 pt-5 flex flex-wrap justify-center gap-3">
-                      <button type="button" onClick={()=>{setIsSubmitted(false);setFormState({name:'',email:'',subject:'',message:''});}} className="rounded-xl bg-white text-slate-900 px-5 py-3 text-sm font-semibold">Send another message</button>
-                      <button type="button" onClick={copyToClipboard} className="rounded-xl border border-white/20 px-5 py-3 text-sm text-white/80">{copySuccess?'Copied':'Copy message'}</button>
-                    </div>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </ScrollReveal>
-      </div>
-    </div>
-  </Section>
-
-      <footer className="py-24 px-6 border-t border-white/5 text-center relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-t from-blue-500/5 to-transparent pointer-events-none" />
-        <div className="max-w-7xl mx-auto relative z-10">
-          {/* Interactive/Auto-Crossfading Cinematic Vision Section */}
-          <div id="vision" className="pt-24 sm:pt-36 md:pt-40 pb-0 mb-8 max-w-4xl mx-auto px-4 select-none relative z-10">
-            <div className="min-h-[160px] sm:min-h-[180px] md:min-h-[200px] flex flex-col items-center justify-center">
-              <AnimatePresence mode="wait">
-                {activeCinematic === 0 ? (
-                  <motion.div
-                    key="teaser"
-                    initial={{ opacity: 0, y: 30, filter: "blur(15px)", scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, filter: "blur(0px)", scale: 1 }}
-                    exit={{ opacity: 0, y: -30, filter: "blur(10px)", scale: 0.98 }}
-                    whileHover={{ scale: 1.025, y: -3 }}
-                    transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                    className="relative group flex flex-col items-center justify-center text-center cursor-pointer py-4 transition-all duration-500 ease-out"
-                    onClick={() => setActiveCinematic(1)}
-                  >
-                    {/* Soft, slow pulse glowing element */}
-                    <motion.div 
-                      animate={{
-                        scale: [1, 1.15, 1],
-                        opacity: [0.4, 0.7, 0.4]
-                      }}
-                      transition={{
-                        duration: 8,
-                        repeat: Infinity,
-                        ease: "easeInOut"
-                      }}
-                      className="absolute inset-0 bg-gradient-to-tr from-blue-500/15 via-purple-500/10 to-indigo-500/15 blur-[80px] pointer-events-none rounded-full -m-10 group-hover:opacity-90 group-hover:scale-125 transition-all duration-700 ease-out" 
-                    />
-                    
-                    <span className="text-[10px] sm:text-xs tracking-[0.45em] font-mono uppercase text-white/60 mb-5 relative z-10 block group-hover:text-blue-300 transition-colors duration-500">
-                      Stay tuned.
-                    </span>
-                    
-                    <h3 
-                      ref={h3Ref}
-                      onMouseMove={handleH3MouseMove}
-                      onMouseEnter={handleH3MouseMove}
-                      onMouseLeave={handleH3MouseLeave}
-                      className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-medium font-space tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white via-indigo-100 to-blue-200 relative z-10 leading-tight cursor-default select-none group-hover:drop-shadow-[0_0_25px_rgba(99,102,241,0.35)]"
-                    >
-                      The next chapter is already in motion.
-                    </h3>
-                    
-                    {/* Minimal elegant indicator */}
-                    <div className="mt-8 h-[1px] w-12 bg-gradient-to-r from-transparent via-white/10 to-transparent group-hover:w-20 group-hover:via-blue-400/50 transition-all duration-500 ease-out" />
-                  </motion.div>
-                ) : (
-                  <motion.div
-                    key="quote"
-                    initial={{ opacity: 0, y: 30, filter: "blur(15px)", scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, filter: "blur(0px)", scale: 1 }}
-                    exit={{ opacity: 0, y: -30, filter: "blur(10px)", scale: 0.98 }}
-                    whileHover={{ scale: 1.025, y: -3 }}
-                    transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                    className="relative group flex flex-col items-center justify-center text-center cursor-pointer py-4 transition-all duration-500 ease-out"
-                    onClick={() => setActiveCinematic(0)}
-                  >
-                    {/* Very smooth epic glowing element beneath/behind */}
-                    <div className="absolute inset-0 -m-12 bg-gradient-to-r from-blue-500/10 via-purple-500/5 to-pink-500/10 blur-[60px] opacity-40 group-hover:opacity-90 group-hover:scale-125 transition-all duration-700 ease-out rounded-full pointer-events-none" />
-                    
-                    <blockquote className="text-white/85 group-hover:text-white group-hover:drop-shadow-[0_0_20px_rgba(168,85,247,0.35)] transition-all duration-500 ease-out font-kosmos text-[12px] sm:text-base md:text-xl lg:text-2xl xl:text-3xl 2xl:text-4xl font-normal tracking-[0.16em] sm:tracking-[0.22em] leading-relaxed uppercase select-text">
-                      IF YOU ARE DREAMING,<br />
-                      MAKE SURE YOU DREAM BIG.
-                    </blockquote>
-                    
-                    <motion.div 
-                      initial={{ opacity: 0, y: 15, filter: "blur(4px)" }}
-                      animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                      transition={{ delay: 0.3, duration: 0.9, ease: "easeOut" }}
-                      className="mt-8 flex items-center justify-center relative z-20"
-                    >
-                      <a 
-                        href="https://share.google/lXS4f1SRw42mfn47Y"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="text-[10px] sm:text-[11px] md:text-xs lg:text-sm tracking-[0.5em] font-mono uppercase bg-gradient-to-r from-blue-400 via-indigo-300 to-purple-400 bg-clip-text text-transparent opacity-75 font-extrabold select-text group-hover:opacity-100 hover:opacity-100 hover:text-blue-300 group-hover:scale-105 transition-all duration-500 ease-out cursor-pointer"
-                      >
-                        — KARAN AUJLA —
+                {/* Consolidated Availability, Focus & Core Tracks */}
+                <div className="about-meta-summary">
+                  <div className="about-meta-top">
+                    <div className="about-meta-item">
+                      <div className="about-dossier-label">Availability</div>
+                      <a href="#contact" className="about-availability-link">
+                        <span>2026–2027 Internships</span>
+                        <ArrowUpRight size={14} />
                       </a>
-                    </motion.div>
-                  </motion.div>
+                      <p>SWE, vision, embedded IoT &amp; research.</p>
+                    </div>
+
+                    <div className="about-meta-item">
+                      <div className="about-dossier-label">Focus</div>
+                      <div className="about-dossier-title">{roles[roleIndex]}</div>
+                    </div>
+                  </div>
+
+                  <div className="about-tracks-grid" aria-label="Core technical areas">
+                    <div className="about-track-cell">
+                      <strong>Computer Vision</strong>
+                      <span>EfficientNet-B3 (260×260) · 54,306 images (38 classes)</span>
+                    </div>
+                    <div className="about-track-cell">
+                      <strong>Embedded &amp; IoT</strong>
+                      <span>ESP32, Arduino &amp; Ubidots telemetry</span>
+                    </div>
+                    <div className="about-track-cell">
+                      <strong>Cloud &amp; AI</strong>
+                      <span>Azure AZ-900 (742) &amp; AI-900 (841)</span>
+                    </div>
+                    <div className="about-track-cell">
+                      <strong>Algorithms</strong>
+                      <span>218+ solved across LC, HR, CC &amp; CF</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Primary Actions & External Profiles */}
+                <div className="about-actions-group">
+                  <div className="about-cta-row">
+                    <a href="#projects" className="pill primary">
+                      <span className="roll">
+                        <span>Selected Work</span>
+                        <span aria-hidden="true">Selected Work</span>
+                      </span>
+                      <ArrowDown size={15} />
+                    </a>
+
+                    <button
+                      type="button"
+                      onClick={handleResumeDownload}
+                      disabled={isDownloadingPdf}
+                      className="pill"
+                    >
+                      <span className="roll">
+                        <span>{isDownloadingPdf ? 'Generating PDF…' : 'Download Résumé'}</span>
+                        <span aria-hidden="true">
+                          {isDownloadingPdf ? 'Generating PDF…' : 'Download Résumé'}
+                        </span>
+                      </span>
+                      <Download size={14} />
+                    </button>
+                  </div>
+
+                  <div className="about-profile-links" aria-label="Engineering profiles">
+                    <a href={PROFILE.actualGithub} target="_blank" rel="noopener noreferrer">
+                      <span>GitHub ↗</span>
+                    </a>
+                    <span aria-hidden="true">·</span>
+                    <a href={PROFILE.linkedin} target="_blank" rel="noopener noreferrer">
+                      <span>LinkedIn ↗</span>
+                    </a>
+                    <span aria-hidden="true">·</span>
+                    <a href={PROFILE.leetcode} target="_blank" rel="noopener noreferrer">
+                      <span>LeetCode ↗</span>
+                    </a>
+                    <span aria-hidden="true">·</span>
+                    <a href={PROFILE.codeforces} target="_blank" rel="noopener noreferrer">
+                      <span>Codeforces ↗</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Column: Balanced Interactive Flow Field Centerpiece */}
+              <div className="about-dossier-col">
+                <InteractiveFlowField />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ====================================================================
+            CHAPTER 3: JOURNEY — INDEPENDENT ACADEMIC & CAREER EVOLUTION CHAPTER
+           ==================================================================== */}
+        <section className="chapter-section journey-chapter" aria-label="Engineering Journey">
+          <div className="chapter-container">
+            <HorizontalCareerTimeline />
+          </div>
+        </section>
+
+        {/* ====================================================================
+            CHAPTER 4: SELECTED WORK — INDEPENDENT HORIZONTAL CASE STUDY CHAPTER
+           ==================================================================== */}
+        <HorizontalProjectsShowcase />
+
+        {/* ====================================================================
+            CHAPTER 5: CREDENTIALS — INDEPENDENT CERTIFICATIONS & TOOLKIT CHAPTER
+           ==================================================================== */}
+        <section className="chapter-section credentials-chapter" aria-label="Verified Credentials and Technical Toolkit">
+          <div className="chapter-container">
+            <div className="cohesive-credentials-toolbox">
+              <HorizontalCertificationsGallery />
+              <HorizontalSkillsSection />
+            </div>
+          </div>
+        </section>
+
+        {/* ====================================================================
+            CHAPTER 6: TELEMETRY — INDEPENDENT ALGORITHMIC & OPEN-SOURCE CHAPTER
+           ==================================================================== */}
+        <section className="chapter-section telemetry-chapter" aria-label="Live Engineering Telemetry">
+          <div className="chapter-container">
+            <ErrorBoundary scope="section" sectionTitle="Live Engineering Telemetry">
+              <AlgorithmicCodingSection />
+            </ErrorBoundary>
+          </div>
+        </section>
+
+        {/* ====================================================================
+            CHAPTER 7: CONTACT — INDEPENDENT CONVERSATION CHAPTER
+           ==================================================================== */}
+        <section id="contact" className="contact-section" aria-label="Contact Abhradeep Pal">
+          <div className="contact-inner">
+            <div className="contact-grid">
+              <div className="contact-copy">
+                <div className="eyebrow">
+                  <span className="rule" />
+                  <span>Contact</span>
+                </div>
+                <h2 className="display talk-title">
+                  <span className="talk-title-word inline-block mr-3">Let’s</span>
+                  <em className="talk-title-word inline-block">talk.</em>
+                </h2>
+
+                <p>
+                  Open to internships and collaborations in software, computer vision, and embedded IoT.
+                </p>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleCopyEmail}
+                    className="direct-mail"
+                    aria-label="Copy email address"
+                  >
+                    <span>{PROFILE.email}</span>
+                    {copiedEmail ? (
+                      <Check size={15} className="text-[#4ab986]" />
+                    ) : (
+                      <Copy size={14} className="text-[#ff6746]" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleResumeDownload}
+                    className="pill dark-pill"
+                  >
+                    <span className="roll">
+                      <span>Download CV (PDF)</span>
+                      <span aria-hidden="true">Download CV (PDF)</span>
+                    </span>
+                    <Download size={14} />
+                  </button>
+                </div>
+
+                {copiedEmail && (
+                  <p className="!mt-3 !mb-0 font-mono text-xs text-[#4ab986]">
+                    Copied {PROFILE.email} to clipboard.
+                  </p>
                 )}
-              </AnimatePresence>
-            </div>
+              </div>
 
-            {/* Custom minimalist luxury level slider dash indicators */}
-            <div className="mt-4 flex justify-center gap-2">
-              {[0, 1].map((index) => (
-                <button
-                  key={index}
-                  onClick={() => setActiveCinematic(index)}
-                  className="group relative py-2 px-1 focus:outline-none cursor-pointer"
-                  aria-label={`Go to slide ${index + 1}`}
-                >
-                  <div className={`h-[2px] transition-all duration-500 ${
-                    activeCinematic === index 
-                      ? 'w-8 bg-blue-400' 
-                      : 'w-4 bg-white/10 group-hover:bg-white/30'
-                  }`} />
-                </button>
-              ))}
+              {/* Live Resend-backed Contact Form */}
+              <form onSubmit={handleContactSubmit} className="contact-form liquid-glass-card" noValidate>
+                <div className="field-grid">
+                  <div className="field">
+                    <label htmlFor="contact-name">Your Name</label>
+                    <input
+                      id="contact-name"
+                      type="text"
+                      required
+                      placeholder="Priya Sharma"
+                      className="liquid-glass-input"
+                      value={contactForm.name}
+                      onChange={(e) =>
+                        setContactForm((prev) => ({ ...prev, name: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="field">
+                    <label htmlFor="contact-email">Your Email</label>
+                    <input
+                      id="contact-email"
+                      type="email"
+                      required
+                      placeholder="priya@company.com"
+                      className="liquid-glass-input"
+                      value={contactForm.email}
+                      onChange={(e) =>
+                        setContactForm((prev) => ({ ...prev, email: e.target.value }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="field">
+                  <label htmlFor="contact-subject">Subject</label>
+                  <input
+                    id="contact-subject"
+                    type="text"
+                    placeholder="Edge AI Internship / Project Collaboration"
+                    className="liquid-glass-input"
+                    value={contactForm.subject}
+                    onChange={(e) =>
+                      setContactForm((prev) => ({ ...prev, subject: e.target.value }))
+                    }
+                  />
+                </div>
+
+                <div className="field">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label htmlFor="contact-message" className="!mb-0">
+                      Message
+                    </label>
+                    {contactForm.message.length > 0 && (
+                      <span className="text-xs text-[#8e877b] tabular-nums">
+                        {contactForm.message.length}
+                      </span>
+                    )}
+                  </div>
+                  <textarea
+                    id="contact-message"
+                    required
+                    placeholder="Tell me about the system, problem, or role you have in mind..."
+                    className="liquid-glass-input"
+                    value={contactForm.message}
+                    onChange={(e) =>
+                      setContactForm((prev) => ({ ...prev, message: e.target.value }))
+                    }
+                  />
+                </div>
+
+                <div className="form-foot">
+                  <button
+                    type="submit"
+                    disabled={contactStatus === 'sending'}
+                    className="submit-btn"
+                  >
+                    <span>
+                      {contactStatus === 'sending' ? 'Sending…' : 'Send Message'}
+                    </span>
+                    <Send size={15} />
+                  </button>
+
+                  {contactStatus === 'error' && (
+                    <div className="flex items-center gap-2 font-mono text-xs text-[#ff6746]">
+                      <AlertCircle size={15} />
+                      <span>{contactFeedback}</span>
+                    </div>
+                  )}
+                </div>
+
+                {contactStatus === 'success' && (
+                  <div className="contact-success-glass-card" role="status" aria-live="polite">
+                    <svg
+                      viewBox="0 0 40 40"
+                      className="w-9 h-9 shrink-0"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <circle
+                        cx="20"
+                        cy="20"
+                        r="16"
+                        stroke="#4ab986"
+                        strokeWidth="2.5"
+                        className="checkmark-draw-circle"
+                      />
+                      <path
+                        d="M12.5 20.5L17.8 25.5L27.8 14.5"
+                        stroke="#4ab986"
+                        strokeWidth="2.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="checkmark-draw-path"
+                      />
+                    </svg>
+                    <div>
+                      <div className="text-xs font-bold text-[#f3eee5]">
+                        Message sent
+                      </div>
+                      <div className="font-mono text-[11px] text-[#4ab986] mt-0.5">
+                        {contactFeedback}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </form>
             </div>
           </div>
+        </section>
 
-          <div className="mb-8 flex justify-center items-center gap-6">
-            {[
-              { icon: Github, href: PROFILE.actualGithub, title: "GitHub" },
-              { icon: Linkedin, href: PROFILE.linkedin, title: "LinkedIn" },
-              { icon: Mail, href: `mailto:${PROFILE.email}`, title: "Email" },
-              { icon: LeetCodeIcon, href: PROFILE.leetcode, title: "LeetCode" },
-              { icon: HackerRankIcon, href: PROFILE.hackerrank, title: "HackerRank" },
-              { icon: CodeforcesIcon, href: PROFILE.codeforces, title: "Codeforces" }
-            ].map((social, i) => (
-              <motion.a 
-                key={i}
-                href={social.href} 
-                target={social.href.startsWith('mailto') ? undefined : "_blank"}
-                rel={social.href.startsWith('mailto') ? undefined : "noopener noreferrer"}
-                title={social.title}
-                whileHover={{ 
-                  y: -5,
-                  scale: 1.18,
-                  color: '#ffffff'
-                }}
-                whileTap={{ scale: 0.92, y: 0 }}
-                transition={{ type: "spring", stiffness: 450, damping: 18 }}
-                className="text-white/20 hover:text-white transition-colors block cursor-pointer"
-              >
-                <social.icon size={18} />
-              </motion.a>
-            ))}
+        {/* ====================================================================
+            CHAPTER 7.5: CINEMATIC EPILOGUE — 3D RUBIK'S CUBE OUTRO SEQUENCE
+           ==================================================================== */}
+        <CinematicOutroSection />
+
+        {/* ====================================================================
+            CHAPTER 8: FOOTER — INDEPENDENT EDITORIAL COLOPHON
+           ==================================================================== */}
+        <footer className="footer-section">
+          <div className="contact-inner">
+            <div className="footer">
+              <div className="footer-top">
+                <div>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Return to top of portfolio"
+                    onClick={() => {
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }
+                    }}
+                    className="inline-flex items-center gap-3.5 cursor-pointer select-none transition-opacity duration-200 hover:opacity-85"
+                  >
+                    <picture className="inline-flex shrink-0">
+                      <source srcSet="/APPLOGOV4-96.webp" type="image/webp" />
+                      <img
+                        src="/APPLOGOV4.png"
+                        alt="AP Logo"
+                        width={38}
+                        height={38}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-9 h-9 object-contain shrink-0 select-none"
+                      />
+                    </picture>
+                    <h2 className="footer-mark">
+                      Abhradeep <em>Pal.</em>
+                    </h2>
+                  </div>
+                  <p className="mt-3 max-w-md text-sm text-[#bcb5a8] leading-relaxed">
+                    {PROFILE.title} · {PROFILE.subtitle}.
+                  </p>
+                </div>
+
+                <div className="footer-col">
+                  <h3>Chapters</h3>
+                  <div className="footer-links">
+                    <a href="#about">About</a>
+                    <a href="#education">Journey</a>
+                    <a href="#projects">Selected Work</a>
+                    <a href="#certifications">Credentials</a>
+                    <a href="#dsa">Telemetry</a>
+                    <a href="#contact">Contact</a>
+                  </div>
+                </div>
+
+                <div className="footer-col">
+                  <h3>Profiles</h3>
+                  <div className="footer-links">
+                    <a
+                      href={PROFILE.actualGithub}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2"
+                    >
+                      <img
+                        src="/assets/brands/github.svg"
+                        alt="GitHub"
+                        width={15}
+                        height={15}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-[15px] h-[15px] object-contain shrink-0"
+                      />
+                      <span>GitHub ↗</span>
+                    </a>
+                    <a
+                      href={PROFILE.linkedin}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2"
+                    >
+                      <img
+                        src="/assets/brands/linkedin.svg"
+                        alt="LinkedIn"
+                        width={15}
+                        height={15}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-[15px] h-[15px] object-contain shrink-0"
+                      />
+                      <span>LinkedIn ↗</span>
+                    </a>
+                    <a
+                      href={PROFILE.leetcode}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2"
+                    >
+                      <img
+                        src="/assets/brands/leetcode.svg"
+                        alt="LeetCode"
+                        width={15}
+                        height={15}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-[15px] h-[15px] object-contain shrink-0"
+                      />
+                      <span>LeetCode ↗</span>
+                    </a>
+                    <a
+                      href={PROFILE.codeforces}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2"
+                    >
+                      <img
+                        src="/assets/brands/codeforces.svg"
+                        alt="Codeforces"
+                        width={15}
+                        height={15}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-[15px] h-[15px] object-contain shrink-0"
+                      />
+                      <span>Codeforces ↗</span>
+                    </a>
+                    <a
+                      href={PROFILE.hackerrank}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2"
+                    >
+                      <img
+                        src="/assets/brands/hackerrank.svg"
+                        alt="HackerRank"
+                        width={15}
+                        height={15}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-[15px] h-[15px] object-contain shrink-0"
+                      />
+                      <span>HackerRank ↗</span>
+                    </a>
+                    <a
+                      href={PROFILE.codechef}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2"
+                    >
+                      <img
+                        src="/assets/brands/codechef.svg"
+                        alt="CodeChef"
+                        width={15}
+                        height={15}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-[15px] h-[15px] object-contain shrink-0"
+                      />
+                      <span>CodeChef ↗</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              <div className="footer-bottom">
+                <span>© 2027 Abhradeep Pal · All rights reserved</span>
+                <span>{PROFILE.location} · {istTime || 'IST'}</span>
+                <a href="#top" className="hover:text-[#ff4f2e] transition-colors">
+                  Back to top ↑
+                </a>
+              </div>
+            </div>
           </div>
-          <p className="text-[9px] font-mono text-white/15 uppercase tracking-[0.8em]">
-            © 2026 ABHRADEEP PAL • ENGINEERED FOR SYSTEMS INTELLIGENCE
-          </p>
-        </div>
-      </footer>
-
-      {/* Floating System Success/Failure Toast */}
-      <AnimatePresence>
-        {toastMessage && (
-          <motion.div
-            initial={{ opacity: 0, y: 50, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            className="fixed bottom-6 right-6 z-50 max-w-sm p-4 bg-neutral-950/65 border border-blue-500/30 rounded-xl shadow-[0_12px_45px_rgba(0,0,0,0.6)] flex items-center gap-3 backdrop-blur-xl"
-          >
-            <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400 shrink-0">
-              <Sparkles size={16} className="animate-pulse" />
-            </div>
-            <div className="flex-1">
-              <p className="text-[9px] font-mono text-cyan-400 uppercase tracking-widest font-semibold">System Alert</p>
-              <p className="text-[11px] font-light text-white/90 mt-0.5">{toastMessage}</p>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+        </footer>
+      </main>
     </div>
   );
 }
-
-function WrappedLink({hero=false}:{hero?:boolean}) {
-  const [active,setActive]=useState(()=>Date.now()<Date.parse('2027-01-05T00:00:00+05:30'));
-  useEffect(()=>{const timer=window.setInterval(()=>setActive(Date.now()<Date.parse('2027-01-05T00:00:00+05:30')),60000);return ()=>clearInterval(timer)},[]);
-  if(!active)return null;
-  return <a className={'career-wrapped-link'+(hero?' career-wrapped-hero':'')} href="/wrapped/2026/index.html" aria-label="Explore Career Wrapped 2026"><span className="career-wrapped-mark" aria-hidden="true">✳</span><span>2026<span className="career-wrapped-word">WRAPPED</span></span><span aria-hidden="true">↗</span></a>;
-}
-
-class RecoveryBoundary extends React.Component<{children:React.ReactNode},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return {failed:true}}componentDidCatch(){window.location.replace("/fallback.html?reason=render")}render(){return this.state.failed?<div style={{minHeight:'100vh',display:'grid',placeItems:'center',background:'#08090e',color:'white'}}><a style={{cursor:'pointer'}} href="/fallback.html">Something went wrong — open recovery page</a></div>:this.props.children}}
-export default function App(){return <RecoveryBoundary><PortfolioApp/></RecoveryBoundary>}

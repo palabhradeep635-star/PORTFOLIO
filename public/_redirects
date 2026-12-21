@@ -1,0 +1,8 @@
+/api/*                    /api/:splat    200
+/assets/*                 /assets/:splat 200
+/offline.html             /offline.html  200
+/sw.js                    /sw.js         200
+/wrapped/2026             /index.html    200
+/wrapped/2026/            /index.html    200
+/wrapped/2026/index.html  /index.html    200
+/*                        /index.html    404

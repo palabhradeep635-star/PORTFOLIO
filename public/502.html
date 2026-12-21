@@ -1,0 +1,784 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="theme-color" content="#000000" />
+<title>502 — Bad Gateway · Abhradeep Pal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+:root{color-scheme:dark;--bg:#000000;--fg:#f7f4ef;--muted:rgba(245,242,237,.64);--amber:#ff7a28;--amber-soft:#ffb888}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:"Plus Jakarta Sans","Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+body{position:relative;width:100vw;height:100dvh;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(24px,3.2vw,44px) clamp(28px,4.2vw,68px);transition:opacity .35s ease,transform .35s ease,filter .35s ease}
+body.is-exiting{opacity:0;transform:scale(.988);filter:blur(6px)}
+#glass-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0;pointer-events:none}
+.fallback-stage{position:absolute;inset:0;display:none;place-items:center;padding-bottom:10vh;z-index:1;pointer-events:none;font-weight:700;font-size:clamp(90px,24vw,310px);letter-spacing:-.05em;color:transparent;-webkit-text-stroke:1.5px rgba(255,220,190,.55);background:linear-gradient(135deg,rgba(255,255,255,.45),rgba(255,120,40,.25) 45%,rgba(120,190,255,.32));-webkit-background-clip:text;background-clip:text}
+.no-webgl #glass-canvas{display:none}
+.no-webgl .fallback-stage{display:grid}
+header.topbar{position:relative;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand-group{display:inline-flex;align-items:center;gap:16px}
+a.brand-mark{color:#ffffff;font-weight:800;font-size:16px;letter-spacing:-.02em;text-decoration:none;transition:color .24s ease}
+a.brand-mark:hover{color:#ffb482}
+.brand-divider{width:1px;height:13px;background:rgba(255,255,255,.22)}
+.brand-subtitle,.coordinate-tag{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:rgba(245,242,237,.76)}
+.topbar-right{display:inline-flex;align-items:center;gap:18px}
+.motion-btn{appearance:none;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.65);padding:3px 0;color:#ffffff;font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;cursor:pointer;transition:color .22s ease,border-color .22s ease}
+.motion-btn:hover{color:#ffb888;border-bottom-color:#ff7a28}
+main.bottom-grid{position:relative;z-index:10;display:flex;align-items:flex-end;justify-content:space-between;gap:clamp(24px,4vw,64px);width:100%}
+.narrative-col{display:flex;flex-direction:column;align-items:flex-start;text-align:left;max-width:560px}
+.kicker-row{display:inline-flex;align-items:center;gap:10px;margin-bottom:10px}
+.kicker-dot{width:7px;height:7px;border-radius:50%;background:#ff7a28;box-shadow:0 0 10px rgba(255,122,40,.95)}
+.kicker-label{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;letter-spacing:.18em;text-transform:uppercase;color:rgba(245,242,237,.88)}
+h1.quote-title{margin:0 0 12px 0;font-family:"Fraunces",Georgia,"Times New Roman",serif;font-weight:400;font-style:italic;font-size:clamp(28px,3.3vw,46px);line-height:1.14;letter-spacing:-.015em;color:#ffffff;display:flex;flex-wrap:wrap;align-items:baseline}
+.q-word{display:inline-block;opacity:0;transform:translateY(12px);filter:blur(7px);transition:opacity .74s cubic-bezier(.16,1,.3,1),transform .74s cubic-bezier(.16,1,.3,1),filter .74s cubic-bezier(.16,1,.3,1)}
+.q-word.in{opacity:1;transform:translateY(0);filter:blur(0)}
+.q-word.out{opacity:0;transform:translateY(-8px);filter:blur(5px);transition-duration:.32s}
+.q-word.is-amber-tail{background:linear-gradient(90deg,#ffffff 10%,#ffc48c 65%,#ff9548 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+p.quote-subline{margin:0 0 28px 0;font-size:14px;line-height:1.55;color:var(--muted);max-width:44ch;transition:opacity .45s ease}
+.chapter-bar{display:inline-flex;align-items:center;gap:22px}
+.chapter-tick{appearance:none;background:transparent;border:0;border-bottom:2px solid transparent;padding:0 2px 6px 2px;font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;letter-spacing:.1em;color:rgba(245,242,237,.42);cursor:pointer;transition:color .24s ease,border-color .24s ease}
+.chapter-tick:hover{color:rgba(245,242,237,.82)}
+.chapter-tick.is-active{color:#ffffff;font-weight:600;border-bottom-color:#ff7a28;text-shadow:0 0 10px rgba(255,255,255,.35)}
+.recovery-col{display:flex;align-items:flex-end;justify-content:flex-end}
+.actions-group{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:14px}
+.pill-btn{appearance:none;border-radius:9999px;padding:11px 24px;font:500 13.5px/1.2 "Plus Jakarta Sans","Helvetica Neue",sans-serif;letter-spacing:.01em;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:color .25s ease,border-color .25s ease,box-shadow .25s ease,background .25s ease,transform .28s cubic-bezier(.22,1,.36,1)}
+.pill-btn.is-primary{color:#ffffff;background:linear-gradient(180deg,rgba(38,20,10,.72) 0%,rgba(16,10,6,.88) 100%);border:1.25px solid rgba(255,126,44,.92);box-shadow:0 0 24px rgba(255,108,24,.44),0 4px 16px rgba(0,0,0,.65),inset 0 0 12px rgba(255,122,40,.2)}
+.pill-btn.is-primary:hover{border-color:#ff9a52;box-shadow:0 0 32px rgba(255,118,34,.62),0 6px 20px rgba(0,0,0,.75),inset 0 0 16px rgba(255,134,52,.3)}
+.pill-btn.is-secondary{color:rgba(245,242,237,.78);background:rgba(16,16,18,.72);border:1px solid rgba(255,255,255,.16);box-shadow:0 4px 16px rgba(0,0,0,.55)}
+.pill-btn.is-secondary:hover{color:#ffffff;border-color:rgba(255,174,116,.48);background:rgba(28,20,16,.78)}
+@media (max-width:860px){
+  .brand-subtitle{display:none}
+  main.bottom-grid{flex-direction:column;align-items:flex-start;gap:20px}
+  .recovery-col,.actions-group{justify-content:flex-start}
+}
+</style>
+</head>
+<body>
+<canvas id="glass-canvas" aria-hidden="true"></canvas>
+<div class="fallback-stage" aria-hidden="true">502</div>
+
+<header class="topbar">
+  <div class="brand-group">
+    <a href="/" class="brand-mark">AP.</a>
+    <span class="brand-divider" aria-hidden="true"></span>
+    <span class="brand-subtitle">ABHRADEEP PAL - OPTICAL ARCHIVE</span>
+  </div>
+  <div class="topbar-right">
+    <span class="coordinate-tag">502 / BAD GATEWAY</span>
+    <span class="brand-divider" aria-hidden="true"></span>
+    <button id="motion-btn" type="button" class="motion-btn">PAUSE MOTION</button>
+  </div>
+</header>
+
+<main class="bottom-grid">
+  <div class="narrative-col">
+    <div class="kicker-row">
+      <span class="kicker-dot" aria-hidden="true"></span>
+      <span class="kicker-label">ERROR 502</span>
+    </div>
+    <h1 id="quote-title" class="quote-title" aria-live="polite"><span class="q-word in">The&nbsp;</span><span class="q-word in">signal&nbsp;</span><span class="q-word in">stopped&nbsp;</span><span class="q-word in">between&nbsp;</span><span class="q-word in is-amber-tail">worlds.</span></h1>
+    <p id="quote-subline" class="quote-subline">An upstream gateway returned an invalid response<br />before the transmission could complete.</p>
+    <div class="chapter-bar" role="tablist" aria-label="Optical reflections">
+      <button type="button" class="chapter-tick" data-idx="0">01</button>
+      <button type="button" class="chapter-tick" data-idx="1">02</button>
+      <button type="button" class="chapter-tick" data-idx="2">03</button>
+      <button type="button" class="chapter-tick is-active" data-idx="3">04</button>
+    </div>
+  </div>
+
+  <div class="recovery-col">
+    <div class="actions-group">
+      <a href="/" class="pill-btn is-primary"><span>Return to Portfolio</span><span>↗</span></a>
+      <button type="button" id="back-btn" class="pill-btn is-secondary">Go Back</button>
+      <a href="/#projects" class="pill-btn is-secondary">Explore Work</a>
+    </div>
+  </div>
+</main>
+
+<script>
+(() => {
+  
+  try {
+    const host = window.location.hostname || "";
+    if (host === "localhost" || host === "127.0.0.1" || host.endsWith(".run.app")) {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister().catch(() => {})));
+      }
+      if ("caches" in window) {
+        caches.keys().then((keys) => keys.forEach((k) => { if (k.startsWith("ap-portfolio-")) caches.delete(k).catch(() => {}); }));
+      }
+    }
+  } catch (e) {}
+  
+
+  const QUOTES = [{"id":"01","quote":"Two systems lost their handshake.","subline":"An upstream gateway returned an invalid response<br />before the transmission could complete."},{"id":"02","quote":"A connection lost in translation.","subline":"The relay between the edge proxy and origin server<br />dropped mid-frame."},{"id":"03","quote":"Two lenses waiting to align.","subline":"Refresh the view to re-establish the relay<br />or step back to the main portfolio."},{"id":"04","quote":"The signal stopped between worlds.","subline":"An upstream gateway returned an invalid response<br />before the transmission could complete."}];
+  let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let quoteIdx = 3;
+  const quoteEl = document.getElementById("quote-title");
+  const sublineEl = document.getElementById("quote-subline");
+  const motionBtn = document.getElementById("motion-btn");
+  const ticks = document.querySelectorAll(".chapter-tick");
+
+  function syncTicks() {
+    ticks.forEach((btn, i) => {
+      if (i === quoteIdx) btn.classList.add("is-active");
+      else btn.classList.remove("is-active");
+    });
+  }
+
+  function renderQuote(entry) {
+    quoteEl.innerHTML = "";
+    const words = entry.quote.split(" ");
+    words.forEach((w, i) => {
+      const isLast = i === words.length - 1;
+      const span = document.createElement("span");
+      span.className = "q-word" + (isLast ? " is-amber-tail" : "") + (paused ? " in" : "");
+      span.textContent = w + (!isLast ? "\u00A0" : "");
+      quoteEl.appendChild(span);
+      if (!paused) setTimeout(() => span.classList.add("in"), 30 + i * 44);
+    });
+    sublineEl.innerHTML = entry.subline;
+    sublineEl.style.opacity = "1";
+    syncTicks();
+  }
+  renderQuote(QUOTES[quoteIdx]);
+
+  function transitionQuote(nextIdx) {
+    const target = typeof nextIdx === "number" ? nextIdx : (quoteIdx + 1) % QUOTES.length;
+    if (paused) {
+      quoteIdx = target;
+      renderQuote(QUOTES[quoteIdx]);
+      return;
+    }
+    sublineEl.style.opacity = "0";
+    quoteEl.querySelectorAll(".q-word").forEach((s, i) => {
+      setTimeout(() => { s.classList.remove("in"); s.classList.add("out"); }, i * 18);
+    });
+    setTimeout(() => {
+      quoteIdx = target;
+      renderQuote(QUOTES[quoteIdx]);
+    }, 340);
+  }
+
+  setInterval(() => {
+    if (!paused) transitionQuote();
+  }, 6800);
+
+  ticks.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.getAttribute("data-idx") || 0);
+      if (idx !== quoteIdx) transitionQuote(idx);
+    });
+  });
+
+  motionBtn.textContent = paused ? "RESUME MOTION" : "PAUSE MOTION";
+  motionBtn.addEventListener("click", () => {
+    paused = !paused;
+    motionBtn.textContent = paused ? "RESUME MOTION" : "PAUSE MOTION";
+  });
+
+  const backBtn = document.getElementById("back-btn");
+  if (backBtn) {
+    backBtn.addEventListener("click", () => {
+      if (window.history.length > 1) window.history.back();
+      else window.location.assign("/");
+    });
+  }
+
+  const retryBtn = document.getElementById("retry-btn");
+  if (retryBtn) {
+    const probe = () => {
+      retryBtn.innerHTML = "<span>Checking Signal…</span>";
+      fetch("/api/health?ping=" + Date.now(), { cache: "no-store" })
+        .then((r) => { if (r && (r.ok || r.status === 404)) location.href = "/"; })
+        .catch(() => {})
+        .finally(() => { retryBtn.innerHTML = "<span>Try Reconnecting</span><span>↗</span>"; });
+    };
+    retryBtn.addEventListener("click", probe);
+    window.addEventListener("online", probe);
+  }
+
+  document.querySelectorAll(".pill-btn").forEach((el) => {
+    el.addEventListener("pointermove", (e) => {
+      if (paused) return;
+      const r = el.getBoundingClientRect();
+      const dx = (e.clientX - (r.left + r.width / 2)) * 0.22;
+      const dy = (e.clientY - (r.top + r.height / 2)) * 0.26;
+      el.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+    });
+    el.addEventListener("pointerleave", () => {
+      el.style.transform = "translate(0px, 0px)";
+    });
+  });
+
+  const canvas = document.getElementById("glass-canvas");
+  const gl = canvas.getContext("webgl", { alpha: false, antialias: true, powerPreference: "high-performance" });
+  if (!gl) {
+    document.body.classList.add("no-webgl");
+    return;
+  }
+
+  const vsSrc = `attribute vec2 aPos;varying vec2 vUv;void main(){vUv=aPos*0.5+0.5;gl_Position=vec4(aPos,0.0,1.0);}`;
+  const fsSrc = `
+    precision highp float;
+    varying vec2 vUv;
+    uniform sampler2D uOpticalMap;
+    uniform vec2 uResolution;
+    uniform float uTime;
+    uniform float uEntrance;
+    uniform float uFocusProgress;
+    uniform vec2 uPointer;
+    uniform vec2 uTilt;
+
+    const int uChoreoMode = 4;
+    const vec3 uPrimaryColor = vec3(1, 0.4, 0.11);
+    const vec3 uSecondaryColor = vec3(1, 0.745, 0.455);
+    const vec3 uRimColor = vec3(0.886, 0.925, 1);
+    const float uDispersionScale = 1.18;
+    const float uIsWord = 0.0;
+
+    vec3 physicalSpectrum(float phase) {
+      float p = fract(phase);
+      vec3 c = 0.5 + 0.5 * cos(6.2831853 * (p - vec3(0.00, 0.18, 0.38)));
+      c.r = pow(max(0.0, c.r), 0.92);
+      c.g = pow(max(0.0, c.g), 0.88);
+      c.b = pow(max(0.0, c.b), 0.82);
+      return c;
+    }
+
+    void getChoreographedLights(
+      float t,
+      vec2 pointer,
+      out vec2 keyOrangePos,
+      out vec2 secondaryAmberPos,
+      out vec2 whiteStudioPos,
+      out float dispBoost
+    ) {
+      dispBoost = 1.0;
+      if (uChoreoMode == 0) {
+        keyOrangePos = vec2(-0.46 + cos(t * 0.62) * 0.22 + pointer.x * 0.24, 0.24 + sin(t * 1.15) * 0.11 + pointer.y * 0.18);
+        secondaryAmberPos = vec2(0.38 + sin(t * 0.54) * 0.24 - pointer.x * 0.18, -0.06 + cos(t * 0.76) * 0.10 - pointer.y * 0.14);
+      } else if (uChoreoMode == 1) {
+        float scan = sin(t * 0.84) * 0.42;
+        keyOrangePos = vec2(-0.34 + scan + pointer.x * 0.22, 0.24 + cos(t * 0.6) * 0.09 + pointer.y * 0.16);
+        secondaryAmberPos = vec2(0.34 - scan - pointer.x * 0.18, -0.06 - cos(t * 0.6) * 0.09);
+      } else if (uChoreoMode == 2) {
+        float wave = sin(t * 0.56) * 0.36;
+        keyOrangePos = vec2(-0.40 + wave + pointer.x * 0.22, 0.22 + sin(t * 0.92) * 0.10 + pointer.y * 0.16);
+        secondaryAmberPos = vec2(0.36 - wave * 0.85, -0.05 + cos(t * 0.72) * 0.09);
+      } else if (uChoreoMode == 3) {
+        float prismShift = 0.5 + 0.5 * sin(t * 0.92);
+        dispBoost = 1.0 + prismShift * 0.65;
+        keyOrangePos = vec2(-0.42 + cos(t * 0.74) * 0.26 + pointer.x * 0.24, 0.23 + sin(t * 0.58) * 0.12 + pointer.y * 0.18);
+        secondaryAmberPos = vec2(0.38 + sin(t * 0.68) * 0.24, -0.06 - cos(t * 0.54) * 0.10);
+      } else if (uChoreoMode == 4) {
+        keyOrangePos = vec2(-0.38 + cos(t * 0.72) * 0.28 + pointer.x * 0.22, 0.22 + sin(t * 0.72) * 0.11 + pointer.y * 0.16);
+        secondaryAmberPos = vec2(0.38 + cos(t * 0.72 + 3.14159) * 0.28 - pointer.x * 0.18, -0.05 + sin(t * 0.72 + 3.14159) * 0.11);
+      } else if (uChoreoMode == 5) {
+        float pend = sin(t * 0.58) * 0.38;
+        keyOrangePos = vec2(-0.36 + pend + pointer.x * 0.22, 0.26 - abs(pend) * 0.12 + pointer.y * 0.16);
+        secondaryAmberPos = vec2(0.36 - pend * 0.75, -0.07 + cos(t * 0.48) * 0.08);
+      } else if (uChoreoMode == 6) {
+        float eclipse = sin(t * 0.52) * 0.44;
+        keyOrangePos = vec2(-0.32 + eclipse + pointer.x * 0.22, 0.29 - eclipse * eclipse * 0.14 + pointer.y * 0.16);
+        secondaryAmberPos = vec2(0.34 - eclipse * 0.65, -0.08 + sin(t * 0.44) * 0.08);
+      } else {
+        keyOrangePos = vec2(-0.42 + cos(t * 0.46) * 0.20 + pointer.x * 0.20, 0.21 + sin(t * 0.42) * 0.09 + pointer.y * 0.15);
+        secondaryAmberPos = vec2(0.34 - sin(t * 0.44) * 0.20, -0.06 - cos(t * 0.38) * 0.08);
+      }
+      whiteStudioPos = vec2(0.08 + sin(t * 0.44) * 0.24 + pointer.x * 0.18, 0.32 + cos(t * 0.38) * 0.10 + pointer.y * 0.14);
+    }
+
+    vec3 renderSweepingLightRibbons(vec2 p, float t, vec2 keyOrangePos, vec2 secondaryAmberPos, vec2 pointer) {
+      vec3 col = vec3(0.0);
+      float ribCurve = 0.16 + 0.48 * (p.x + 0.38) + 0.14 * pow(p.x + 0.30, 2.0) + 0.032 * sin(p.x * 4.6 - t * 1.15) + pointer.y * 0.035;
+      float dRib = p.y - ribCurve;
+      float ribHalfW = 0.036 + 0.014 * sin(p.x * 3.2 + t * 0.75);
+      float ribBody = exp(-pow(dRib / ribHalfW, 2.0) * 1.6);
+      float upperFold = exp(-pow((dRib - ribHalfW * 0.72) / (ribHalfW * 0.22), 2.0));
+      float lowerFold = exp(-pow((dRib + ribHalfW * 0.78) / (ribHalfW * 0.20), 2.0));
+      float leftMask = smoothstep(0.04, -0.24, p.x) * smoothstep(-1.15, -0.78, p.x);
+
+      vec3 ribColor = uPrimaryColor * (ribBody * 0.42 + upperFold * 0.75) + uSecondaryColor * (lowerFold * 0.85 + ribBody * 0.22);
+      float prismMask = exp(-pow((dRib + ribHalfW * 0.86) / (ribHalfW * 0.32), 2.0)) * smoothstep(-0.22, -0.48, p.x);
+      vec3 ribSpectrum = physicalSpectrum((dRib / ribHalfW) * 0.85 + p.x * 1.2 - t * 0.28);
+      ribColor += ribSpectrum * prismMask * 0.88;
+      col += ribColor * leftMask;
+
+      vec2 dHot = (p - keyOrangePos) * vec2(0.85, 1.45);
+      float rHot = length(dHot);
+      float hotCore = exp(-rHot * 7.5);
+      float hotHalo = exp(-rHot * 2.6);
+      float tangentDist = abs((p.y - keyOrangePos.y) - 0.52 * (p.x - keyOrangePos.x));
+      float tangentFlare = exp(-tangentDist * 28.0) * exp(-rHot * 2.2);
+      col += uPrimaryColor * (hotHalo * 0.68 + tangentFlare * 0.75) + vec3(1.0, 0.88, 0.65) * (hotCore * 1.15 + tangentFlare * 0.65);
+
+      float rib2Curve = -0.03 + 0.28 * (p.x - 0.32) + 0.025 * cos(p.x * 4.2 - t * 0.95) - pointer.y * 0.025;
+      float dRib2 = p.y - rib2Curve;
+      float rib2W = 0.026 + 0.010 * cos(p.x * 3.5 + t * 0.6);
+      float rib2Body = exp(-pow(dRib2 / rib2W, 2.0) * 1.8);
+      float rib2Edge = exp(-pow((dRib2 + rib2W * 0.7) / (rib2W * 0.24), 2.0));
+      float rightMask = smoothstep(0.08, 0.35, p.x) * smoothstep(1.15, 0.82, p.x);
+      col += (uPrimaryColor * rib2Body * 0.35 + uSecondaryColor * rib2Edge * 0.62) * rightMask;
+
+      float yFloor = -0.175;
+      float horizonLine = exp(-pow((p.y - yFloor) * 55.0, 2.0)) * exp(-abs(p.x + 0.15) * 1.2);
+      col += mix(uPrimaryColor, uSecondaryColor, 0.5) * horizonLine * 0.26;
+      return col;
+    }
+
+    float opticalStarFlare(vec2 delta, float radius) {
+      float r = length(delta);
+      float core = exp(-r / max(0.001, radius * 0.28));
+      float spikeH = exp(-abs(delta.y) / (radius * 0.09)) * exp(-abs(delta.x) / (radius * 1.45));
+      float spikeV = exp(-abs(delta.x) / (radius * 0.09)) * exp(-abs(delta.y) / (radius * 1.45));
+      vec2 rot = vec2(delta.x + delta.y, delta.x - delta.y) * 0.7071;
+      float spikeD = (exp(-abs(rot.y) / (radius * 0.12)) * exp(-abs(rot.x) / (radius * 0.95)) +
+                      exp(-abs(rot.x) / (radius * 0.12)) * exp(-abs(rot.y) / (radius * 0.95))) * 0.45;
+      return core + (spikeH + spikeV + spikeD) * 0.65;
+    }
+
+    vec4 sampleOpticalMap(vec2 uv) {
+      return texture2D(uOpticalMap, vec2(uv.x, 1.0 - uv.y));
+    }
+
+    void main() {
+      float aspect = uResolution.x / max(1.0, uResolution.y);
+      vec2 p = (vUv - 0.5) * vec2(aspect, 1.0) * mix(1.07, 1.0, uEntrance);
+      float t = uTime;
+
+      vec2 keyOrangePos, secondaryAmberPos, whiteStudioPos;
+      float dispBoost;
+      getChoreographedLights(t, uPointer, keyOrangePos, secondaryAmberPos, whiteStudioPos, dispBoost);
+
+      vec2 bgP = p - uTilt * vec2(0.012, 0.008);
+      vec3 studioColor = renderSweepingLightRibbons(bgP, t, keyOrangePos, secondaryAmberPos, uPointer);
+
+      float yFloor = -0.175;
+      float xCenter = aspect > 1.2 ? 0.042 : 0.0;
+      float boxW = aspect > 1.2
+        ? (uIsWord > 0.5 ? 1.22 : 1.12)
+        : min(aspect * 0.92, uIsWord > 0.5 ? 1.05 : 0.96);
+      float boxH = boxW * (uIsWord > 0.5 ? 0.36 : 0.46);
+      float yCenter = yFloor + boxH * 0.465;
+
+      vec2 relP = p - vec2(xCenter, yCenter) - uTilt * vec2(0.018, 0.012);
+      relP.x *= 1.0 - uTilt.x * relP.y * 0.14;
+      relP.y *= 1.0 - uTilt.y * relP.x * 0.10;
+      vec2 glyphUv = relP / vec2(boxW, boxH) + 0.5;
+
+      if (p.y < yFloor + 0.045) {
+        float floorFade = smoothstep(yFloor + 0.045, yFloor - 0.01, p.y);
+        float depthBelow = max(0.0, yFloor - p.y);
+
+        vec2 reflRelP = vec2(
+          p.x - xCenter - uTilt.x * 0.022 + sin(p.y * 42.0 + t * 2.0) * 0.0025 * depthBelow,
+          (yFloor - p.y) * 1.28 - boxH * 0.465
+        );
+        vec2 reflUv = reflRelP / vec2(boxW, boxH) + 0.5;
+        if (reflUv.x >= 0.0 && reflUv.x <= 1.0 && reflUv.y >= 0.0 && reflUv.y <= 1.0) {
+          vec4 reflOpt = sampleOpticalMap(reflUv);
+          float reflAlpha = reflOpt.a;
+          float reflU = reflOpt.b;
+          vec2 reflN = reflOpt.rg * 2.0 - 1.0;
+          if (reflAlpha > 0.01) {
+            float wallMask = 1.0 - smoothstep(0.45, 0.75, reflU);
+            float reflDecay = exp(-depthBelow * 6.8);
+            float specPhase = reflU * 2.4 + dot(reflN, normalize(keyOrangePos)) * 1.6 - t * 0.35;
+            vec3 reflPrism = physicalSpectrum(specPhase);
+            vec3 reflGlow =
+              mix(uPrimaryColor, uSecondaryColor, 0.55) * (0.45 + 0.55 * wallMask) +
+              reflPrism * wallMask * 0.72 +
+              vec3(1.0, 0.97, 0.92) * pow(max(0.0, 1.0 - reflU * 2.2), 2.0) * 0.85;
+            studioColor += reflGlow * reflAlpha * reflDecay * floorFade * 0.78;
+          }
+        }
+
+        vec2 causticOrigin = vec2(xCenter - 0.06 + keyOrangePos.x * 0.28, yFloor + 0.14);
+        vec2 rayVec = p - causticOrigin;
+        float rayDist = length(rayVec);
+        float angle = atan(rayVec.x, -rayVec.y);
+
+        float beam1 = exp(-pow((angle + 0.38 - sin(t * 0.45) * 0.05) * 4.2, 2.0));
+        float beam2 = exp(-pow((angle - 0.04 + cos(t * 0.52) * 0.04) * 3.8, 2.0));
+        float beam3 = exp(-pow((angle - 0.52 - sin(t * 0.48) * 0.05) * 3.6, 2.0));
+        float beam4 = exp(-pow((angle - 0.88 + cos(t * 0.42) * 0.04) * 4.5, 2.0));
+        float beamEnvelope = clamp(beam1 * 0.75 + beam2 * 0.95 + beam3 * 1.1 + beam4 * 0.85, 0.0, 1.5);
+
+        float filamentWave = 0.5 + 0.5 * sin(angle * 19.0 - t * 1.25 + rayDist * 6.0);
+        float filamentSharp = pow(filamentWave, 2.4);
+        vec3 floorSpectrum = physicalSpectrum(angle * 2.8 - rayDist * 1.4 - t * 0.32);
+
+        float floorRadialFade = exp(-depthBelow * 3.4) * smoothstep(0.0, 0.035, depthBelow + 0.015);
+        float xSpanFade = exp(-pow((p.x - xCenter - 0.08) * 1.15, 2.0));
+
+        vec3 causticFloorLight =
+          (uPrimaryColor * 0.65 + uSecondaryColor * 0.45) * beamEnvelope +
+          floorSpectrum * beamEnvelope * (0.45 + 0.75 * filamentSharp);
+        studioColor += causticFloorLight * floorRadialFade * xSpanFade * floorFade * 0.62;
+
+        float contactLine = exp(-pow((p.y - (yFloor + 0.012)) * 42.0, 2.0));
+        float baseClusters =
+          exp(-pow((p.x - (xCenter - boxW * 0.25)) * 9.0, 2.0)) +
+          exp(-pow((p.x - xCenter) * 7.5, 2.0)) +
+          exp(-pow((p.x - (xCenter + boxW * 0.28)) * 9.0, 2.0));
+        studioColor += mix(vec3(1.0, 0.96, 0.90), uSecondaryColor, 0.45) * contactLine * baseClusters * 0.58;
+      }
+
+      if (glyphUv.x >= 0.0 && glyphUv.x <= 1.0 && glyphUv.y >= 0.0 && glyphUv.y <= 1.0) {
+        vec4 opt = sampleOpticalMap(glyphUv);
+        float alpha = opt.a;
+        if (alpha > 0.005) {
+          vec2 rawN = opt.rg * 2.0 - 1.0;
+          float u = opt.b;
+          vec2 tiltedN = rawN + uTilt * 0.18 * (1.0 - smoothstep(0.55, 0.85, u) * 0.65);
+          float nz = sqrt(max(0.02, 1.0 - dot(tiltedN, tiltedN)));
+          vec3 N = normalize(vec3(tiltedN, nz));
+          vec3 V = normalize(vec3(uTilt * 0.18, 1.0));
+
+          float outerWallMask = smoothstep(0.0, 0.08, u) * (1.0 - smoothstep(0.22, 0.34, u));
+          float innerWallMask = smoothstep(0.24, 0.36, u) * (1.0 - smoothstep(0.52, 0.72, u));
+          float anyWallMask = clamp(outerWallMask + innerWallMask, 0.0, 1.0);
+          float clearCoreMask = smoothstep(0.50, 0.74, u);
+
+          float focusSpread = mix(2.25, 1.0, uFocusProgress) * uDispersionScale * dispBoost;
+          vec3 refrR = refract(-V, N, 1.0 / 1.465);
+          vec3 refrG = refract(-V, N, 1.0 / 1.515);
+          vec3 refrB = refract(-V, N, 1.0 / 1.575);
+
+          float wallCurvature = length(rawN);
+          float refrStrength = (0.04 + wallCurvature * 0.22) * focusSpread;
+
+          vec3 bgRefracted = vec3(
+            renderSweepingLightRibbons(bgP + refrR.xy * (refrStrength * 0.88), t, keyOrangePos, secondaryAmberPos, uPointer).r,
+            renderSweepingLightRibbons(bgP + refrG.xy * (refrStrength * 1.02), t, keyOrangePos, secondaryAmberPos, uPointer).g,
+            renderSweepingLightRibbons(bgP + refrB.xy * (refrStrength * 1.18), t, keyOrangePos, secondaryAmberPos, uPointer).b
+          );
+
+          vec2 bouncePos = bgP - rawN * (0.28 + 0.16 * innerWallMask);
+          vec3 internalBounce = renderSweepingLightRibbons(bouncePos, t, keyOrangePos, secondaryAmberPos, uPointer);
+
+          vec2 lightDir1 = normalize(keyOrangePos - p * 0.55);
+          vec2 lightDir2 = normalize(whiteStudioPos - p * 0.45);
+          vec2 lightDir3 = normalize(secondaryAmberPos - p * 0.55);
+
+          float align1 = dot(rawN, lightDir1);
+          float align2 = dot(rawN, lightDir2);
+          float align3 = dot(rawN, lightDir3);
+
+          float specPhase1 = u * 2.65 + align1 * 1.45 - t * 0.34 + (p.x - p.y) * 0.85;
+          float specPhase2 = u * 2.95 - align2 * 1.35 + t * 0.28 + (p.x + p.y) * 0.95;
+
+          vec3 rainbow1 = physicalSpectrum(specPhase1);
+          vec3 rainbow2 = physicalSpectrum(specPhase2);
+
+          float prismIntensity1 = pow(clamp(wallCurvature * 1.25, 0.0, 1.0), 1.3) * (0.35 + 0.65 * innerWallMask) * smoothstep(-0.35, 0.75, align1);
+          float prismIntensity2 = pow(clamp(wallCurvature * 1.20, 0.0, 1.0), 1.4) * (0.45 + 0.55 * outerWallMask) * smoothstep(-0.25, 0.80, align2);
+          vec3 spectralCaustics = (rainbow1 * prismIntensity1 * 1.05 + rainbow2 * prismIntensity2 * 0.78) * focusSpread;
+
+          float cosTheta = clamp(dot(N, V), 0.0, 1.0);
+          float fresnel = 0.04 + 0.96 * pow(1.0 - cosTheta, 3.6);
+
+          vec3 H_white  = normalize(normalize(vec3(whiteStudioPos - p * 0.42, 0.62)) + V);
+          vec3 H_orange = normalize(normalize(vec3(keyOrangePos - p * 0.48, 0.52)) + V);
+          vec3 H_amber  = normalize(normalize(vec3(secondaryAmberPos - p * 0.48, 0.48)) + V);
+
+          float specWhiteSharp = pow(max(0.0, dot(N, H_white)), 135.0);
+          float specWhiteWall  = pow(max(0.0, dot(N, H_white)), 18.0) * wallCurvature;
+          float specOrangeSharp = pow(max(0.0, dot(N, H_orange)), 95.0);
+          float specOrangeWall  = pow(max(0.0, dot(N, H_orange)), 12.0) * wallCurvature;
+          float specAmberWall   = pow(max(0.0, dot(N, H_amber)), 14.0) * wallCurvature;
+
+          float outerEdgeRim = smoothstep(0.0, 0.05, u) * (1.0 - smoothstep(0.05, 0.18, u));
+          float innerWallCrest = smoothstep(0.24, 0.34, u) * (1.0 - smoothstep(0.34, 0.50, u));
+
+          vec3 whiteStudioHighlights =
+            vec3(1.0, 0.995, 0.99) * (
+              specWhiteSharp * 1.85 +
+              specOrangeSharp * 1.10 +
+              specWhiteWall * 0.95 +
+              outerEdgeRim * (0.55 + 0.65 * max(0.0, dot(N.xy, normalize(vec2(-0.4, 0.8))))) +
+              innerWallCrest * (0.42 + 0.55 * max(0.0, dot(N.xy, normalize(vec2(0.5, -0.7)))))
+            );
+
+          vec3 orangeExternalHighlights =
+            uPrimaryColor * (specOrangeWall * 1.35 + outerEdgeRim * 0.72 * max(0.0, align1)) +
+            uSecondaryColor * (specAmberWall * 1.05 + innerWallCrest * 0.65 * max(0.0, align3)) +
+            uRimColor * (fresnel * 0.46 + outerEdgeRim * 0.32);
+
+          float glintTrigger = pow(max(0.0, dot(N, H_white)), 52.0) * outerEdgeRim +
+                               pow(max(0.0, dot(N, H_orange)), 48.0) * outerEdgeRim;
+          vec2 apex1 = vec2(xCenter - boxW * 0.175, yCenter + boxH * 0.375);
+          vec2 apex2 = vec2(xCenter + boxW * 0.255, yCenter + boxH * 0.380);
+          vec2 elbow1 = vec2(xCenter - boxW * 0.315, yCenter - boxH * 0.065);
+          vec2 rimMid = vec2(xCenter + boxW * 0.115, yCenter - boxH * 0.010);
+
+          float flarePulse1 = 0.75 + 0.25 * sin(t * 2.1 + uPointer.x * 2.0);
+          float flarePulse2 = 0.75 + 0.25 * cos(t * 1.85 - uPointer.y * 2.0);
+
+          float starGlints =
+            (opticalStarFlare(p - apex1, 0.052) * flarePulse1 +
+             opticalStarFlare(p - apex2, 0.056) * flarePulse2 +
+             opticalStarFlare(p - elbow1, 0.044) * flarePulse2 * 0.8 +
+             opticalStarFlare(p - rimMid, 0.040) * flarePulse1 * 0.75) *
+            outerWallMask * 1.35 +
+            glintTrigger * 1.15;
+
+          vec3 glassInterior =
+            bgRefracted * mix(0.95, 0.82, anyWallMask) +
+            internalBounce * (anyWallMask * 0.55) +
+            spectralCaustics +
+            whiteStudioHighlights +
+            orangeExternalHighlights +
+            vec3(1.0, 0.98, 0.94) * starGlints;
+
+          float highlightEnergy = clamp(dot(whiteStudioHighlights + orangeExternalHighlights + spectralCaustics, vec3(0.333)), 0.0, 1.0);
+          float glassPresence = clamp(
+            (1.0 - clearCoreMask * 0.82) * 0.55 +
+            fresnel * 0.48 +
+            outerEdgeRim * 0.65 +
+            innerWallCrest * 0.52 +
+            highlightEnergy * 0.75,
+            0.08,
+            0.99
+          );
+
+          vec3 blendedGlass = mix(bgRefracted, glassInterior, glassPresence);
+          studioColor = mix(studioColor, blendedGlass, alpha);
+        }
+      }
+
+      studioColor = studioColor / (1.0 + studioColor * 0.24);
+      studioColor = pow(max(vec3(0.0), studioColor), vec3(0.95));
+      studioColor *= smoothstep(0.0, 1.0, uEntrance);
+      gl_FragColor = vec4(studioColor, 1.0);
+    }
+  `;
+
+  function compileShader(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
+  }
+
+  const vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+  const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+  if (!vs || !fs) {
+    document.body.classList.add("no-webgl");
+    return;
+  }
+
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const aPos = gl.getAttribLocation(prog, "aPos");
+  gl.enableVertexAttribArray(aPos);
+  gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+  // Build 100% real-time procedural double-walled hollow-core rounded glass normal & depth map
+  const tex = gl.createTexture();
+  function buildPrismaticMap(glyphText) {
+    const w = 1152, h = 468;
+    const mc = document.createElement("canvas");
+    mc.width = w; mc.height = h;
+    const ctx = mc.getContext("2d", { willReadFrequently: true });
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.textBaseline = "middle";
+
+    const isWord = glyphText.length > 4;
+    let fsPx = Math.floor(Math.min(w * (isWord ? 0.21 : 0.44), h * (isWord ? 0.62 : 0.84)));
+    const stack = `"Plus Jakarta Sans","Helvetica Neue",Helvetica,Arial,sans-serif`;
+    const trRatio = isWord ? -0.025 : -0.032;
+    const chars = glyphText.split("");
+
+    function measureTracked(fs) {
+      ctx.font = `700 ${fs}px ${stack}`;
+      const tr = fs * trRatio;
+      let tot = 0;
+      for (let i = 0; i < chars.length; i++) {
+        tot += ctx.measureText(chars[i]).width;
+        if (i < chars.length - 1) tot += tr;
+      }
+      return tot;
+    }
+
+    let tw = measureTracked(fsPx);
+    if (tw > w * 0.88) {
+      fsPx = Math.floor(fsPx * ((w * 0.88) / tw));
+      tw = measureTracked(fsPx);
+    }
+
+    ctx.lineWidth = Math.max(4, fsPx * 0.024);
+    let cx = (w - tw) * 0.5;
+    for (let i = 0; i < chars.length; i++) {
+      ctx.strokeText(chars[i], cx, h * 0.52);
+      ctx.fillText(chars[i], cx, h * 0.52);
+      cx += ctx.measureText(chars[i]).width + fsPx * trRatio;
+    }
+
+    const raw = ctx.getImageData(0, 0, w, h).data;
+    const totPx = w * h;
+    const af = new Float32Array(totPx);
+    let df = new Float32Array(totPx);
+    for (let i = 0; i < totPx; i++) {
+      const a = raw[i * 4 + 3] / 255;
+      af[i] = a;
+      df[i] = a <= 0.12 ? 0 : (a < 0.88 ? a * 0.5 : 1e6);
+    }
+
+    const diag = 1.41421356;
+    for (let y = 1; y < h - 1; y++) {
+      const r = y * w;
+      for (let x = 1; x < w - 1; x++) {
+        const i = r + x; let d = df[i]; if (d === 0) continue;
+        const d1 = df[i - 1] + 1, d2 = df[i - w] + 1, d3 = df[i - w - 1] + diag, d4 = df[i - w + 1] + diag;
+        if (d1 < d) d = d1; if (d2 < d) d = d2; if (d3 < d) d = d3; if (d4 < d) d = d4;
+        df[i] = d;
+      }
+    }
+    for (let y = h - 2; y >= 1; y--) {
+      const r = y * w;
+      for (let x = w - 2; x >= 1; x--) {
+        const i = r + x; let d = df[i]; if (d === 0) continue;
+        const d1 = df[i + 1] + 1, d2 = df[i + w] + 1, d3 = df[i + w + 1] + diag, d4 = df[i + w - 1] + diag;
+        if (d1 < d) d = d1; if (d2 < d) d = d2; if (d3 < d) d = d3; if (d4 < d) d = d4;
+        df[i] = d;
+      }
+    }
+
+    let tmp = new Float32Array(totPx);
+    for (let pass = 0; pass < 3; pass++) {
+      for (let y = 0; y < h; y++) {
+        const r = y * w;
+        for (let x = 2; x < w - 2; x++) {
+          const i = r + x;
+          tmp[i] = (df[i - 2] + df[i - 1] * 4 + df[i] * 6 + df[i + 1] * 4 + df[i + 2]) * 0.0625;
+        }
+      }
+      for (let y = 2; y < h - 2; y++) {
+        const r = y * w;
+        for (let x = 2; x < w - 2; x++) {
+          const i = r + x;
+          df[i] = (tmp[i - w * 2] + tmp[i - w] * 4 + tmp[i] * 6 + tmp[i + w] * 4 + tmp[i + w * 2]) * 0.0625;
+        }
+      }
+    }
+
+    const strokeHalfW = Math.max(12, fsPx * (isWord ? 0.105 : 0.095));
+    const out = new Uint8Array(totPx * 4);
+    for (let y = 0; y < h; y++) {
+      const yU = Math.max(0, y - 2), yD = Math.min(h - 1, y + 2);
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x, o = i * 4, a = af[i];
+        if (a <= 0.005) { out[o] = 128; out[o + 1] = 128; continue; }
+        const xL = Math.max(0, x - 2), xR = Math.min(w - 1, x + 2);
+        const gxRaw = df[y * w + xL] - df[y * w + xR];
+        const gyRaw = df[yU * w + x] - df[yD * w + x];
+        const gLen = Math.hypot(gxRaw, gyRaw);
+        const gx = gLen > 1e-4 ? gxRaw / gLen : 0;
+        const gy = gLen > 1e-4 ? gyRaw / gLen : 1;
+
+        const u = Math.min(1.0, df[i] / strokeHalfW);
+        let slope = 0;
+        if (u < 0.30) {
+          slope = Math.cos((u / 0.30) * Math.PI * 0.5) * 0.96;
+        } else if (u < 0.72) {
+          slope = -Math.sin(((u - 0.30) / 0.42) * Math.PI) * 0.82;
+        }
+        out[o]     = Math.min(255, Math.max(0, Math.round(((gx * slope) * 0.5 + 0.5) * 255)));
+        out[o + 1] = Math.min(255, Math.max(0, Math.round(((gy * slope) * 0.5 + 0.5) * 255)));
+        out[o + 2] = Math.min(255, Math.max(0, Math.round(u * 255)));
+        out[o + 3] = Math.min(255, Math.max(0, Math.round(a * 255)));
+      }
+    }
+
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, out);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  }
+  buildPrismaticMap("502");
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(320, Math.floor(window.innerWidth * dpr));
+    canvas.height = Math.max(240, Math.floor(window.innerHeight * dpr));
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  const uResolution = gl.getUniformLocation(prog, "uResolution");
+  const uTime = gl.getUniformLocation(prog, "uTime");
+  const uEntrance = gl.getUniformLocation(prog, "uEntrance");
+  const uFocusProgress = gl.getUniformLocation(prog, "uFocusProgress");
+  const uPointer = gl.getUniformLocation(prog, "uPointer");
+  const uTilt = gl.getUniformLocation(prog, "uTilt");
+
+  let targetX = 0, targetY = 0, posX = 0, posY = 0, velX = 0, velY = 0;
+  let tiltX = 0, tiltY = 0, tVelX = 0, tVelY = 0;
+
+  window.addEventListener("pointermove", (e) => {
+    const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+    const ny = -((e.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
+    targetX = Math.max(-1.3, Math.min(1.3, nx));
+    targetY = Math.max(-1.3, Math.min(1.3, ny));
+  }, { passive: true });
+
+  let startTs = performance.now(), lastTs = startTs, simTime = 0;
+  const orbitSpeed = 1.16;
+
+  function frame(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+    lastTs = now;
+    if (!paused) simTime += dt * orbitSpeed;
+
+    const elapsed = (now - startTs) / 1000;
+    const entrance = paused ? 1 : Math.min(1, 1 - Math.pow(1 - Math.min(1, elapsed / 1.8), 3));
+    const focus = paused ? 1 : Math.min(1, 1 - Math.pow(1 - Math.min(1, elapsed / 2.25), 4));
+
+    velX += ((targetX - posX) * 115 - velX * 13.5) * dt;
+    velY += ((targetY - posY) * 115 - velY * 13.5) * dt;
+    posX += velX * dt;
+    posY += velY * dt;
+
+    const idleX = paused ? 0 : Math.cos(simTime * 0.58) * 0.24 + Math.sin(simTime * 1.12) * 0.08;
+    const idleY = paused ? 0 : Math.sin(simTime * 0.50) * 0.19 + Math.cos(simTime * 0.88) * 0.07;
+
+    const desiredTiltX = targetX * 0.9 + idleX;
+    const desiredTiltY = targetY * 0.9 + idleY;
+
+    tVelX += ((desiredTiltX - tiltX) * 85 - tVelX * 12.0) * dt;
+    tVelY += ((desiredTiltY - tiltY) * 85 - tVelY * 12.0) * dt;
+    tiltX += tVelX * dt;
+    tiltY += tVelY * dt;
+
+    gl.uniform2f(uResolution, canvas.width, canvas.height);
+    gl.uniform1f(uTime, simTime);
+    gl.uniform1f(uEntrance, entrance);
+    gl.uniform1f(uFocusProgress, focus);
+    gl.uniform2f(uPointer, posX, posY);
+    gl.uniform2f(uTilt, tiltX, tiltY);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,760 @@
+/* ==========================================================================
+   1. DEFAULT PORTFOLIO EDITORIAL ENTRY LOADER
+   Classic Dark Obsidian (#151410), Warm Paper (#f3eee5) & Vermilion (#ff5a36)
+   ========================================================================== */
+
+.portfolio-loader-root {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  pointer-events: auto;
+  user-select: none;
+}
+
+.portfolio-loader-underplane {
+  position: absolute;
+  inset: 0;
+  background-color: #ff5a36;
+  z-index: 1;
+  will-change: transform;
+}
+
+.portfolio-loader-minimal-curtain {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  background-color: #151410;
+  color: #f3eee5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  will-change: transform;
+  overflow: hidden;
+}
+
+.portfolio-loader-minimal-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: min(32rem, 100%);
+  gap: 1.15rem;
+}
+
+.portfolio-loader-minimal-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  will-change: transform, opacity;
+}
+
+.portfolio-loader-glass-emblem {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(125% 125% at 22% 18%, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0) 56%),
+    linear-gradient(145deg, rgba(38, 35, 29, 0.92) 0%, rgba(18, 17, 14, 0.96) 100%);
+  border: 1px solid rgba(243, 238, 229, 0.24);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.68),
+    inset 0 -1.5px 1.5px rgba(255, 103, 70, 0.42),
+    inset 2.5px 0 5px rgba(132, 232, 210, 0.34),
+    0 12px 26px -8px rgba(0, 0, 0, 0.72);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.portfolio-loader-glass-emblem::after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    rgba(255, 255, 255, 0.26) 50%,
+    transparent 65%
+  );
+  transform: translate3d(-65%, 0, 0);
+  animation: loaderGlassSheen 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+
+@keyframes loaderGlassSheen {
+  0% {
+    transform: translate3d(-65%, 0, 0);
+  }
+  100% {
+    transform: translate3d(65%, 0, 0);
+  }
+}
+
+.portfolio-loader-minimal-logo-img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 2;
+}
+
+.portfolio-loader-minimal-monogram {
+  font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif);
+  font-weight: 800;
+  font-size: 1.15rem;
+  letter-spacing: -0.04em;
+  color: #f3eee5;
+}
+
+.portfolio-loader-monogram-dot {
+  color: #ff4f2e;
+}
+
+.portfolio-loader-minimal-name {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(243, 238, 229, 0.58);
+}
+
+.portfolio-loader-minimal-track {
+  width: min(15rem, 66vw);
+  height: 1.5px;
+  background-color: rgba(243, 238, 229, 0.14);
+  overflow: hidden;
+  position: relative;
+  border-radius: 999px;
+  will-change: transform, opacity;
+}
+
+.portfolio-loader-minimal-fill {
+  width: 100%;
+  height: 100%;
+  background-color: #ff4f2e;
+  transform-origin: left center;
+  transform: scaleX(0.06);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.portfolio-loader-minimal-fill.is-indeterminate {
+  animation: portfolioLoaderSweep 1.15s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+.portfolio-loader-minimal-greeting-mask {
+  height: 2.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  width: 100%;
+}
+
+.portfolio-loader-minimal-greeting {
+  margin: 0;
+  font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif);
+  font-size: clamp(0.95rem, 1.35vw, 1.125rem);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  color: rgba(243, 238, 229, 0.88);
+  will-change: transform, opacity;
+  white-space: nowrap;
+}
+
+.portfolio-loader-minimal-accent {
+  font-family: 'Fraunces', Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  color: #ff4f2e;
+}
+
+.portfolio-loader-word-mask {
+  display: inline-flex;
+  overflow: hidden;
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+}
+
+.portfolio-loader-word {
+  position: relative;
+  display: inline-block;
+  will-change: transform, opacity;
+  transform-origin: left bottom;
+}
+
+@keyframes portfolioLoaderSweep {
+  0% {
+    transform: translateX(-100%) scaleX(0.45);
+  }
+  50% {
+    transform: translateX(10%) scaleX(0.75);
+  }
+  100% {
+    transform: translateX(100%) scaleX(0.45);
+  }
+}
+
+/* ==========================================================================
+   2. WRAPPED 2026 POSTER-STORY LOADING SCREEN (Completely distinct design)
+   Centered 3D Extruded Poster Stage, Organic Ribbons & 13-Segment Story Bar
+   ========================================================================== */
+
+.wrapped-loader-split-plane {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 51%;
+  z-index: 2;
+  pointer-events: none;
+  will-change: transform;
+  box-shadow: 0 0 42px rgba(21, 20, 16, 0.28);
+}
+
+.wrapped-loader-split-plane.is-left {
+  left: 0;
+  background-color: var(--wrapped-wipe, #f5b8c8);
+}
+
+.wrapped-loader-split-plane.is-right {
+  right: 0;
+  background-color: var(--wrapped-accent-2, #dce99c);
+}
+
+.wrapped-loader-split-plane.is-left.is-closing-plane {
+  background-color: #ff4f2e;
+}
+
+.wrapped-loader-split-plane.is-right.is-closing-plane {
+  background-color: #f3eee5;
+}
+
+.wrapped-loader-canvas {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  background-color: var(--wrapped-bg, #bdb4f4);
+  color: var(--wrapped-fg, #25213d);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: clamp(16px, 3vw, 40px);
+  overflow: hidden;
+  isolation: isolate;
+  will-change: transform, opacity;
+}
+
+/* Organic asymmetric 3D ribbons matching career-wrapped-2026-credentials.html */
+.wrapped-loader-ribbon {
+  position: absolute;
+  z-index: -1;
+  width: clamp(160px, 34vw, 420px);
+  aspect-ratio: 1;
+  border: clamp(22px, 4.8vw, 60px) solid var(--wrapped-accent, #f5b8c8);
+  border-radius: 42% 58% 62% 38%;
+  box-shadow:
+    inset 9px 10px 0 rgba(255, 255, 255, 0.35),
+    4px 5px 0 var(--wrapped-shadow, #7868b7),
+    8px 10px 0 var(--wrapped-shadow, #7868b7),
+    12px 15px 0 var(--wrapped-shadow, #7868b7),
+    18px 25px 30px rgba(37, 22, 56, 0.16);
+  pointer-events: none;
+  opacity: 0.82;
+}
+
+.wrapped-loader-ribbon.is-top {
+  right: -5%;
+  top: -4%;
+  transform: rotate(-32deg) skew(12deg);
+  animation: wrappedRibbonDriftTop 6.4s ease-in-out infinite alternate;
+}
+
+.wrapped-loader-ribbon.is-bottom {
+  left: -8%;
+  bottom: -6%;
+  border-color: var(--wrapped-accent-2, #dce99c);
+  transform: rotate(48deg) scale(0.72);
+  animation: wrappedRibbonDriftBottom 7.2s ease-in-out infinite alternate;
+}
+
+/* 3D Intersecting Gyro Sculpture Rings */
+.wrapped-loader-sculpt {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  width: clamp(170px, 30vw, 430px);
+  aspect-ratio: 1;
+  left: 6%;
+  top: 20%;
+  transform-style: preserve-3d;
+  opacity: 0.55;
+  animation: wrappedSculptOrbit 16s linear infinite;
+}
+
+.wrapped-loader-sculpt i {
+  position: absolute;
+  inset: 12%;
+  border: clamp(12px, 2.6vw, 36px) solid var(--wrapped-accent, #f5b8c8);
+  border-radius: 50%;
+  box-shadow:
+    inset 5px 8px 12px rgba(255, 255, 255, 0.45),
+    8px 12px 0 var(--wrapped-shadow, #7868b7),
+    18px 24px 30px rgba(32, 21, 45, 0.15);
+  transform: rotateY(35deg);
+}
+
+.wrapped-loader-sculpt i:nth-child(2) {
+  transform: rotateY(-35deg) rotateX(45deg);
+  inset: 20%;
+  border-color: var(--wrapped-hero, #f6ebdd);
+}
+
+.wrapped-loader-sculpt i:nth-child(3) {
+  transform: rotateX(65deg);
+  inset: 5%;
+}
+
+@keyframes wrappedRibbonDriftTop {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(-32deg) skew(12deg);
+  }
+  100% {
+    transform: translate3d(-16px, 14px, 0) rotate(-24deg) skew(12deg);
+  }
+}
+
+@keyframes wrappedRibbonDriftBottom {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(48deg) scale(0.72);
+  }
+  100% {
+    transform: translate3d(18px, -14px, 0) rotate(56deg) scale(0.72);
+  }
+}
+
+@keyframes wrappedSculptOrbit {
+  0% {
+    transform: perspective(850px) rotateX(18deg) rotateY(0deg);
+  }
+  50% {
+    transform: perspective(850px) rotateX(34deg) rotateY(180deg);
+  }
+  100% {
+    transform: perspective(850px) rotateX(18deg) rotateY(360deg);
+  }
+}
+
+/* 1. Top Story-Reel Header */
+.wrapped-loader-header {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-family: 'IBM Plex Mono', var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.wrapped-loader-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+}
+
+.wrapped-loader-brand-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background-color: var(--wrapped-fg, #25213d);
+  color: var(--wrapped-hero, #f6ebdd);
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: -0.03em;
+  box-shadow: 2px 3px 0 var(--wrapped-shadow, #7868b7);
+}
+
+.wrapped-loader-brand-logo-img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+
+.wrapped-loader-brand-title {
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+/* 13-Segment Story Progress Bar */
+.wrapped-loader-story-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: min(42vw, 360px);
+}
+
+.wrapped-loader-story-seg {
+  flex: 1;
+  height: 6px;
+  border-radius: 99px;
+  background-color: currentColor;
+  opacity: 0.22;
+  transition: opacity 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+}
+
+.wrapped-loader-story-seg.is-filled {
+  opacity: 1;
+  background-color: var(--seg-color, currentColor);
+  box-shadow: 0 0 0 1.5px var(--wrapped-fg, #25213d);
+  transform: scaleY(1.25);
+}
+
+.wrapped-loader-circle-skip {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  background: rgba(255, 255, 255, 0.24);
+  color: inherit;
+  font-size: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.wrapped-loader-circle-skip:hover,
+.wrapped-loader-circle-skip:focus-visible {
+  transform: scale(1.08);
+  background-color: var(--wrapped-fg, #25213d);
+  color: var(--wrapped-hero, #f6ebdd);
+  outline: none;
+}
+
+/* 2. Centered Poster Stage */
+.wrapped-loader-stage {
+  position: relative;
+  z-index: 3;
+  width: min(1020px, 100%);
+  margin: auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 2vh, 20px);
+}
+
+.wrapped-loader-eyebrow {
+  font-family: 'IBM Plex Mono', var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.36);
+  border: 1.5px solid currentColor;
+  box-shadow: 3px 4px 0 rgba(37, 33, 61, 0.16);
+}
+
+.wrapped-loader-eyebrow.is-closing-eyebrow {
+  background: rgba(243, 238, 229, 0.08);
+  border-color: rgba(243, 238, 229, 0.28);
+  color: #f3eee5;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+/* Monumental 3D Extruded '26 Emblem + Floating Organic Medals */
+.wrapped-loader-hero-cluster {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: clamp(4px, 1.5vh, 16px) 0;
+}
+
+.wrapped-loader-extruded-hero {
+  font-family: 'Space Grotesk', Arial, sans-serif;
+  font-size: clamp(84px, min(20vw, 26vh), 230px);
+  line-height: 0.84;
+  letter-spacing: -0.085em;
+  font-weight: 900;
+  color: var(--wrapped-hero, #f6ebdd);
+  transform: rotate(-5deg);
+  text-shadow:
+    1px 1px var(--wrapped-shadow, #7868b7),
+    2px 2px var(--wrapped-shadow, #7868b7),
+    3px 3px var(--wrapped-shadow, #7868b7),
+    4px 4px var(--wrapped-shadow, #7868b7),
+    5px 5px var(--wrapped-shadow, #7868b7),
+    6px 6px var(--wrapped-shadow, #7868b7),
+    7px 7px var(--wrapped-shadow, #7868b7),
+    8px 8px var(--wrapped-shadow, #7868b7),
+    9px 9px var(--wrapped-shadow, #7868b7),
+    10px 10px var(--wrapped-shadow, #7868b7),
+    14px 20px 26px rgba(37, 33, 61, 0.22);
+}
+
+/* Wrapped Closing Archival Seal (3D Optical Liquid-Glass AP Emblem + Orbit Ring) */
+.wrapped-closing-seal {
+  position: relative;
+  width: clamp(134px, 18vw, 178px);
+  height: clamp(134px, 18vw, 178px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 clamp(10px, 2vw, 22px);
+}
+
+.wrapped-closing-seal-orbit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: wrappedClosingOrbitSpin 12s linear infinite;
+}
+
+.wrapped-closing-seal-orbit text {
+  font-family: 'IBM Plex Mono', var(--font-mono, monospace);
+  font-size: 9.2px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  fill: rgba(243, 238, 229, 0.72);
+  text-transform: uppercase;
+}
+
+@keyframes wrappedClosingOrbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.wrapped-closing-seal-core {
+  position: relative;
+  width: clamp(78px, 10.5vw, 102px);
+  height: clamp(78px, 10.5vw, 102px);
+  border-radius: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(120% 120% at 24% 18%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 54%),
+    linear-gradient(145deg, rgba(42, 38, 31, 0.96) 0%, rgba(18, 16, 13, 0.98) 100%);
+  border: 1.5px solid rgba(243, 238, 229, 0.34);
+  box-shadow:
+    inset 0 2px 1.5px rgba(255, 255, 255, 0.72),
+    inset 0 -2px 2px rgba(255, 79, 46, 0.52),
+    inset 3px 0 6px rgba(132, 232, 210, 0.4),
+    0 5px 0 #ff4f2e,
+    0 18px 36px -10px rgba(0, 0, 0, 0.78);
+  overflow: hidden;
+}
+
+.wrapped-closing-seal-logo {
+  width: clamp(46px, 6.2vw, 60px);
+  height: clamp(46px, 6.2vw, 60px);
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.48));
+}
+
+.wrapped-loader-medal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(10px, 1.8vw, 18px) clamp(14px, 2.2vw, 24px);
+  color: #25213d;
+  border: 2px solid #25213d;
+  box-shadow: 5px 7px 0 rgba(20, 17, 36, 0.85);
+}
+
+.wrapped-loader-medal.is-left {
+  background-color: var(--wrapped-tile-1, #dce99c);
+  border-radius: 45% 18% 38% 14% / 22% 38% 18% 32%;
+  transform: rotate(-9deg);
+  margin-right: clamp(8px, 2vw, 24px);
+}
+
+.wrapped-loader-medal.is-right {
+  background-color: var(--wrapped-tile-2, #f5b8c8);
+  border-radius: 18% 45% 16% 38% / 34% 20% 36% 18%;
+  transform: rotate(8deg);
+  margin-left: clamp(8px, 2vw, 24px);
+}
+
+.wrapped-loader-medal strong {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(18px, 2.8vw, 34px);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.wrapped-loader-medal small {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: clamp(8px, 0.9vw, 10px);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  margin-top: 3px;
+}
+
+/* Centered Wrapped Campaign Greeting Headline */
+.wrapped-loader-greeting {
+  font-family: 'Space Grotesk', Arial, sans-serif;
+  font-size: clamp(28px, min(4.8vw, 6.8vh), 64px);
+  line-height: 1.04;
+  letter-spacing: -0.055em;
+  font-weight: 800;
+  color: var(--wrapped-fg, #25213d);
+  margin: 4px 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.26em;
+  row-gap: 0.12em;
+  max-width: 19ch;
+}
+
+.wrapped-loader-greeting.is-closing-greeting {
+  font-size: clamp(24px, min(4.1vw, 5.8vh), 52px);
+  max-width: 22ch;
+}
+
+.portfolio-loader-word.is-wrapped-sticker {
+  font-family: 'Newsreader', Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+  color: #25213d;
+  background-color: var(--wrapped-accent, #f5b8c8);
+  padding: 0.02em 0.24em 0.06em 0.2em;
+  border-radius: 0.3em;
+  border: 2px solid #25213d;
+  box-shadow: 4px 5px 0 var(--wrapped-shadow, #7868b7);
+}
+
+.portfolio-loader-word.is-wrapped-closing-sticker {
+  font-family: 'Fraunces', 'Newsreader', Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+  color: #151410;
+  background-color: #ff4f2e;
+  padding: 0.02em 0.26em 0.06em 0.22em;
+  border-radius: 0.32em;
+  border: 2px solid #f3eee5;
+  box-shadow: 4px 5px 0 rgba(243, 238, 229, 0.28);
+}
+
+.wrapped-loader-bridge {
+  font-family: 'Newsreader', Georgia, serif;
+  font-style: italic;
+  font-size: clamp(14px, 1.5vw, 19px);
+  opacity: 0.86;
+  margin-top: 4px;
+}
+
+/* 3. Bottom Centered Floating Pill Dock */
+.wrapped-loader-footer {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wrapped-loader-dock {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background-color: var(--wrapped-fg, #25213d);
+  color: var(--wrapped-hero, #f6ebdd);
+  font-family: 'IBM Plex Mono', var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  box-shadow: 0 6px 0 var(--wrapped-shadow, #7868b7);
+}
+
+.wrapped-loader-dock.is-closing-dock {
+  background-color: #211e18;
+  color: #f3eee5;
+  border: 1px solid rgba(243, 238, 229, 0.22);
+  box-shadow: 0 5px 0 #ff4f2e, 0 14px 28px rgba(0, 0, 0, 0.45);
+}
+
+.wrapped-loader-dock-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wrapped-loader-dock-swatches i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.wrapped-loader-dock-pct {
+  padding-left: 10px;
+  border-left: 1px solid rgba(246, 235, 221, 0.28);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .wrapped-loader-header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .wrapped-loader-story-bar {
+    width: 100%;
+    order: 3;
+  }
+
+  .wrapped-loader-medal {
+    display: none;
+  }
+}
+
+/* Reduced motion accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .portfolio-loader-progress-fill.is-indeterminate,
+  .wrapped-loader-ribbon.is-top,
+  .wrapped-loader-ribbon.is-bottom,
+  .wrapped-loader-sculpt,
+  .wrapped-closing-seal-orbit {
+    animation: none;
+  }
+}
