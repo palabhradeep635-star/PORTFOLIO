@@ -28,7 +28,6 @@ import {
   ABOUT_TECH_SPECIALIZATION,
   ABOUT_DIRECTION
 } from './constants';
-import { downloadResumePDF } from './utils/generateResumePDF';
 import {
   getDynamicGreetings,
   getLocalHour24,
@@ -1404,12 +1403,17 @@ export default function App() {
     }
   };
 
-  const handleResumeDownload = () => {
+  const handleResumeDownload = async () => {
+    if (isDownloadingPdf) return;
     setIsDownloadingPdf(true);
     try {
-      downloadResumePDF();
+      const { downloadResumePDF } = await import('./utils/generateResumePDF');
+      await downloadResumePDF();
+    } catch (error) {
+      console.error('Resume download failed:', error);
+      window.alert('Unable to generate the resume. Please try again.');
     } finally {
-      window.setTimeout(() => setIsDownloadingPdf(false), 800);
+      setIsDownloadingPdf(false);
     }
   };
 
