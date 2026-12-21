@@ -10,6 +10,9 @@ export interface CloudflareWorkerEnv {
     put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
   };
   GITHUB_TOKEN?: string;
+  RESEND_API_KEY?: string;
+  CONTACT_RECEIVER_EMAIL?: string;
+  CONTACT_SENDER_EMAIL?: string;
   ASSETS?: {
     fetch(request: Request): Promise<Response>;
   };
@@ -97,6 +100,119 @@ function plainTextNotFound(): Response {
       'Cache-Control': 'no-store, max-age=0, must-revalidate',
     },
   });
+}
+
+function formatResendFromField(rawSender?: string): string {
+  const defaultEmail = "onboarding@resend.dev";
+  const defaultSender = `Abhradeep Portfolio <${defaultEmail}>`;
+
+  if (!rawSender || typeof rawSender !== "string") {
+    return defaultSender;
+  }
+
+  const trimmed = rawSender.trim().replace(/^["']|["']$/g, "");
+  if (!trimmed) {
+    return defaultSender;
+  }
+
+  // Format 1: Name <email@domain.ext>
+  const nameWithEmailRegex = /^.+ <[^\s@]+@[^\s@]+\.[^\s@]+>$/;
+  if (nameWithEmailRegex.test(trimmed)) {
+    return trimmed;
+  }
+
+  // Format 2: Standard email address email@domain.ext
+  const pureEmailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (pureEmailRegex.test(trimmed)) {
+    return `Abhradeep Portfolio <${trimmed}>`;
+  }
+
+  // Format 3: String containing an email address anywhere inside it
+  const extractEmailMatch = trimmed.match(/([^\s@]+@[^\s@]+\.[^\s@]+)/);
+  if (extractEmailMatch) {
+    const extractedEmail = extractEmailMatch[1];
+    const namePart = trimmed.replace(extractedEmail, "").replace(/[<>():]/g, "").trim();
+    if (namePart) {
+      return `${namePart} <${extractedEmail}>`;
+    }
+    return `Abhradeep Portfolio <${extractedEmail}>`;
+  }
+
+  // Format 4: String without an email address (e.g. "Abhradeep Pal")
+  const sanitizedName = trimmed.replace(/[<>():]/g, "").trim();
+  return `${sanitizedName || "Abhradeep Portfolio"} <${defaultEmail}>`;
+}
+
+const contactBuckets = new Map<string, number[]>();
+const CONTACT_WINDOW_MS = 600000;
+const CONTACT_MAX_REQUESTS = 5;
+
+async function handleContact(request: Request, env: CloudflareWorkerEnv): Promise<Response> {
+  const reply = (body: object, status: number, extra: Record<string,string> = {}) =>
+    jsonResponse(body, status, { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': new URL(request.url).origin, ...extra });
+  const fail = (error: string, status = 400, extra: Record<string,string> = {}) =>
+    reply({ success: false, delivered: false, error }, status, extra);
+  if (request.method !== 'POST') return fail('Method not allowed', 405, { Allow: 'POST' });
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== new URL(request.url).origin) return fail('Origin not allowed', 403);
+  if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type') || '')) return fail('Expected JSON payload', 415);
+  const now = Date.now();
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  for (const [key, hits] of contactBuckets) {
+    if (!hits.some(ts => now - ts < CONTACT_WINDOW_MS)) contactBuckets.delete(key);
+  }
+  const hits = (contactBuckets.get(ip) || []).filter(ts => now - ts < CONTACT_WINDOW_MS);
+  if (hits.length >= CONTACT_MAX_REQUESTS || (!contactBuckets.has(ip) && contactBuckets.size >= 10000))
+    return fail('Too many contact requests. Please wait a few minutes or email Abhradeep directly.', 429, { 'Retry-After': '600' });
+  contactBuckets.set(ip, [...hits, now]);
+  try {
+    const reader = request.body?.getReader();
+    if (!reader) return fail('Invalid request payload.');
+    const decoder = new TextDecoder();
+    let raw = '', size = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 32768) { await reader.cancel(); return fail('Request too large.', 413); }
+      raw += decoder.decode(value, { stream: true });
+    }
+    raw += decoder.decode();
+    let body: Record<string, unknown>;
+    try { body = JSON.parse(raw); } catch { return fail('Invalid request payload.'); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return fail('Invalid request payload.');
+    const strip = (v: string) => v.replace(/[\r\n]+/g, ' ').trim();
+    const name = typeof body.name === 'string' ? strip(body.name) : '';
+    const email = typeof body.email === 'string' ? strip(body.email) : '';
+    const subject = typeof body.subject === 'string' ? strip(body.subject).slice(0,160) : '';
+    const message = typeof body.message === 'string' ? body.message.trim() : '';
+    if (name.length < 2 || name.length > 100) return fail('Please enter a name between 2 and 100 characters.');
+    if (email.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email)) return fail('Please enter a valid email address.');
+    if (message.length < 5 || message.length > 5000) return fail('Message must be between 5 and 5,000 characters.');
+    const key = env.RESEND_API_KEY?.trim();
+    if (!key || key === 'your_api_key_here') return fail('Email delivery is not configured right now. Please contact Abhradeep directly via email.', 503);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          from: formatResendFromField(env.CONTACT_SENDER_EMAIL),
+          to: [env.CONTACT_RECEIVER_EMAIL?.trim() || 'palabhradeep635@gmail.com'],
+          reply_to: email,
+          subject: 'New Portfolio Inquiry — ' + name,
+          text: ['Name: ' + name, 'Email: ' + email, 'Subject: ' + (subject || 'Collaboration Inquiry'), 'Timestamp: ' + new Date().toISOString(), '', message].join('\n'),
+        }),
+      });
+      const result = await response.json() as { id?: string };
+      if (!response.ok || !result.id) return fail('Email delivery failed via the mail provider. Please try again or email Abhradeep directly.', 502);
+      return reply({ success: true, delivered: true, message: 'Your message has been accepted by the email provider.' }, 200);
+    } catch {
+      return fail('Email delivery failed via the mail provider. Please try again or email Abhradeep directly.', 502);
+    } finally { clearTimeout(timer); }
+  } catch { return fail('Failed to process portfolio dispatch message.', 500); }
 }
 
 export default {
@@ -209,6 +325,10 @@ export default {
         recentCommits: gh.recentCommits,
         lastUpdated: stats.synchronization.lastSyncedAt,
       });
+    }
+
+    if (pathname === '/api/contact') {
+      return handleContact(request, env);
     }
 
     // Unknown API routes must return genuine 404 JSON rather than SPA HTML
