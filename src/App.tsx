@@ -65,8 +65,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 gsap.registerPlugin(ScrollTrigger);
 
-import flowFieldImg from './assets/images/flow_field_editorial_art_1796405217678.jpg';
-import flowFieldWebp from './assets/images/flow_field_editorial_art.webp';
+import { EngineeringCard, EngineeringExperience } from './components/EngineeringExperience';
 
 
 
@@ -121,6 +120,11 @@ const VisitorGuide: React.FC<{ ready: boolean; onLaunchWrapped: () => void }> = 
       return () => { window.removeEventListener('resize', position); window.removeEventListener('scroll', position); animation.current?.cancel(); };
     }
   }, [open, ready]);
+  useEffect(() => {
+    const dismiss = () => { animation.current?.cancel(); setOpen(false); };
+    window.addEventListener('engineering-enter', dismiss);
+    return () => window.removeEventListener('engineering-enter', dismiss);
+  }, []);
   if (!ready || !open) return null;
   const close = (launch = false) => {
     if (closing.current) return;
@@ -164,30 +168,6 @@ const VisitorGuide: React.FC<{ ready: boolean; onLaunchWrapped: () => void }> = 
       </div>
     </aside>
   </>;
-};
-
-const EngineeringFilm = React.lazy(() => import('./components/EngineeringJourneyFilm'));
-const EngineeringBridge: React.FC = () => {
-  const ref = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(false);
-  const [lite, setLite] = useState(true);
-  useEffect(() => {
-    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-    setLite(window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches || (memory !== undefined && memory <= 4) || (navigator.hardwareConcurrency || 8) <= 4);
-    const el = ref.current;
-    if (!el) return;
-    if (!('IntersectionObserver' in window)) { setNear(true); return; }
-    const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { setNear(true); observer.disconnect(); } }, {rootMargin:'700px'});
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  return <div ref={ref} style={{background:'#070a0d',color:'#f3eee5'}}>
-    <div style={{height:96,background:'linear-gradient(to bottom, #171511, #070a0d)'}} aria-hidden="true"/>
-    <ErrorBoundary scope="section" sectionTitle="Engineering film">
-      {near ? <React.Suspense fallback={<div style={{minHeight:'70svh',display:'grid',placeItems:'center'}}>Preparing the engineering journey…</div>}><EngineeringFilm cinematicDepthOfField={!lite}/></React.Suspense> : <div style={{minHeight:'70svh'}}/>}
-    </ErrorBoundary>
-    <div style={{height:96,background:'linear-gradient(to bottom, #070a0d, #171511)'}} aria-hidden="true"/>
-  </div>;
 };
 
 const WrappedPage = React.lazy(() => import('./features/wrapped/2026/WrappedPage'));
@@ -477,174 +457,6 @@ const WORKING_METHODS = [
     body: 'Each project is documented with clear scope—distinguishing completed research pipelines and hardware prototypes from ongoing repositories and hackathon concepts.'
   }
 ];
-
-/* ==========================================================================
-   LIGHTWEIGHT INTERACTIVE FLOW-FIELD ARTWORK (IntersectionObserver Gated)
-   ========================================================================== */
-
-const InteractiveFlowField: React.FC = () => {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  useEffect(() => {
-    const container = containerRef.current;
-    const canvas = canvasRef.current;
-    if (!container || !canvas) return;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    let rafId = 0;
-    let isVisible = false;
-    let width = 0;
-    let height = 0;
-    let tick = 0;
-    const pointer = { x: 0.5, y: 0.45, active: false };
-
-    const particles = Array.from({ length: 42 }, (_, i) => ({
-      x: ((i * 73) % 100) / 100,
-      y: ((i * 41) % 100) / 100,
-      speed: 0.0012 + (i % 7) * 0.00025,
-      hueOffset: i % 2 === 0 ? '#ff4f2e' : '#f3eee5'
-    }));
-
-    const resize = () => {
-      const rect = container.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
-      width = Math.max(1, Math.floor(rect.width));
-      height = Math.max(1, Math.floor(rect.height));
-      canvas.width = Math.floor(width * dpr);
-      canvas.height = Math.floor(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-
-    const drawFrame = () => {
-      if (!isVisible) return;
-      tick += 0.012;
-      ctx.clearRect(0, 0, width, height);
-
-      // Draw subtle topographic vector field curves
-      const rows = 11;
-      const cols = 15;
-      const cellW = width / cols;
-      const cellH = height / rows;
-
-      for (let r = 1; r < rows; r++) {
-        for (let c = 1; c < cols; c++) {
-          const px = c * cellW;
-          const py = r * cellH;
-          const dx = px / width - pointer.x;
-          const dy = py / height - pointer.y;
-          const dist = Math.hypot(dx, dy);
-          const influence = pointer.active ? Math.max(0, 1 - dist * 2.4) : 0;
-
-          const angle =
-            Math.sin(c * 0.35 + tick) * 0.9 +
-            Math.cos(r * 0.42 - tick * 0.8) * 0.9 +
-            influence * Math.atan2(dy, dx) * 1.3;
-
-          const len = 8 + influence * 10;
-          const x2 = px + Math.cos(angle) * len;
-          const y2 = py + Math.sin(angle) * len;
-
-          ctx.beginPath();
-          ctx.moveTo(px, py);
-          ctx.lineTo(x2, y2);
-          ctx.strokeStyle =
-            influence > 0.18
-              ? `rgba(255, 79, 46, ${0.28 + influence * 0.55})`
-              : 'rgba(243, 238, 229, 0.18)';
-          ctx.lineWidth = influence > 0.18 ? 1.5 : 1;
-          ctx.stroke();
-        }
-      }
-
-      // Draw drifting telemetry nodes along the field
-      for (const p of particles) {
-        const angle =
-          Math.sin(p.x * 4.5 + tick) * Math.PI * 0.65 +
-          Math.cos(p.y * 4.2 - tick * 0.7) * Math.PI * 0.65;
-        p.x = (p.x + Math.cos(angle) * p.speed + 1) % 1;
-        p.y = (p.y + Math.sin(angle) * p.speed + 1) % 1;
-
-        const sx = p.x * width;
-        const sy = p.y * height;
-        ctx.beginPath();
-        ctx.arc(sx, sy, p.hueOffset === '#ff4f2e' ? 2.1 : 1.5, 0, Math.PI * 2);
-        ctx.fillStyle =
-          p.hueOffset === '#ff4f2e'
-            ? 'rgba(255, 79, 46, 0.85)'
-            : 'rgba(243, 238, 229, 0.55)';
-        ctx.fill();
-      }
-
-      rafId = window.requestAnimationFrame(drawFrame);
-    };
-
-    resize();
-    window.addEventListener('resize', resize, { passive: true });
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        isVisible = Boolean(entry && entry.isIntersecting);
-        window.cancelAnimationFrame(rafId);
-        if (isVisible) {
-          rafId = window.requestAnimationFrame(drawFrame);
-        }
-      },
-      { threshold: 0.08 }
-    );
-    observer.observe(container);
-
-    const onPointerMove = (e: PointerEvent) => {
-      const rect = container.getBoundingClientRect();
-      pointer.x = (e.clientX - rect.left) / Math.max(1, rect.width);
-      pointer.y = (e.clientY - rect.top) / Math.max(1, rect.height);
-      pointer.active = true;
-    };
-
-    const onPointerLeave = () => {
-      pointer.active = false;
-    };
-
-    container.addEventListener('pointermove', onPointerMove, { passive: true });
-    container.addEventListener('pointerleave', onPointerLeave, { passive: true });
-
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', resize);
-      observer.disconnect();
-      container.removeEventListener('pointermove', onPointerMove);
-      container.removeEventListener('pointerleave', onPointerLeave);
-    };
-  }, []);
-
-  return (
-    <div ref={containerRef} className="flow-art" aria-label="Interactive edge telemetry field artwork">
-      <picture className="block absolute inset-0 w-full h-full">
-        <source srcSet={flowFieldWebp} type="image/webp" />
-        <img
-          src={flowFieldImg}
-          alt="Generative topographic contour lines representing edge telemetry fields"
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          className="flow-backdrop"
-        />
-      </picture>
-      <canvas ref={canvasRef} />
-      <div className="flow-caption">
-        <span>Edge Signal Field</span>
-        <span className="text-[#ff6746]">Interactive</span>
-      </div>
-      <div className="flow-footer">
-        <span>Move cursor to disturb field</span>
-        <span>ESP32 · EfficientNet · C++</span>
-      </div>
-    </div>
-  );
-};
 
 /* ==========================================================================
    MAIN PORTFOLIO APPLICATION
@@ -1199,23 +1011,6 @@ export default function App() {
         }
       );
 
-      // 1C. Reversible scroll-linked depth on inner About flow-field backdrop (GPU only)
-      gsap.fromTo(
-        '#about .flow-art picture',
-        { yPercent: 4, scale: 1.04 },
-        {
-          yPercent: -4,
-          scale: 1,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: '#about',
-            start: 'top bottom',
-            end: 'bottom top',
-            scrub: true
-          }
-        }
-      );
-
       // 2. Cinematic Transition: Journey Chapter (.journey-chapter) -> Selected Work Chapter (.work-section)
       //    Interpolate only the lightweight CSS veil variable so rapid/reverse scrolling remains smooth
       //    and Selected Work cards reach full brightness promptly once in view.
@@ -1337,23 +1132,6 @@ export default function App() {
             start: 'top 76%',
             end: 'bottom 45%',
             scrub: 0.5
-          }
-        }
-      );
-
-      // About Me InteractiveFlowField subtle reversible mask reveal
-      gsap.fromTo(
-        '#about .flow-art',
-        { clipPath: 'inset(6% 4% 6% 4% round 28px)', opacity: 0.8 },
-        {
-          clipPath: 'inset(0% 0% 0% 0% round 28px)',
-          opacity: 1,
-          ease: 'power2.out',
-          scrollTrigger: {
-            trigger: '#about',
-            start: 'top 88%',
-            end: 'top 38%',
-            scrub: 0.35
           }
         }
       );
@@ -1921,9 +1699,9 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Right Column: Balanced Interactive Flow Field Centerpiece */}
+              {/* Right Column: Engineering device cinematic preview */}
               <div className="about-dossier-col">
-                <InteractiveFlowField />
+                <EngineeringCard />
               </div>
             </div>
           </div>
@@ -1932,7 +1710,7 @@ export default function App() {
         {/* ====================================================================
             CHAPTER 3: JOURNEY — INDEPENDENT ACADEMIC & CAREER EVOLUTION CHAPTER
            ==================================================================== */}
-        <EngineeringBridge />
+        <EngineeringExperience />
         <section className="chapter-section journey-chapter" aria-label="Engineering Journey">
           <div className="chapter-container">
             <HorizontalCareerTimeline />
@@ -2337,3 +2115,4 @@ export default function App() {
     </div>
   );
 }
+

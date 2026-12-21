@@ -2,28 +2,15 @@
 /**
  * EngineeringJourney Cinematic — a scroll-driven original conceptual system, from embedded
  * telemetry device to developer workstation. React + Three.js only.
- * Designed as a full-width sibling between About and Journey, not a sidebar.
+ * Mounted only in the shared card-to-fullscreen experience on capable devices.
  * Original studio scene; hardware and human geometry are illustrative, not scans. Telemetry and software output are simulated.
  */
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useEffect,useRef} from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const clamp=(x:number)=>Math.max(0,Math.min(1,x));
 const ease=(a:number,b:number,x:number)=>{const t=clamp((x-a)/(b-a));return t*t*t*(t*(t*6-15)+10);};
-const beats=[
- {title:'From sensors',end:'to software.',tag:'Embedded IoT',detail:'I build systems that turn physical measurements into data people can use.',at:0,short:'Device'},
- {title:'Under the',end:'enclosure.',tag:'Mechanical design',detail:'Four threaded fasteners release the cover, exposing the sensing and radio modules.',at:.18,short:'Enclosure'},
- {title:'A signal',end:'takes shape.',tag:'Circuit design',detail:'The sensor measures temperature and humidity. An ESP32 prepares each reading for the radio.',at:.241,short:'Circuit'},
- {title:'Inside the',end:'silicon.',tag:'ESP32 · Concept cutaway',detail:'Fine gold wires connect the silicon die to its leads. The die layout is illustrative.',at:.351,short:'Silicon'},
- {title:'Back in',end:'alignment.',tag:'Assembly',detail:'The chip, shield and enclosure return to their seats before the fasteners tighten.',at:.47,short:'Assembly'},
- {title:'A serial',end:'connection.',tag:'USB · C++',detail:'Firmware packages each reading and sends it over USB to the workstation.',at:.57,short:'Firmware'},
- {title:'A moving',end:'window.',tag:'Data structures',detail:'A ring buffer keeps the latest 64 samples. Each insertion takes constant time.',at:.722,short:'Algorithms'},
- {title:'Models into',end:'applications.',tag:'Python · AI & ML · APIs',detail:'Here, Python prepares telemetry for inference. In my computer vision work, I use EfficientNet-B3 to classify plant disease.',at:.766,short:'Software'},
- {title:'Behind the',end:'systems.',tag:'Abhradeep Pal',detail:'I study computer science at Chandigarh University, with a focus on AI, embedded devices and full-stack software.',at:.966,short:'Engineer'},
-] as const;
-const beatAt=(p:number)=>p<.076?0:p<.213?1:p<.279?2:p<.393?3:p<.536?4:p<.697?5:p<.744?6:p<.887?7:8;
-
 // High-dynamic-range studio reflections: two large strip softboxes and warm edge light.
 // Generated as a linear float equirectangular texture for physically based metal shading.
 function studioEnvironment(renderer:THREE.WebGLRenderer){
@@ -889,141 +876,23 @@ function composeShot(camera:THREE.PerspectiveCamera,p:number,aspect:number,edito
  return {focus,aperture:.77+.37*macro-.64*sw-.36*ease(.88,.95,p),cx,cy};
 }
 
-const STYLE=`
-.engineering-journey[data-backup=true] .ej-film{object-fit:contain;width:76%;left:28%}
-.engineering-journey[data-backup=true][data-clean=true] .ej-film{width:100%;left:0}
-@media(max-aspect-ratio:11/10){.engineering-journey[data-backup=true] .ej-film{width:100%;left:0;top:7%}}
-@media(max-width:390px){.engineering-journey .ej-actions{gap:6px}.engineering-journey .ej-brand b{font-size:16px}.engineering-journey .ej-sticky{padding-inline:16px}}
-.engineering-journey{--accent:#f29867;--ivory:#f9f4eb;--gutter:clamp(24px,5.2vw,112px);background:#080b0e;color:var(--ivory);position:relative;width:100%;height:880vh;height:880svh;font-family:var(--font-sans,'Helvetica Neue',Arial,sans-serif);isolation:isolate}
-.engineering-journey *{box-sizing:border-box}
-.engineering-journey button{cursor:pointer;border:0;background:none;color:inherit;font:inherit;padding:0;letter-spacing:inherit;appearance:none;-webkit-tap-highlight-color:transparent}
-.engineering-journey button:focus-visible,.engineering-journey input:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
-.ej-sticky{height:100vh;height:100svh;position:sticky;top:0;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;background:#080c10;isolation:isolate;padding:max(28px,4.5vh) var(--gutter) max(22px,4vh)}
-.ej-view,.ej-canvas,.ej-view:after,.ej-canvas canvas,.ej-film{position:absolute;inset:0;width:100%;height:100%}
-.ej-view{z-index:-1;touch-action:pan-y;pointer-events:none}.ej-canvas canvas{display:block}
-.ej-view:after{content:"";background:linear-gradient(90deg,#06090cf7 0%,#070a0edb 20%,#07090d94 31%,#080a0d11 52%,transparent 70%),linear-gradient(0deg,#080a0ded 0%,#080b107d 12%,transparent 28%,transparent 80%,#02030599)}
-.ej-top,.ej-footer,.ej-brand,.ej-actions,.ej-play,.ej-nav,.ej-meter,.ej-tag,.ej-cue{display:flex;align-items:center}
-.ej-top,.ej-footer,.ej-meter,.ej-nav{justify-content:space-between}
-.ej-brand{gap:20px}.ej-brand b{font-size:clamp(18px,1.6vw,26px);letter-spacing:-.058em;font-weight:650}
-.ej-brand b i{color:var(--accent);font-style:normal}.ej-brand small{font-size:13px;letter-spacing:-.015em;color:#c7c8c9;border-left:1px solid #ffffff50;padding:3px 0 3px 20px}
-.ej-actions{gap:12px}.engineering-journey .ej-play,.engineering-journey .ej-clean{border:1px solid #ffffff55;border-radius:99px;font-size:13px;font-weight:500;height:42px;display:flex;align-items:center;justify-content:center;transition:background .2s,border-color .2s;background:#0c101632}
-.engineering-journey .ej-play{padding:0 19px;gap:11px;min-width:113px}.engineering-journey .ej-clean{width:42px}
-.engineering-journey .ej-play:hover,.engineering-journey .ej-clean:hover{background:#ffffff1a;border-color:#fff9}
-.ej-tri{border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:8px solid var(--accent)}
-.ej-pause{height:11px;width:8px;border:solid var(--accent);border-width:0 3px}
-.ej-copy{width:36%;position:absolute;left:var(--gutter);top:47%;transform:translateY(-50%);pointer-events:none}
-.ej-take{animation:ej-arrive .48s cubic-bezier(.23,.8,.27,1) both}
-@keyframes ej-arrive{from{opacity:0;transform:translateY(11px)}to{opacity:1;transform:translateY(0)}}
-.ej-tag{font:500 clamp(10px,.81vw,14px) 'SFMono-Regular',Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);gap:12px;margin:0 0 clamp(16px,2.8vh,32px)}
-.ej-tag:before{content:'';width:30px;height:1px;background:var(--accent)}
-.engineering-journey .ej-title{font-size:clamp(35px,4.91vw,112px);font-weight:500;line-height:1.01;letter-spacing:-.061em;color:var(--ivory);margin:0;text-wrap:nowrap}
-.ej-title em{display:block;font-family:Georgia,'Times New Roman',serif;font-weight:400;letter-spacing:-.052em;color:#f2b18e;font-size:1.065em;line-height:1.05}
-.engineering-journey .ej-desc{font-size:clamp(15px,1.23vw,22px);letter-spacing:-.012em;line-height:1.52;color:#c1c4c8;margin:clamp(16px,3vh,32px) 0 0;max-width:min(32ch,82%);text-wrap:pretty}
-.ej-footer{flex-direction:column;align-items:stretch;gap:9px}.ej-meter{width:100%;font-size:12px;letter-spacing:.02em;color:#d6d6d7}
-.ej-meter time{font:11px monospace;color:#d0d2d3}.ej-cue{gap:9px}
-.ej-timeline{position:relative;height:19px;display:flex;align-items:center}
-.ej-track{width:100%;height:2px;background:#ffffff36;position:relative}.ej-fill{width:100%;height:100%;background:var(--accent);transform:scaleX(0);transform-origin:left}
-.ej-track:after{content:"";width:8px;height:8px;position:absolute;top:-3px;background:#ffb289;border-radius:50%;left:var(--pos,0%);transform:translateX(-50%)}
-.ej-timeline input{opacity:0;position:absolute;width:100%;margin:0;inset:-6px 0;height:31px;cursor:pointer;touch-action:pan-y}
-.ej-timeline:focus-within .ej-track{outline:1px solid var(--accent);outline-offset:4px}
-.engineering-journey .ej-step{display:flex;align-items:center;gap:8px;font-size:clamp(12px,1vw,17px);color:#b2b7bc;height:34px;transition:color .22s ease}
-.engineering-journey .ej-step[aria-current=true],.engineering-journey .ej-step:hover{color:var(--ivory)}
-.ej-step:before{content:"";display:block;width:6px;height:6px;border-radius:50%;background:#ffffff42}.ej-step[aria-current=true]:before{background:var(--accent);box-shadow:0 0 10px #ed956680}
-.ej-fallback{position:absolute;right:9%;width:32%;top:48%;color:#cfc9bf;line-height:1.55}.ej-film{object-fit:cover}
-.engineering-journey[data-clean=true] .ej-copy,.engineering-journey[data-clean=true] .ej-footer,.engineering-journey[data-clean=true] .ej-brand{visibility:hidden}
-.engineering-journey[data-clean=true] .ej-view:after{background:none}
-.engineering-journey[data-clean=true] .ej-actions{opacity:.24;transition:opacity .2s}.engineering-journey[data-clean=true] .ej-actions:is(:hover,:focus-within){opacity:1}
-@media(max-aspect-ratio:11/10){
- .ej-sticky{padding-top:max(20px,3.1svh);padding-bottom:max(14px,2.2svh)}
- .ej-view:after{background:linear-gradient(#05080ce8 0%,#05080cb5 24%,#06080b33 41%,transparent 53%,transparent 72%,#05080cef 91%)}
- .ej-copy{top:12.5%;transform:none;width:88%}.ej-tag{font-size:10px;margin-bottom:11px}.ej-tag:before{width:22px}
- .engineering-journey .ej-title{font-size:min(8.2vw,5.4svh);letter-spacing:-.052em;white-space:normal;text-wrap:balance}
- .ej-title em{display:inline}.engineering-journey .ej-desc{font-size:clamp(13px,1.85svh,18px);margin-top:10px;max-width:43ch;line-height:1.42}
- .ej-brand small{display:none}.ej-footer{gap:3px}.engineering-journey .ej-step{font-size:0;flex:1;justify-content:center;gap:0;height:42px}.ej-step:before{width:7px;height:7px}
- .ej-meter{font-size:11px}.ej-fallback{top:57%;left:var(--gutter);width:76%}.ej-film{object-fit:contain}
- .engineering-journey .ej-play,.engineering-journey .ej-clean{height:37px;font-size:12px}.engineering-journey .ej-clean{width:37px}.engineering-journey .ej-play{padding:0 14px;min-width:98px}
+/** Live renderer only. The portfolio shell owns scroll, layout, controls and fallback.
+ * The same timeline is used for both the live scene and the rendered film. */
+export interface FilmState { progress: number; visible: boolean }
+export interface EngineeringSceneProps {
+ state: React.RefObject<FilmState>;
+ invalidate: React.MutableRefObject<() => void>;
+ onReady: () => void;
+ onFailure: () => void;
 }
-@media(min-aspect-ratio:11/10) and (max-width:980px){.engineering-journey .ej-step{font-size:11px}.ej-step:before{display:none}.engineering-journey .ej-step[aria-current=true]{color:var(--accent)}}
-@media(max-height:550px) and (orientation:landscape){
- .ej-sticky{padding:12px var(--gutter)}.ej-brand small,.ej-meter,.ej-step:before{display:none}.ej-footer{gap:0}.engineering-journey .ej-title{font-size:min(5.1vw,11vh)}.engineering-journey .ej-desc{font-size:12px;margin-top:10px;line-height:1.3}.ej-tag{margin-bottom:8px;font-size:9px}.ej-copy{top:49%}.engineering-journey .ej-step{font-size:10px;height:28px}.engineering-journey .ej-play,.engineering-journey .ej-clean{height:32px}
-}
-@media(prefers-reduced-motion:reduce){.engineering-journey{height:360svh}.ej-take{animation:none}}
-`;
-export interface EngineeringJourneyProps{
- className?:string;
- cinematicDepthOfField?:boolean;
- /** Optional local H.264 render used if WebGL2 is lost or unavailable. */
- fallbackSrc?:string;
- /** Audio file or the 36-second film with audio. Only plays with user consent. */
- soundSrc?:string;
-}
-const clock=(p:number)=>'00:'+String(Math.floor(36*clamp(p))).padStart(2,'0');
-export default function EngineeringJourney({className='',cinematicDepthOfField=true,fallbackSrc,soundSrc}:EngineeringJourneyProps){
- const host=useRef<HTMLElement>(null),viewport=useRef<HTMLDivElement>(null),bar=useRef<HTMLDivElement>(null);
- const slider=useRef<HTMLInputElement>(null),timecode=useRef<HTMLTimeElement>(null);
- const [chapter,setChapter]=useState(0),[fallback,setFallback]=useState(false),[playing,setPlaying]=useState(false),[clean,setClean]=useState(false),[sound,setSound]=useState(false),[reducedMotion,setReducedMotion]=useState(false);
- const playRaf=useRef(0),audio=useRef<HTMLAudioElement>(null),backup=useRef<HTMLVideoElement>(null),actual=useRef(0),isClean=useRef(false);
- const refresh=useRef(()=>{}),lastChapter=useRef(-1);
- function syncUI(p:number){
-  actual.current=p;const j=beatAt(p);
-  if(lastChapter.current!==j){setChapter(j);lastChapter.current=j;}
-  if(bar.current){bar.current.style.transform='scaleX('+p+')';bar.current.parentElement?.style.setProperty('--pos',100*p+'%')}
-  if(timecode.current)timecode.current.textContent=clock(p)+' / 00:36';
-  if(slider.current){slider.current.value=String(Math.round(p*10000));slider.current.setAttribute('aria-valuetext',beats[j].short+' '+clock(p))}
-  const v=backup.current;
-  if(v&&v.readyState>=1&&Number.isFinite(v.duration)&&!v.seeking){
-   const to=Math.max(0,Math.min(p*v.duration,v.duration-.046));
-   if(Math.abs(v.currentTime-to)>.035)v.currentTime=to;
-  }
- }
- function stopFilm(){cancelAnimationFrame(playRaf.current);playRaf.current=0;audio.current?.pause();setPlaying(false)}
- function setTime(p:number,smooth=false){
-  const el=host.current;if(!el)return;const start=window.scrollY+el.getBoundingClientRect().top,travel=Math.max(1,el.offsetHeight-window.innerHeight);
-  window.scrollTo({top:Math.round(start+clamp(p)*travel),behavior:smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});
- }
- function seek(p:number,smooth=true){stopFilm();setTime(p,smooth)}
- function startAudio(p:number){
-  const a=audio.current;if(!a)return;a.currentTime=p*36;
-  a.play()?.catch(()=>{if(playRaf.current)setSound(false)});
- }
- function playFilm(){
-  if(playRaf.current){stopFilm();return}
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches){seek(beats[(chapter+1)%beats.length].at,false);return}
-  const begin=actual.current>.995?0:actual.current;let t0=-1;
-  if(sound)startAudio(begin);
-  setPlaying(true);
-  const animate=(t:number)=>{
-   if(t0<0)t0=t;
-   const p=Math.min(1,begin+(t-t0)/36000);setTime(p);
-   if(p<1)playRaf.current=requestAnimationFrame(animate);else stopFilm();
-  };
-  playRaf.current=requestAnimationFrame(animate);
- }
+export default function EngineeringScene({state,invalidate,onReady,onFailure}:EngineeringSceneProps){
+ const viewport=useRef<HTMLDivElement>(null);
  useEffect(()=>{
-  const cancel=()=>{if(playRaf.current)stopFilm()};
-  const hide=()=>{if(document.hidden)cancel()};
-  const key=(e:KeyboardEvent)=>{if(['PageUp','PageDown','Home','End','ArrowUp','ArrowDown'].includes(e.key))cancel();if(e.key==='Escape'){isClean.current=false;setClean(false);refresh.current();cancel()}};
-  window.addEventListener('wheel',cancel,{passive:true});window.addEventListener('touchmove',cancel,{passive:true});window.addEventListener('keydown',key);document.addEventListener('visibilitychange',hide);
-  return()=>{cancelAnimationFrame(playRaf.current);window.removeEventListener('wheel',cancel);window.removeEventListener('touchmove',cancel);window.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',hide)};
- },[]);
- useEffect(()=>{
-  const el=host.current,container=viewport.current;if(!el||!container)return;
-  let desired=0,current=0,raf=0,lastTime=0,visible=false,dead=false,lost=false;
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const scroll=()=>{
-    const rect=el.getBoundingClientRect();
-    desired=clamp(-rect.top/Math.max(1,rect.height-window.innerHeight));
-    if(lost)syncUI(desired);else schedule();
-  };
-  const change=()=>{setReducedMotion(reduced.matches);stopFilm();scroll()};
-  setReducedMotion(reduced.matches);
+  const container=viewport.current;if(!container)return;
   let renderer:THREE.WebGLRenderer;
-  try{renderer=new THREE.WebGLRenderer({alpha:false,antialias:true,powerPreference:cinematicDepthOfField?'high-performance':'low-power'});}
-  catch{
-   lost=true;setFallback(true);scroll();window.addEventListener('scroll',scroll,{passive:true});window.addEventListener('resize',scroll);reduced.addEventListener('change',change);
-   return()=>{window.removeEventListener('scroll',scroll);window.removeEventListener('resize',scroll);reduced.removeEventListener('change',change)};
-  }
-  setFallback(false);renderer.setPixelRatio(1);renderer.setClearColor(0x070a0d,1);renderer.outputColorSpace=THREE.SRGBColorSpace;
+  try{renderer=new THREE.WebGLRenderer({alpha:false,antialias:true,powerPreference:'high-performance',failIfMajorPerformanceCaveat:true});}
+  catch{onFailure();return;}
+  renderer.setPixelRatio(1);renderer.setClearColor(0x070a0d,1);renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
   renderer.domElement.setAttribute('aria-label','Animated cutaway of a telemetry node and an engineer at work');renderer.domElement.setAttribute('role','img');container.appendChild(renderer.domElement);
@@ -1032,9 +901,9 @@ export default function EngineeringJourney({className='',cinematicDepthOfField=t
   try{env=studioEnvironment(renderer);scene.environment=env.texture;scene.environmentIntensity=.56;}catch{renderer.setRenderTarget(null)}
   const camera=new THREE.PerspectiveCamera(36,1,.025,100);
   let lens:ReturnType<typeof filmLens>|null=null;
-  if(cinematicDepthOfField&&renderer.extensions.has('EXT_color_buffer_float'))lens=filmLens(renderer);
+  if(true&&renderer.extensions.has('EXT_color_buffer_float'))lens=filmLens(renderer);
   scene.add(new THREE.HemisphereLight('#afc5eb','#181821',.29));
-  const light=new THREE.DirectionalLight('#e6f4ff',1.35);light.position.set(-5,8,2.6);light.castShadow=true;light.shadow.mapSize.set(1536,1536);light.shadow.camera.left=-9;light.shadow.camera.right=9;light.shadow.camera.top=9;light.shadow.camera.bottom=-9;light.shadow.bias=-.0003;light.shadow.normalBias=.005;light.shadow.radius=4;scene.add(light);
+  const light=new THREE.DirectionalLight('#e6f4ff',1.35);light.position.set(-5,8,2.6);light.castShadow=true;light.shadow.mapSize.set(1024,1024);light.shadow.camera.left=-9;light.shadow.camera.right=9;light.shadow.camera.top=9;light.shadow.camera.bottom=-9;light.shadow.bias=-.0003;light.shadow.normalBias=.005;light.shadow.radius=4;scene.add(light);
   const fill=new THREE.DirectionalLight('#8fbfff',.81);fill.position.set(6,5,-7);scene.add(fill);
   const rim=new THREE.DirectionalLight('#ff9146',.72);rim.position.set(5,2,-4);scene.add(rim);
   const screenSpill=new THREE.PointLight('#adc8e0',.85,7,2);screenSpill.position.set(2.25,2.0,-.85);scene.add(screenSpill);const lampSpill=new THREE.PointLight('#ff994e',8,8,2);lampSpill.position.set(-5.0,3.15,-3.25);scene.add(lampSpill);
@@ -1043,93 +912,52 @@ export default function EngineeringJourney({className='',cinematicDepthOfField=t
   const practical=new THREE.PointLight('#ff9c4b',13,7,1.8);practical.position.set(-2.7,3.855,-4.22);scene.add(practical);
   const blueWall=new THREE.PointLight('#66acfb',10,8,2);blueWall.position.set(4.21,3.41,-3.58);scene.add(blueWall);
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(70,70),new THREE.ShadowMaterial({color:0x000000,opacity:.24}));floor.rotation.x=-Math.PI/2;floor.position.y=-9.40;floor.receiveShadow=true;scene.add(floor);
-  let aspect=1,avgFrame=16.7,perfCount=0,tier=cinematicDepthOfField?0:2,lastQuality=0;
-  const surface=container;
-  if(innerWidth<780||!cinematicDepthOfField){light.shadow.mapSize.set(768,768);renderer.shadowMap.enabled=false}
-  renderer.shadowMap.autoUpdate=false;let prev=-1;
+  let aspect=1,avgFrame=16.7,perfCount=0,tier=0,lastQuality=0;
+  let raf=0,dead=false,ready=false,lastTime=0,prev=-1;
+  renderer.shadowMap.autoUpdate=false;
   function resize(){
-   const {width:w,height:h}=surface.getBoundingClientRect();if(!w||!h)return;
+   const w=container.clientWidth,h=container.clientHeight;if(!w||!h)return;
    aspect=w/h;
-   const maxDpr=Math.min(devicePixelRatio||1,1.75,Math.sqrt((w<780?1024000:2457600)/(w*h)));
-   const ratio=maxDpr*(tier===0?1:tier===1?.81:.68);
-   renderer.setDrawingBufferSize(Math.round(w),Math.round(h),ratio);
+   const ratio=Math.min(devicePixelRatio||1,1.5,Math.sqrt(1800000/(w*h)))*(tier===0?1:tier===1?.8:.65);
+   renderer.setDrawingBufferSize(w,h,ratio);
    schedule();
   }
-  function schedule(){if(!raf&&visible&&!dead&&!lost&&!document.hidden)raf=requestAnimationFrame(frame)}
-  refresh.current=schedule;
+  function schedule(){if(!raf&&!dead&&state.current.visible&&!document.hidden)raf=requestAnimationFrame(frame)}
   function frame(t:number){
-   raf=0;if(dead||lost||!visible||document.hidden)return;
-   const elapsed=lastTime?t-lastTime:0;lastTime=t;
-   const dt=Math.min(80,elapsed||16);
-   const k=(reduced.matches||playRaf.current)?1:1-Math.exp(-dt/84);
-   current+=(desired-current)*k;
-   if(Math.abs(current-desired)<.00012)current=desired;
-   if(elapsed>0&&elapsed<180&&!reduced.matches){
-    avgFrame=avgFrame*.954+elapsed*.046;perfCount++;
-    if(perfCount>52&&t-lastQuality>1800&&avgFrame>25&&tier<2){tier++;lastQuality=t;perfCount=0;resize()}
-   }
-   const p=reduced.matches?beats[beatAt(current)].at:current;
-   syncUI(current);
-   const shot=composeShot(camera,p,aspect,!isClean.current||aspect<1.1);
-   world.update(p,p*36000,reduced.matches);
-   if(prev<0||p>=.035&&p<=.638||p>=.81||Math.abs(prev-p)>.025){renderer.shadowMap.needsUpdate=true;prev=p}
-   if(lens&&tier<2&&!reduced.matches){
-    try{lens.render(scene,camera,shot.focus,shot.aperture,shot.cx,shot.cy)}
-    catch{renderer.setRenderTarget(null);lens.dispose();lens=null;renderer.render(scene,camera)}
-   }else renderer.render(scene,camera);
-   if(current!==desired)schedule();
+   raf=0;if(dead||!state.current.visible||document.hidden)return;
+   try{
+    const p=state.current.progress;
+    const elapsed=lastTime?t-lastTime:0;lastTime=t;
+    if(elapsed>0&&elapsed<100&&Math.abs(p-prev)>.0001){
+     avgFrame=avgFrame*.94+elapsed*.06;perfCount++;
+     if(perfCount>36&&t-lastQuality>1500&&avgFrame>28&&tier<2){tier++;lastQuality=t;perfCount=0;resize();if(tier===2)renderer.shadowMap.enabled=false;}
+     if(perfCount>48&&tier===2&&avgFrame>40){onFailure();return;}
+    }
+    const shot=composeShot(camera,p,aspect,aspect<1.1);
+    world.update(p,p*36000,false);
+    if(prev<0||Math.abs(prev-p)>.004){renderer.shadowMap.needsUpdate=true;prev=p;}
+    if(lens&&tier<2){
+     try{lens.render(scene,camera,shot.focus,shot.aperture,shot.cx,shot.cy)}
+     catch{renderer.setRenderTarget(null);lens.dispose();lens=null;renderer.render(scene,camera)}
+    }else renderer.render(scene,camera);
+    if(!ready){ready=true;onReady();}
+   }catch{onFailure();}
   }
-  const obs=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible){lastTime=0;scroll();schedule()}else{cancelAnimationFrame(raf);raf=0;}},{rootMargin:'100px'});
-  obs.observe(el);const ro=new ResizeObserver(resize);ro.observe(container);
-  function visibility(){if(document.hidden){cancelAnimationFrame(raf);raf=0}else{lastTime=0;schedule()}}
-  function contextLost(e:Event){e.preventDefault();lost=true;cancelAnimationFrame(raf);raf=0;setFallback(true)}
-  function contextRestored(){lost=false;setFallback(false);resize();scroll()}
-  window.addEventListener('scroll',scroll,{passive:true});window.addEventListener('resize',scroll,{passive:true});document.addEventListener('visibilitychange',visibility);reduced.addEventListener('change',change);
-  renderer.domElement.addEventListener('webglcontextlost',contextLost);renderer.domElement.addEventListener('webglcontextrestored',contextRestored);
-  resize();scroll();current=desired;
+  invalidate.current=schedule;
+  const ro=new ResizeObserver(resize);ro.observe(container);
+  function contextLost(e:Event){e.preventDefault();onFailure();}
+  function visibility(){lastTime=0;if(document.hidden){cancelAnimationFrame(raf);raf=0}else schedule()}
+  renderer.domElement.addEventListener('webglcontextlost',contextLost);
+  document.addEventListener('visibilitychange',visibility);
+  resize();schedule();
   return()=>{
-   dead=true;refresh.current=()=>{};cancelAnimationFrame(raf);obs.disconnect();ro.disconnect();
-   window.removeEventListener('scroll',scroll);window.removeEventListener('resize',scroll);document.removeEventListener('visibilitychange',visibility);reduced.removeEventListener('change',change);
-   renderer.domElement.removeEventListener('webglcontextlost',contextLost);renderer.domElement.removeEventListener('webglcontextrestored',contextRestored);
+   dead=true;invalidate.current=()=>{};cancelAnimationFrame(raf);ro.disconnect();
+   document.removeEventListener('visibilitychange',visibility);
+   renderer.domElement.removeEventListener('webglcontextlost',contextLost);
    const gs=new Set<THREE.BufferGeometry>(),ms=new Set<THREE.Material>(),ts=new Set<THREE.Texture>();
    scene.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Line){if(o instanceof THREE.InstancedMesh)o.dispose();gs.add(o.geometry);for(const m of (Array.isArray(o.material)?o.material:[o.material])){ms.add(m);Object.values(m).forEach(v=>{if(v instanceof THREE.Texture)ts.add(v)})}}});
    gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());ts.forEach(t=>t.dispose());env?.dispose();lens?.dispose();light.shadow.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();
-  }
- },[cinematicDepthOfField]);
- const beat=beats[chapter];
- return <section ref={host} className={'engineering-journey '+className} data-clean={clean} data-backup={fallback} aria-label="Engineering journey">
-  <style>{STYLE}</style>
-  <div className="ej-sticky">
-   <div className="ej-view">
-    <div ref={viewport} className="ej-canvas" style={{visibility:fallback?'hidden':'visible'}}/>
-    {fallback&&(fallbackSrc?<video className="ej-film" ref={backup} src={fallbackSrc} preload="auto" muted playsInline onLoadedData={()=>syncUI(actual.current)} onSeeked={()=>syncUI(actual.current)} aria-label="Rendered engineering journey"/>:<p className="ej-fallback">WebGL 2 is unavailable. Scroll to explore the nine chapters.</p>)}
-   </div>
-   {soundSrc&&<audio ref={audio} src={soundSrc} preload="none"/>}
-   <header className="ej-top">
-    <div className="ej-brand"><b>Abhradeep Pal<i>.</i></b><small>Engineering journey</small></div>
-    <div className="ej-actions">
-     {soundSrc&&!reducedMotion&&<button className="ej-clean" type="button" aria-label={sound?'Mute film':'Enable film sound'} title={sound?'Mute film':'Enable film sound'} aria-pressed={sound} onClick={()=>{if(sound)audio.current?.pause();else if(playing)startAudio(actual.current);setSound(!sound)}}>
-      <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path d={sound?'M16 8q4 4 0 8M19 5q7 7 0 14':'m16 10 5 5m0-5-5 5'}/></svg>
-     </button>}
-     <button className="ej-clean" type="button" title={clean?'Show details':'Hide details'} aria-label={clean?'Show details':'Hide details'} aria-pressed={clean} onClick={()=>{isClean.current=!clean;setClean(!clean);refresh.current()}}>
-      <svg width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d={clean?'M3 8h5V3m8 0v5h5M3 16h5v5m8 0v-5h5':'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6'}/></svg>
-     </button>
-     <button className="ej-play" type="button" aria-pressed={playing} onClick={playFilm}><i className={playing?'ej-pause':'ej-tri'} aria-hidden="true"/>{reducedMotion?'Next shot':playing?'Pause film':'Play film'}</button>
-    </div>
-   </header>
-   <div className="ej-copy"><div key={chapter} className="ej-take">
-    <p className="ej-tag">{beat.tag}</p><h2 className="ej-title">{beat.title} <em>{beat.end}</em></h2><p className="ej-desc">{beat.detail}</p>
-   </div></div>
-   <div className="ej-footer">
-    <div className="ej-meter">
-     <span className="ej-cue">{playing?'Playing':<><span aria-hidden="true">↓</span> Scroll to explore</>}</span>
-     <time ref={timecode}>00:00 / 00:36</time>
-    </div>
-    <div className="ej-timeline"><div className="ej-track"><div className="ej-fill" ref={bar}/></div>
-     <input ref={slider} aria-label="Film position" type="range" min={0} max={10000} defaultValue={0} onPointerDown={stopFilm} onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();seek(actual.current+(e.key==="ArrowRight"?.01:-.01),false)}}} onChange={e=>seek(+e.currentTarget.value/10000,false)}/>
-    </div>
-    <nav className="ej-nav" aria-label="Engineering chapters">{beats.map((b,i)=><button type="button" key={b.title} className="ej-step" aria-label={b.short} aria-current={chapter===i} onClick={()=>seek(b.at)}>{b.short}</button>)}</nav>
-   </div>
-  </div>
- </section>;
+  };
+ },[state,invalidate,onReady,onFailure]);
+ return <div ref={viewport} className="engineering-live-canvas" aria-hidden="true"/>;
 }

@@ -1,0 +1,62 @@
+.engineering-card{position:relative;display:flex;flex-direction:column;justify-content:space-between;width:100%;min-height:340px;height:100%;border:1px solid #41382f;border-radius:28px;overflow:hidden;background:#080c10;color:#f3eee5;text-align:left;padding:24px;font-family:var(--font-sans);isolation:isolate}
+.engineering-card img,.engineering-stage-picture img,.engineering-stage-picture video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#080c10}
+.engineering-card::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#080c10a0,transparent 28%,transparent 60%,#080c10ed)}
+.engineering-card img{z-index:-2;transition:transform .45s ease}
+.engineering-card:hover img{transform:scale(1.025)}
+.engineering-card-top,.engineering-card-bottom{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.engineering-card-top{font:500 11px var(--font-mono);text-transform:uppercase;letter-spacing:.08em;color:#e0d5c7}
+.engineering-card-bottom strong{display:block;font:500 clamp(20px,2vw,30px)/1.1 var(--font-serif)}
+.engineering-card-bottom small{display:block;color:#c5beb4;font:12px var(--font-sans);margin-top:8px}
+.engineering-card-arrow{font-size:23px;border:1px solid #ffffff66;border-radius:50%;width:42px;height:42px;display:grid;place-items:center;flex-shrink:0}
+.engineering-track{position:relative;z-index:12;height:540vh;height:540svh;background:#080c10}
+.engineering-stage{position:fixed;left:0;top:0;z-index:40;overflow:hidden;isolation:isolate;background:#080c10;color:#f3eee5;visibility:hidden;pointer-events:none;font-family:var(--font-sans)}
+.engineering-stage[data-phase=full]{pointer-events:auto}
+.engineering-stage-picture,.engineering-live,.engineering-live-canvas{position:absolute;inset:0;pointer-events:none}
+.engineering-live{width:100vw;height:100vh;width:100dvw;height:100dvh;transition:opacity .22s linear}
+.engineering-live-canvas canvas{display:block;width:100%;height:100%}
+.engineering-stage-picture video{transition:opacity .16s linear}
+.engineering-stage-ui{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(85px,10vh,110px) clamp(20px,5vw,100px) 28px;opacity:var(--entry,0);pointer-events:none;background:linear-gradient(90deg,#080c10df, #080c1055 27%,transparent 55%),linear-gradient(0deg,#080c10ee,transparent 23%)}
+.engineering-stage-ui[inert]{visibility:hidden}
+.engineering-stage-ui header,.engineering-stage-ui header>div,.engineering-stage-counter,.engineering-stage-ui nav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.engineering-stage-ui button{pointer-events:auto;font:500 12px var(--font-sans);color:#eee6d9;background:#0c10168c;border:1px solid #ffffff45;border-radius:100px;padding:10px 14px;white-space:nowrap}
+.engineering-stage-ui button:hover,.engineering-stage-ui button:focus-visible{border-color:var(--accent);outline-offset:3px}
+.engineering-label,.engineering-stage-copy>span,.engineering-stage-counter{font:500 11px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:#f7aa83}
+.engineering-stage-copy{max-width:30%;margin-top:auto;margin-bottom:auto;animation:engineering-copy-in .24s ease both}
+.engineering-stage-copy h2{font:500 clamp(30px,4vw,77px)/1.04 var(--font-sans);letter-spacing:-.055em;margin:14px 0;color:#fff6e9}
+.engineering-stage-copy em{display:block;font:italic 400 1em/1.05 var(--font-serif);color:#f2b18e}
+.engineering-stage-copy p{font:400 clamp(13px,1.1vw,17px)/1.5 var(--font-sans);color:#e3d9cd;max-width:32ch}
+.engineering-stage-counter{color:#dfd4c4;margin-bottom:10px}
+.engineering-stage-range{height:3px;background:#ffffff42;position:relative;margin:0 0 12px}
+.engineering-stage-range>div{height:100%;background:var(--accent);transform:scaleX(0);transform-origin:left}
+.engineering-stage-range input{position:absolute;inset:-12px 0;width:100%;height:28px;opacity:0;pointer-events:auto;margin:0}
+.engineering-stage-range:focus-within{outline:2px solid var(--accent);outline-offset:4px}
+.engineering-stage-ui nav button{border:0;background:transparent;padding:9px 4px;color:#c5beb5;min-width:0}
+.engineering-stage-ui nav button[aria-current=true]{color:#ff9978}
+@keyframes engineering-copy-in{from{opacity:0;translate:0 5px}to{opacity:1;translate:0 0}}
+@media(max-width:900px),(max-aspect-ratio:1/1){
+ .engineering-card{min-height:320px;padding:18px}
+ .engineering-stage-ui{padding:75px 20px 20px;background:linear-gradient(#080c10e8,transparent 30%,transparent 66%,#080c10e8)}
+ .engineering-stage-ui header{align-items:flex-start;gap:4px}.engineering-label{font-size:10px;max-width:100px}
+ .engineering-stage-ui header>div{gap:5px}
+ .engineering-stage-ui button{font-size:11px;padding:8px 9px}
+ .engineering-stage-copy{margin:18px 0 auto;max-width:100%}
+ .engineering-stage-copy h2{font-size:clamp(26px,6.8vw,47px);margin:8px 0}
+ .engineering-stage-copy em{display:inline}
+ .engineering-stage-copy p{max-width:42ch;font-size:13px;margin:6px 0}
+ .engineering-stage-picture img,.engineering-stage-picture video{object-position:center 59%}
+ .engineering-stage-ui nav{gap:0}
+ .engineering-stage-ui nav button{font-size:0;flex:1;height:34px}
+ .engineering-stage-ui nav button::after{content:"";display:block;margin:auto;width:7px;height:7px;border-radius:50%;background:currentColor}
+ .engineering-track{height:440vh;height:440svh}
+}
+@media(max-height:500px) and (orientation:landscape){.engineering-stage-ui{padding:55px 20px 10px}.engineering-stage-copy{max-width:32%;margin:auto 0}.engineering-stage-copy h2{font-size:26px}.engineering-stage-copy p{font-size:11px}.engineering-stage-counter{display:none}}
+@media(prefers-reduced-motion:reduce){.engineering-track{height:300vh;height:300svh}.engineering-card img,.engineering-live,.engineering-stage-picture video{transition:none}.engineering-stage-copy{animation:none}}
+/* Portrait screens use a larger cinematic crop instead of a tiny landscape strip.
+   Scale follows entry progress so the artwork does not pop at the fullscreen boundary. */
+@media(max-aspect-ratio:1/1){
+ .engineering-stage-picture img,.engineering-stage-picture video{
+  top:55%;bottom:auto;height:auto;aspect-ratio:16/9;object-fit:contain;object-position:center;
+  transform:translateY(-50%) scale(calc(1 + .48 * var(--entry,0)));
+  mask-image:linear-gradient(transparent,black 10%,black 90%,transparent)
+ }
+}
