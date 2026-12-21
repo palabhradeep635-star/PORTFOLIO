@@ -648,8 +648,16 @@ export const LiquidGlassNavbar: React.FC<LiquidGlassNavbarProps> = ({
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
 
+    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+    const constrained = (memory !== undefined && memory <= 4) || (navigator.hardwareConcurrency || 8) <= 4;
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    const quality = constrained ? .5 : touch ? .75 : 1;
+    canvas.width = Math.max(2, Math.round(canvas.width * quality));
+    canvas.height = Math.max(2, Math.round(canvas.height * quality));
     const W = canvas.width;
     const H = canvas.height;
+    const frameInterval = 1000 / (constrained ? 20 : touch ? 30 : 60);
+    let lastPaint = -Infinity;
     const imgData = ctx.createImageData(W, H);
     const data = imgData.data;
     const lut = getWrappedThinFilmLUT();
@@ -676,7 +684,12 @@ export const LiquidGlassNavbar: React.FC<LiquidGlassNavbarProps> = ({
     let fluidPhase = 2.4;
 
     const renderFluidFrame = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameNow) * 0.001));
+      if (now - lastPaint < frameInterval - 1) {
+        fluidRaf = requestAnimationFrame(renderFluidFrame);
+        return;
+      }
+      lastPaint = now;
+      const dt = Math.min(0.1, Math.max(0.001, (now - lastFrameNow) * 0.001));
       lastFrameNow = now;
 
       const topbar = topbarRef.current;
