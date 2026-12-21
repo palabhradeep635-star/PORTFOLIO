@@ -72,11 +72,11 @@ import flowFieldWebp from './assets/images/flow_field_editorial_art.webp';
 
 const VisitorGuide: React.FC<{ ready: boolean; onLaunchWrapped: () => void }> = ({ ready, onLaunchWrapped }) => {
   const [open, setOpen] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useRef<HTMLElement>(null);
   const shown = useRef(false);
   const animation = useRef<Animation | null>(null);
   const closing = useRef(false);
-  const origin = (el: HTMLDialogElement) => {
+  const origin = (el: HTMLElement) => {
     const anchor = document.querySelector('.hero-wrapped-link');
     const rect = el.getBoundingClientRect();
     const button = anchor?.getBoundingClientRect();
@@ -95,8 +95,21 @@ const VisitorGuide: React.FC<{ ready: boolean; onLaunchWrapped: () => void }> = 
   }, [ready]);
   useEffect(() => {
     const el = dialog.current;
-    if (el && open && ready && !el.open) {
-      el.showModal();
+    if (el && open && ready) {
+      const position = () => {
+        const anchor = document.querySelector('.hero-wrapped-link')?.getBoundingClientRect();
+        const visible = anchor && anchor.width > 0 && anchor.height > 0;
+        const center = visible ? anchor.left + anchor.width / 2 : window.innerWidth - 36;
+        const top = Math.max(16, visible ? anchor.bottom + 18 : 76);
+        const left = Math.max(12, Math.min(window.innerWidth - el.offsetWidth - 12, center - el.offsetWidth * .78));
+        el.style.left = left + 'px';
+        el.style.top = top + 'px';
+        el.style.setProperty('--bubble-tip', Math.max(22, Math.min(el.offsetWidth - 22, center - left)) + 'px');
+        el.style.maxHeight = Math.max(120, window.innerHeight - top - 16) + 'px';
+      };
+      position();
+      window.addEventListener('resize', position, { passive: true });
+      window.addEventListener('scroll', position, { passive: true });
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const { x, y } = origin(el);
         animation.current = el.animate([
@@ -105,8 +118,8 @@ const VisitorGuide: React.FC<{ ready: boolean; onLaunchWrapped: () => void }> = 
           { transform: 'translate(0,0) scale(1)', opacity: 1, borderRadius: '24px' }
         ], { duration: 680, easing: 'cubic-bezier(.18,.8,.22,1)', fill: 'both' });
       }
+      return () => { window.removeEventListener('resize', position); window.removeEventListener('scroll', position); animation.current?.cancel(); };
     }
-    else if (el?.open && (!open || !ready)) el.close();
   }, [open, ready]);
   if (!ready || !open) return null;
   const close = (launch = false) => {
@@ -122,26 +135,24 @@ const VisitorGuide: React.FC<{ ready: boolean; onLaunchWrapped: () => void }> = 
       { transform: 'scale(1.045)', opacity: .9, offset: .25 },
       { transform: 'scale(1.16)', opacity: 0 }
     ], { duration: 290, easing: 'cubic-bezier(.3,0,.6,1)', fill: 'forwards' });
-    animation.current.finished.then(finish, finish);
+    animation.current.finished.then(finish, () => {});
   };
   return <>
     <style>{`
-      .visitor-welcome { color:#eee6d8; background:#211e19; border:1px solid #66594b; border-radius:24px; padding:clamp(26px,5vw,48px); width:min(510px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; margin:auto; font-family:inherit; cursor:auto !important; box-shadow:0 20px 70px #0006; }
-      .visitor-welcome::backdrop { background:rgba(18,16,13,.48); cursor:default !important; }
-      .visitor-welcome h2 { font-size:clamp(34px,7vw,50px); font-weight:500; letter-spacing:-.045em; line-height:1.04; margin:24px 0 20px; }
-      .visitor-welcome p { font-size:15px; line-height:1.7; color:#c9bdad; margin:0 0 16px; }
-      .visitor-welcome button { font:inherit; cursor:pointer !important; }
+      .visitor-welcome { color:#eee6d8; position:fixed; z-index:90; background:rgba(31,28,24,.97); border:1px solid #66594b; border-radius:24px; padding:clamp(20px,3vw,30px); width:min(420px,calc(100vw - 24px)); max-height:calc(100dvh - 32px); overflow:auto; margin:0; font-family:inherit; box-shadow:0 20px 70px #0006; }
+      .visitor-welcome h2 { font-size:clamp(30px,5vw,39px); font-weight:500; letter-spacing:-.045em; line-height:1.04; margin:15px 0 12px; }
+      .visitor-welcome p { font-size:14px; line-height:1.6; color:#c9bdad; margin:0 0 16px; }
+      .visitor-welcome button { font:inherit;  }
       .visitor-welcome button:focus-visible { outline:2px solid #ff4f2e; outline-offset:4px; }
       .visitor-welcome .vw-primary { background:#ff4f2e; color:#171511; padding:12px 17px; border:0; border-radius:3px; font-weight:600; }
       .visitor-welcome .vw-secondary { background:none; color:#c9bdad; border:0; padding:12px 0; font-size:13px; }
-      .visitor-welcome * { cursor:auto !important; }
-      .visitor-welcome button, .visitor-welcome button * { cursor:pointer !important; }
-      .visitor-welcome::backdrop { animation:vw-fade .55s ease-out; }
-      .visitor-welcome.vw-burst::backdrop { opacity:0; transition:opacity .29s ease; }
+
+
       @keyframes vw-fade { from { opacity:0; } to { opacity:1; } }
       @media(prefers-reduced-motion:reduce){ .visitor-welcome::backdrop { animation:none; transition:none; } }
     `}</style>
-    <dialog ref={dialog} className="visitor-welcome" aria-labelledby="visitor-welcome-title" onCancel={e => { e.preventDefault(); close(); }}>
+    <aside ref={dialog} className="visitor-welcome" role="region" aria-labelledby="visitor-welcome-title" onKeyDown={e => { if (e.key === 'Escape') close(); }}>
+      <span aria-hidden="true" style={{position:'absolute',top:0,left:'var(--bubble-tip, 80%)',width:22,height:8,borderRadius:'0 0 12px 12px',background:'#ff4f2e',transform:'translateX(-50%)'}} />
       <div style={{fontSize:11,letterSpacing:'.14em',textTransform:'uppercase',color:'#b7aa98'}}>A personal note</div>
       <h2 id="visitor-welcome-title">Glad you're here.</h2>
       <p>Thank you for taking a little time out of your day to visit my corner of the internet.</p>
@@ -149,9 +160,9 @@ const VisitorGuide: React.FC<{ ready: boolean; onLaunchWrapped: () => void }> = 
       <p style={{color:'#eee6d8',marginTop:24}}>Hope you enjoy exploring.<br/>— Abhradeep</p>
       <div style={{borderTop:'1px solid #50473c',paddingTop:20,marginTop:24,display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:12}}>
         <button type="button" className="vw-primary" onClick={() => close(true)}>Explore Wrapped ’26 ↗</button>
-        <button type="button" className="vw-secondary" onClick={() => close()} autoFocus>Continue to portfolio</button>
+        <button type="button" className="vw-secondary" onClick={() => close()}>Continue to portfolio</button>
       </div>
-    </dialog>
+    </aside>
   </>;
 };
 
