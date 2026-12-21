@@ -1,10 +1,63 @@
 import express from "express";
 import path from "path";
+import fs from "fs";
 import dotenv from "dotenv";
-import { createServer as createViteServer } from "vite";
+import {
+  getAggregatedCodingStats,
+  KVStoreAdapter,
+  CACHE_TTL_SECONDS,
+} from "./src/server/codingStatsAggregator";
 
 // Load environment variables
 dotenv.config();
+
+// Server-side KV store adapter (compatible with Cloudflare KV semantics + persistent disk backing)
+const KV_CACHE_FILE = path.join(process.cwd(), ".coding-stats-kv.json");
+const memoryKV = new Map<string, { value: string; expiresAt: number }>();
+
+try {
+  if (fs.existsSync(KV_CACHE_FILE)) {
+    const raw = JSON.parse(fs.readFileSync(KV_CACHE_FILE, "utf-8"));
+    for (const [k, v] of Object.entries(raw)) {
+      const entry = v as { value: string; expiresAt: number };
+      if (entry && entry.expiresAt > Date.now()) {
+        memoryKV.set(k, entry);
+      }
+    }
+  }
+} catch {
+  // ignore initial disk cache read error
+}
+
+const serverKVAdapter: KVStoreAdapter = {
+  async get(key: string) {
+    const item = memoryKV.get(key);
+    if (!item) return null;
+    if (Date.now() > item.expiresAt) {
+      memoryKV.delete(key);
+      return null;
+    }
+    return item.value;
+  },
+  async put(key: string, value: string, options?: { expirationTtl?: number }) {
+    const ttlSeconds = options?.expirationTtl ?? CACHE_TTL_SECONDS;
+    memoryKV.set(key, {
+      value,
+      expiresAt: Date.now() + ttlSeconds * 1000,
+    });
+    try {
+      const serializable: Record<string, { value: string; expiresAt: number }> = {};
+      for (const [k, v] of memoryKV.entries()) {
+        if (v.expiresAt > Date.now()) {
+          serializable[k] = v;
+        }
+      }
+      fs.writeFileSync(KV_CACHE_FILE, JSON.stringify(serializable), "utf-8");
+    } catch {
+      // ignore disk write error in read-only containers
+    }
+  },
+};
 
 // Escapes special characters to prevent HTML injection in emails
 function escapeHtml(str: string): string {
@@ -295,15 +348,37 @@ function generateEmailTemplate(data: {
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  app.set("trust proxy", 1);
+  const PORT =
+    process.env.NODE_ENV === "production"
+      ? Number(process.env.PORT) || 3000
+      : 3000;
 
-  // Add JSON parsing middleware
-  app.use(express.json());
+  // Bounded JSON parsing middleware
+  app.use(express.json({ limit: "32kb" }));
+
+  // In-memory rate limiter for contact form dispatches (5 requests per 10 minutes per IP)
+  const contactRateBuckets = new Map<string, number[]>();
+  const CONTACT_WINDOW_MS = 10 * 60 * 1000;
+  const CONTACT_MAX_REQUESTS = 5;
+
+  // Defense-in-depth: never expose compiled server bundles, cache files, or dotfiles
+  app.use((req, res, next) => {
+    const p = req.path || "/";
+    if (
+      p.startsWith("/server-dist/") ||
+      p === "/server.cjs" ||
+      p === "/server.cjs.map" ||
+      p === "/.coding-stats-kv.json" ||
+      /^\/\.env/i.test(p)
+    ) {
+      return res.status(404).type("text/plain").send("Not Found");
+    }
+    next();
+  });
 
   // Security headers middleware
   app.use((req, res, next) => {
-    const isProd = process.env.NODE_ENV === "production";
-    
     // 1. Content Security Policy (CSP)
     // Structured to keep fonts, scripts, and API connections safe while preventing XSS, and allowing preview iframe rendering
     const cspDirectives = [
@@ -312,36 +387,61 @@ async function startServer() {
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
       "img-src 'self' data: blob: https:",
+      "media-src 'self' data: blob: https:",
       "connect-src 'self' https: wss: ws: http:",
       "object-src 'none'",
       "frame-ancestors *" // Always allow frame ancestors so the AI Studio developer workspace and share views can render properly
     ].join("; ");
-    
+
     res.setHeader("Content-Security-Policy", cspDirectives);
 
     // 2. Prevent MIME type sniffing
     res.setHeader("X-Content-Type-Options", "nosniff");
 
-    // 3. Prevent clickjacking (Disabled X-Frame-Options SAMEORIGIN to allow the applet preview iframe in the AI Studio environment)
-    // res.setHeader("X-Frame-Options", "SAMEORIGIN");
-
-    // 4. Cache-Control setting
-    if (req.url.startsWith("/api/")) {
-      res.setHeader("Cache-Control", "no-store, max-age=0, must-revalidate");
-    } else {
-      res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+    // 3. Cache-Control setting (never cache HTML shells or API responses; preserve immutable hashed chunks)
+    if (
+      req.url.startsWith("/api/") ||
+      req.path === "/sw.js" ||
+      req.path === "/offline.html" ||
+      req.path === "/404" ||
+      req.path === "/404.html"
+    ) {
+      res.setHeader("Cache-Control", "no-store, no-cache, max-age=0, must-revalidate");
+    } else if (
+      req.path === "/" ||
+      req.path === "/index.html" ||
+      /^\/wrapped\/2026(?:\/(?:index\.html)?)?$/i.test(req.path)
+    ) {
+      res.setHeader("Cache-Control", "no-cache, must-revalidate");
+    } else if (
+      req.url.startsWith("/node_modules/.vite/") ||
+      /^\/assets\/.+-[A-Za-z0-9_-]{8,}\.(?:js|css|webp|jpe?g|png|svg|woff2?)$/i.test(req.path)
+    ) {
+      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    } else if (req.url.startsWith("/assets/")) {
+      res.setHeader("Cache-Control", "public, max-age=3600");
     }
 
-    // 5. Enable XSS filter in older browser clients
+    // 4. Enable XSS filter in older browser clients
     res.setHeader("X-XSS-Protection", "1; mode=block");
 
-    // 6. Referrer Policy control
+    // 5. Referrer Policy control
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
 
-    // 7. Limit hardware browser API capabilities via Permissions Policy
+    // 6. Limit hardware browser API capabilities via Permissions Policy
     res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
 
     next();
+  });
+
+  // Serve original uploaded AP logo asset for /APPLOGOV4.png, /ap-logo.png, and /favicon.ico
+  app.get(["/favicon.ico", "/APPLOGOV4.png", "/ap-logo.png"], (_req, res) => {
+    const pngPath = path.join(process.cwd(), "public", "APPLOGOV4.png");
+    if (fs.existsSync(pngPath)) {
+      res.setHeader("Content-Type", "image/png");
+      return res.sendFile(pngPath);
+    }
+    res.status(204).end();
   });
 
   // Helper to convert slug like 0283-move-zeroes into 283. Move Zeroes
@@ -466,6 +566,49 @@ async function startServer() {
     }
     return null;
   }
+
+  let inFlightCodingStatsPromise: Promise<any> | null = null;
+
+  app.get("/api/coding-stats", async (req, res) => {
+    const forceRefresh = req.query.refresh === "1" || req.query.refresh === "true";
+    try {
+      if (!forceRefresh && inFlightCodingStatsPromise) {
+        const sharedResult = await inFlightCodingStatsPromise;
+        return res.json(sharedResult);
+      }
+
+      const task = getAggregatedCodingStats({
+        kv: serverKVAdapter,
+        githubToken: process.env.GITHUB_TOKEN,
+        forceRefresh,
+      });
+
+      if (!forceRefresh) {
+        inFlightCodingStatsPromise = task;
+      }
+
+      const payload = await task;
+      inFlightCodingStatsPromise = null;
+      return res.json(payload);
+    } catch (err: any) {
+      inFlightCodingStatsPromise = null;
+      console.error("[Coding Stats Aggregator] Failed:", err?.message);
+      return res.status(503).json({
+        error: "Coding statistics aggregation temporarily unavailable",
+      });
+    }
+  });
+
+  // Automatically refresh the KV cache every 30 minutes in the background
+  setInterval(() => {
+    getAggregatedCodingStats({
+      kv: serverKVAdapter,
+      githubToken: process.env.GITHUB_TOKEN,
+      forceRefresh: true,
+    }).catch((err) => {
+      console.warn("[Coding Stats Background Refresh] Warning:", err?.message);
+    });
+  }, CACHE_TTL_SECONDS * 1000);
 
   let codeforcesCache: any = null;
   let codeforcesCacheTime = 0;
@@ -597,6 +740,26 @@ async function startServer() {
         console.warn("[GitHub API] Failed fetching user events:", evtErr);
       }
 
+      // 4. Fetch Language Distribution from Repositories
+      let languagesMap: Record<string, number> = {};
+      try {
+        const reposRes = await fetch(`https://api.github.com/users/${username}/repos?per_page=30`, {
+          headers: { "User-Agent": "Mozilla/5.0 Portfolio-App/1.0" }
+        });
+        if (reposRes.ok) {
+          const reposData = await reposRes.json() as any[];
+          if (Array.isArray(reposData)) {
+            reposData.forEach(r => {
+              if (r.language) {
+                languagesMap[r.language] = (languagesMap[r.language] || 0) + 1;
+              }
+            });
+          }
+        }
+      } catch (repoErr) {
+        console.warn("[GitHub API] Failed fetching user repos languages:", repoErr);
+      }
+
       const payload = {
         username,
         avatarUrl,
@@ -605,19 +768,14 @@ async function startServer() {
         followers,
         following,
         createdAt,
-        totalContributions: totalContributions || 372,
-        activeDays: activeDays || 43,
+        totalContributions,
+        activeDays,
         currentStreak,
-        longestStreak: longestStreak || 13,
-        maxDay: maxDay || 77,
+        longestStreak,
+        maxDay,
         days,
         recentEvents,
-        languagesMap: {
-          "C++": 42,
-          "TypeScript": 28,
-          "Python": 18,
-          "C": 12
-        }
+        languagesMap
       };
 
       githubCache = payload;
@@ -625,24 +783,7 @@ async function startServer() {
       return res.json(payload);
     } catch (err: any) {
       console.error("[GitHub API] Error retrieving GitHub telemetry:", err);
-      // Return structured fallback
-      return res.json({
-        username,
-        avatarUrl: `https://github.com/${username}.png`,
-        profileUrl: `https://github.com/${username}`,
-        publicRepos: 8,
-        followers: 0,
-        following: 2,
-        createdAt: "2025-10-20T12:56:13Z",
-        totalContributions: 372,
-        activeDays: 43,
-        currentStreak: 1,
-        longestStreak: 13,
-        maxDay: 77,
-        days: [],
-        recentEvents: [],
-        languagesMap: { "C++": 42, "TypeScript": 28, "Python": 18, "C": 12 }
-      });
+      return res.status(503).json({ error: "GitHub telemetry currently unavailable" });
     }
   });
 
@@ -659,26 +800,7 @@ async function startServer() {
       return res.json(data);
     }
 
-    // Fallback if CF API is offline or rate-limited
-    const fallback = {
-      handle: "Abhradeep_06",
-      rating: 359,
-      maxRating: 359,
-      rank: "newbie",
-      maxRank: "newbie",
-      contribution: 0,
-      friendOfCount: 2,
-      avatar: "https://userpic.codeforces.org/no-avatar.jpg",
-      titlePhoto: "https://userpic.codeforces.org/no-title.jpg",
-      totalSolved: 2,
-      totalSubmissions: 12,
-      tagsMap: { "greedy": 1, "math": 1, "number theory": 1 },
-      recentAc: [
-        { id: 383852719, contestId: 102961, index: "H", name: "Maximum Subarray Sum", rating: null, tags: [], timestamp: 1784737877, language: "C++17 (GCC 7-32)" },
-        { id: 380804247, contestId: 2241, index: "A", name: "Divide and Conquer", rating: 800, tags: ["greedy", "math", "number theory"], timestamp: 1782835331, language: "C++17 (GCC 7-32)" }
-      ]
-    };
-    return res.json(fallback);
+    return res.status(503).json({ error: "Codeforces telemetry currently unavailable" });
   });
 
   async function fetchLeetCodeUserData(username: string) {
@@ -900,26 +1022,9 @@ async function startServer() {
       headers["Authorization"] = `token ${process.env.GITHUB_TOKEN}`;
     }
 
-    // Step 0: Try validating cache with the absolute latest commit SHA
-    try {
-      const commitCheckRes = await fetch(`https://api.github.com/repos/${repoOwner}/${repoName}/commits?per_page=1`, { headers });
-      if (commitCheckRes.ok) {
-        const checkData = await commitCheckRes.json() as any[];
-        if (Array.isArray(checkData) && checkData.length > 0) {
-          const latestSha = checkData[0].sha;
-          if (latestSha && dsaProgressCache && latestSha === cachedCommitSha && !forceRefresh) {
-            console.log(`[DSA API] Cache valid. Latest commit ${latestSha} matches. Serving cache.`);
-            return res.json(dsaProgressCache);
-          }
-        }
-      }
-    } catch (err: any) {
-      console.warn("[DSA API] Failed verifying latest commit SHA for cache:", err.message);
-    }
-
-    // Step 0b: Backup TTL check if commit-SHA check failed or was skipped
+    // Step 0: Check TTL cache first to avoid exhausting GitHub API rate limits
     if (!forceRefresh && dsaProgressCache && (now - dsaProgressCacheTime < CACHE_TTL)) {
-      console.log("[DSA API] Serving cached progress data due to TTL limit.");
+      console.log("[DSA API] Serving cached progress data within TTL.");
       return res.json(dsaProgressCache);
     }
 
@@ -939,23 +1044,16 @@ async function startServer() {
       } catch (rawErr: any) {
         console.warn("[DSA API] Raw README fetch failed, trying contents API fallback...", rawErr.message);
         const contentsRes = await fetch(`https://api.github.com/repos/${repoOwner}/${repoName}/contents/README.md`, { headers });
-        if (!contentsRes.ok) {
-          throw new Error(`GitHub contents API returned status ${contentsRes.status}`);
+        if (contentsRes.ok) {
+          const json = await contentsRes.json() as any;
+          if (json.content && json.encoding === "base64") {
+            readmeText = Buffer.from(json.content, "base64").toString("utf-8");
+          }
         }
-        const json = await contentsRes.json() as any;
-        if (json.content && json.encoding === "base64") {
-          readmeText = Buffer.from(json.content, "base64").toString("utf-8");
-        } else {
-          throw new Error("Invalid README file structure returned from API");
-        }
-      }
-
-      if (!readmeText) {
-        throw new Error("Empty or failed README content retrieval");
       }
 
       // Step 2: Parse README topics, problems, and difficulties dynamically
-      const lines = readmeText.split("\n");
+      const lines = readmeText ? readmeText.split("\n") : [];
       let currentTopic = "";
       
       const uniqueProblems = new Set<string>();
@@ -965,19 +1063,16 @@ async function startServer() {
       for (let line of lines) {
         line = line.trim();
         if (line.startsWith("## ") || line.startsWith("### ")) {
-          // Extract topic name, e.g. "## Array" -> "Array", "## Counting Sort" -> "Counting Sort"
           currentTopic = line.replace(/^##+\s+/, "").trim();
           if (currentTopic && currentTopic.toLowerCase() !== "leetcode topics" && !topicProblems.has(currentTopic)) {
             topicProblems.set(currentTopic, new Set<string>());
           }
         } else if (currentTopic && currentTopic.toLowerCase() !== "leetcode topics" && line.startsWith("|") && !line.includes("Problem Name") && !line.includes("---")) {
-          // It's a table row! Example: | [1051-height-checker](https://...) | Easy |
           const parts = line.split("|").map(p => p.trim()).filter(Boolean);
           if (parts.length >= 2) {
             const linkPart = parts[0];
             const difficultyPart = parts[1];
 
-            // Match brackets for problem name [1051-height-checker]
             const nameMatch = linkPart.match(/\[([^\]]+)\]/);
             if (nameMatch) {
               const problemName = nameMatch[1].trim();
@@ -1011,31 +1106,42 @@ async function startServer() {
       const parsedTopics: any[] = [];
       topicProblems.forEach((problemsSet, topicName) => {
         if (problemsSet.size > 0) {
+          const problemsList = Array.from(problemsSet);
+          const topicEasy = problemsList.filter(p => problemDifficulties.get(p) === "Easy").length;
+          const topicMedium = problemsList.filter(p => problemDifficulties.get(p) === "Medium").length;
+          const topicHard = problemsList.filter(p => problemDifficulties.get(p) === "Hard").length;
           parsedTopics.push({
             name: topicName,
             count: problemsSet.size,
-            problems: Array.from(problemsSet)
+            problems: problemsList,
+            easyCount: topicEasy,
+            mediumCount: topicMedium,
+            hardCount: topicHard
           });
         }
       });
 
       console.log(`[DSA API] Successfully parsed README. Total unique solved: ${totalSolved}`);
 
-      // Step 3: Fetch repository contents to match valid directories
-      console.log(`[DSA API] Fetching directory contents to verify folders...`);
-      const contentsRes = await fetch(`https://api.github.com/repos/${repoOwner}/${repoName}/contents`, { headers });
-      let rootDirs: string[] = [];
-      if (contentsRes.ok) {
-        const contentsData = await contentsRes.json() as any[];
-        if (Array.isArray(contentsData)) {
-          rootDirs = contentsData
-            .filter((item: any) => item.type === "dir" && !item.name.startsWith(".") && item.name !== ".github" && item.name !== "README.md")
-            .map((item: any) => item.name);
+      // Step 3: Use parsed uniqueProblems as verified folders, only call contents API if README was empty
+      let rootDirs: string[] = Array.from(uniqueProblems);
+      if (rootDirs.length === 0) {
+        try {
+          const contentsRes = await fetch(`https://api.github.com/repos/${repoOwner}/${repoName}/contents`, { headers });
+          if (contentsRes.ok) {
+            const contentsData = await contentsRes.json() as any[];
+            if (Array.isArray(contentsData)) {
+              rootDirs = contentsData
+                .filter((item: any) => item.type === "dir" && !item.name.startsWith(".") && item.name !== ".github" && item.name !== "README.md")
+                .map((item: any) => item.name);
+            }
+          }
+        } catch (contentsErr: any) {
+          console.warn("[DSA API] Directory contents check skipped:", contentsErr.message);
         }
       }
 
-      // Step 4: Determine Latest Solved Problem WITHOUT using alphabetical/numeric sorting or assuming largest ID
-      console.log(`[DSA API] Querying commit files to trace latest updated problem folder...`);
+      // Step 4: Determine Latest Solved Problem
       let latestProblemRaw = "";
       let latestDifficulty = "Easy";
       let latestSolvedAt = new Date().toISOString();
@@ -1053,13 +1159,14 @@ async function startServer() {
             latestSolvedAt = commitsData[0]?.commit?.committer?.date || commitsData[0]?.commit?.author?.date || latestSolvedAt;
             latestCommitSha = commitsData[0]?.sha || "";
             latestCommitMsg = commitsData[0]?.commit?.message || "";
+            cachedCommitSha = latestCommitSha;
 
             // Calculate active daily streak of submissions
             const commitDatesSet = new Set<string>();
             for (const c of commitsData) {
               const dateStr = c.commit?.committer?.date || c.commit?.author?.date;
               if (dateStr) {
-                commitDatesSet.add(dateStr.substring(0, 10)); // "YYYY-MM-DD"
+                commitDatesSet.add(dateStr.substring(0, 10));
               }
             }
             const uniqueSortedDates = Array.from(commitDatesSet).sort((a, b) => b.localeCompare(a));
@@ -1105,8 +1212,8 @@ async function startServer() {
               longestStreak = tempCommitStreak;
             }
 
-            // Iterate commits to inspect file-level changes
-            for (const c of commitsData) {
+            // Inspect at most the top 3 commits for file-level changes to conserve GitHub API quota
+            for (const c of commitsData.slice(0, 3)) {
               if (foundLatest) break;
               const sha = c.sha;
               if (!sha) continue;
@@ -1120,15 +1227,13 @@ async function startServer() {
                     const segments = filename.split("/");
                     const rootSegment = segments[0];
 
-                    // Check if this root segment matches any directory name we verified
-                    if (rootSegment && rootDirs.includes(rootSegment)) {
+                    if (rootSegment && (uniqueProblems.has(rootSegment) || rootDirs.includes(rootSegment) || /^\d{4}-/.test(rootSegment))) {
                       latestProblemRaw = rootSegment;
                       latestDifficulty = problemDifficulties.get(rootSegment) || "Easy";
                       latestSolvedAt = commitDetails.commit?.committer?.date || commitDetails.commit?.author?.date || latestSolvedAt;
                       latestCommitSha = commitDetails.sha || c.sha || "";
                       latestCommitMsg = commitDetails.commit?.message || c.commit?.message || "";
                       foundLatest = true;
-                      console.log(`[DSA API] Matched latest folder change from commit file trees: ${rootSegment} at ${latestSolvedAt}`);
                       break;
                     }
                   }
@@ -1138,23 +1243,15 @@ async function startServer() {
           }
         }
       } catch (commitErr: any) {
-        console.warn("[DSA API] Failed tracing commits, using fallback:", commitErr.message);
+        console.warn("[DSA API] Failed tracing commits:", commitErr.message);
       }
 
-      // Fallback if commit files tracing didn't find any match - strictly NO sorting by name/number/ID
-      if (!foundLatest) {
-        if (rootDirs.length > 0) {
-          // Just grab the first unsorted folder in rootDirs to avoid any alphabetical/numeric sorting
-          latestProblemRaw = rootDirs[0];
-          latestDifficulty = problemDifficulties.get(latestProblemRaw) || "Easy";
-        } else {
-          latestProblemRaw = "0283-move-zeroes";
-          latestDifficulty = "Easy";
-        }
+      if (!foundLatest && rootDirs.length > 0) {
+        latestProblemRaw = rootDirs[0];
+        latestDifficulty = problemDifficulties.get(latestProblemRaw) || "Easy";
       }
 
-      // Convert slug into a readable title like "283. Move Zeroes" instead of "0283-move-zeroes"
-      let finalLatestProblem = formatProblemTitle(latestProblemRaw);
+      let finalLatestProblem = latestProblemRaw ? formatProblemTitle(latestProblemRaw) : "";
       let finalLatestDifficulty = latestDifficulty;
       let finalLatestSolvedAt = latestSolvedAt;
 
@@ -1163,6 +1260,10 @@ async function startServer() {
         leetUserData = await fetchLeetCodeUserData("abhradeep06");
       } catch (leetErr: any) {
         console.warn("[DSA API] Error fetching dynamic LeetCode user data:", leetErr.message);
+      }
+
+      if (totalSolved === 0 && !leetUserData) {
+        throw new Error("Both GitHub README and LeetCode GraphQL telemetry sources were unreachable");
       }
 
       // If LeetCode site returned recent submissions, take the top completed item directly from LeetCode site!
@@ -1213,7 +1314,7 @@ async function startServer() {
         submissionDays: leetUserData?.submissionDays || [],
         days: leetUserData?.submissionDays || [],
         topics: parsedTopics,
-        latestProblem: finalLatestProblem,
+        latestProblem: finalLatestProblem || "Recent Submission",
         latestDifficulty: finalLatestDifficulty,
         latestCommitSha,
         latestCommitMsg,
@@ -1225,200 +1326,263 @@ async function startServer() {
 
       dsaProgressCache = payload;
       dsaProgressCacheTime = now;
-      // Update cached SHA if we fetched it in step 0
-      try {
-        const commitCheckRes = await fetch(`https://api.github.com/repos/${repoOwner}/${repoName}/commits?per_page=1`, { headers });
-        if (commitCheckRes.ok) {
-          const checkData = await commitCheckRes.json() as any[];
-          if (Array.isArray(checkData) && checkData.length > 0) {
-            cachedCommitSha = checkData[0].sha || "";
-          }
-        }
-      } catch (shaErr) {
-        console.warn("[DSA API] Failed saving latest SHA:", shaErr);
-      }
 
       console.log("[DSA API] Serving freshly processed progress data successfully!");
       return res.json(payload);
     } catch (err: any) {
-      console.warn("[DSA Progress API] Pipeline exception occurred, using fallback:", err.message);
+      console.warn("[DSA Progress API] Pipeline exception occurred:", err.message);
       
-      const fallbackPayload = {
-        totalSolved: 101,
-        difficultyBreakdown: {
-          Easy: 75,
-          Medium: 25,
-          Hard: 1
-        },
-        totals: {
-          Easy: 958,
-          Medium: 2095,
-          Hard: 960,
-          All: 4013
-        },
-        ranking: 1634874,
-        acceptanceRate: 64.5,
-        streak: 23,
-        longestStreak: 23,
-        topics: [
-          { name: "Array", count: 32, easyCount: 22, mediumCount: 9, hardCount: 1, problems: ["1051-height-checker", "0283-move-zeroes", "0026-remove-duplicates-from-sorted-array"] },
-          { name: "String", count: 24, easyCount: 18, mediumCount: 6, hardCount: 0, problems: ["0344-reverse-string", "0028-find-the-index-of-the-first-occurrence-in-a-string"] },
-          { name: "Hash Table", count: 18, easyCount: 12, mediumCount: 6, hardCount: 0, problems: ["0001-two-sum", "0217-contains-duplicate"] },
-          { name: "Two Pointers", count: 15, easyCount: 10, mediumCount: 5, hardCount: 0, problems: ["0125-valid-palindrome", "0167-two-sum-ii-input-array-is-sorted"] },
-          { name: "Sorting", count: 12, easyCount: 8, mediumCount: 4, hardCount: 0, problems: ["0912-sort-an-array", "0075-sort-colors"] },
-          { name: "Binary Search", count: 14, easyCount: 7, mediumCount: 7, hardCount: 0, problems: ["0704-binary-search", "0034-find-first-and-last-position-of-element-in-sorted-array"] }
-        ],
-        latestProblem: "1051. Height Checker",
-        latestDifficulty: "Easy",
-        latestCommitSha: "f6e72dbf378a3c2c1a1796dcd37d2f34cb129999",
-        latestCommitMsg: "Solve 1051 - Height Checker algorithm optimization",
-        lastUpdated: new Date().toISOString(),
-        latestSolvedAt: new Date().toISOString(),
-        isFallback: true
-      };
-
       if (dsaProgressCache) {
         return res.json({
           ...dsaProgressCache,
-          isFallback: true,
+          isStale: true,
           error: err.message
         });
       }
 
-      console.log("[DSA Progress API] Serving static backup dataset on initial boot error.");
-      return res.json(fallbackPayload);
+      return res.status(503).json({ error: "DSA progress telemetry currently unavailable" });
     }
   });
 
   // Professional form dispatch handler
   app.post("/api/contact", async (req, res) => {
     try {
-      const { name, email, subject, message, timestamp } = req.body;
+      const clientIp = req.ip || req.socket.remoteAddress || "unknown";
+      const nowMs = Date.now();
+      const recentHits = (contactRateBuckets.get(clientIp) || []).filter(
+        (ts) => nowMs - ts < CONTACT_WINDOW_MS
+      );
+      if (recentHits.length >= CONTACT_MAX_REQUESTS) {
+        return res.status(429).json({
+          success: false,
+          delivered: false,
+          error: "Too many contact requests. Please wait a few minutes or email Abhradeep directly.",
+        });
+      }
+      recentHits.push(nowMs);
+      contactRateBuckets.set(clientIp, recentHits);
 
-      // Basic backend validation
-      if (!name || typeof name !== "string" || name.trim() === "") {
-        return res.status(400).json({ error: "Sender full name is required and cannot be empty." });
+      if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
+        return res.status(400).json({
+          success: false,
+          delivered: false,
+          error: "Invalid request payload.",
+        });
       }
 
-      if (!email || typeof email !== "string" || !email.includes("@")) {
-        return res.status(400).json({ error: "A valid email address is required." });
+      const { name, email, subject, message } = req.body as Record<string, unknown>;
+      const stripHeaderBreaks = (val: string) => val.replace(/[\r\n]+/g, " ").trim();
+
+      if (typeof name !== "string") {
+        return res.status(400).json({ success: false, delivered: false, error: "Sender full name is required." });
+      }
+      const cleanName = stripHeaderBreaks(name);
+      if (cleanName.length < 2 || cleanName.length > 100) {
+        return res.status(400).json({
+          success: false,
+          delivered: false,
+          error: "Please enter a name between 2 and 100 characters.",
+        });
       }
 
-      if (!message || typeof message !== "string" || message.trim() === "") {
-        return res.status(400).json({ error: "Message content cannot be blank." });
+      if (typeof email !== "string") {
+        return res.status(400).json({ success: false, delivered: false, error: "A valid email address is required." });
+      }
+      const cleanEmail = stripHeaderBreaks(email);
+      const emailPattern = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/;
+      if (cleanEmail.length > 254 || !emailPattern.test(cleanEmail)) {
+        return res.status(400).json({
+          success: false,
+          delivered: false,
+          error: "Please enter a valid email address.",
+        });
       }
 
-      const userAgent = req.headers["user-agent"] || "Unknown Browser Agent";
-      const formattedTimestamp = timestamp || new Date().toISOString();
-      const dynamicSubject = subject ? `Inquiry: ${subject}` : `Collaboration Inquiry — ${name}`;
+      const cleanSubject =
+        typeof subject === "string" && stripHeaderBreaks(subject).length > 0
+          ? stripHeaderBreaks(subject).slice(0, 160)
+          : `Collaboration Inquiry — ${cleanName}`;
 
-      // Build out the structured HTML email
+      if (typeof message !== "string") {
+        return res.status(400).json({ success: false, delivered: false, error: "Message content is required." });
+      }
+      const cleanMessage = message.trim();
+      if (cleanMessage.length < 5 || cleanMessage.length > 5000) {
+        return res.status(400).json({
+          success: false,
+          delivered: false,
+          error: "Message must be between 5 and 5,000 characters.",
+        });
+      }
+
+      const userAgent = stripHeaderBreaks(String(req.headers["user-agent"] || "Unknown Browser Agent")).slice(0, 240);
+      const formattedTimestamp = new Date().toISOString();
+      const dynamicSubject = `Inquiry: ${cleanSubject}`;
+
       const emailHtml = generateEmailTemplate({
-        name: name.trim(),
-        email: email.trim(),
+        name: cleanName,
+        email: cleanEmail,
         subject: dynamicSubject,
-        message: message.trim(),
+        message: cleanMessage,
         timestamp: formattedTimestamp,
         userAgent,
       });
 
-      console.log(`[Contact Form System] Constructed HTML email for: ${name.trim()}`);
-
-      const resendApiKey = process.env.RESEND_API_KEY;
-      // Use custom receiver from environment or default to palabhradeep635@gmail.com
-      const receiverEmail = process.env.CONTACT_RECEIVER_EMAIL || "palabhradeep635@gmail.com";
-      // Format sender email using helper to guarantee strict adherence to email@example.com or Name <email@example.com>
+      const resendApiKey = process.env.RESEND_API_KEY?.trim();
+      const receiverEmail = process.env.CONTACT_RECEIVER_EMAIL?.trim() || "palabhradeep635@gmail.com";
       const senderEmail = formatResendFromField(process.env.CONTACT_SENDER_EMAIL);
 
-      if (resendApiKey && resendApiKey !== "your_api_key_here") {
-        try {
-          console.log(`[Contact Form System] Attempting to deliver via Resend API to: ${receiverEmail} from: ${senderEmail}`);
-          const { Resend } = await import("resend");
-          const resendClient = new Resend(resendApiKey);
-
-          const { data, error } = await resendClient.emails.send({
-            from: senderEmail,
-            to: receiverEmail,
-            subject: `New Portfolio Inquiry — ${name.trim()}`,
-            html: emailHtml,
-            replyTo: email.trim(),
-          });
-
-          if (error) {
-            console.error("[Contact Form System] Resend validation or routing error:", error);
-            // Fallback gracefully so submission succeeds even if Resend account is sandboxed or has unverified domain limits
-            return res.status(200).json({
-              success: true,
-              message: "Your inquiry is saved. Resend system reported: " + (error.message || "Domain restriction"),
-              emailHtml,
-              delivered: false,
-              fallbackUsed: true,
-              resendError: error.message
-            });
-          }
-
-          console.log(`[Contact Form System] Resend email successfully sent! Message ID: ${data?.id}`);
-
-          return res.status(200).json({
-            success: true,
-            message: "A pristine system-formatted email has been dispatched to Abhradeep via Resend.",
-            emailHtml,
-            delivered: true,
-          });
-        } catch (resendError: any) {
-          console.error("[Contact Form System] Resend provider failed:", resendError);
-          // Fallback gracefully instead of crashing
-          return res.status(200).json({
-            success: true,
-            message: "Your inquiry is saved. Resend system reported error, but dispatch payload is secure.",
-            emailHtml,
-            delivered: false,
-            fallbackUsed: true,
-            error: resendError.message,
-          });
-        }
-      } else {
-        console.warn("[Contact Form System] RESEND_API_KEY environment variable is not defined or configured.");
-        console.log("=== BEGIN EMULATED DISPATCH PAYLOAD ===");
-        console.log(emailHtml);
-        console.log("=== END EMULATED DISPATCH PAYLOAD ===");
-
-        // Return a successful response but with fallback flag
-        return res.status(200).json({
-          success: true,
-          message: "Email parsed and formatted perfectly. (Simulation Output: key is unconfigured locally, details loaded onto console log).",
-          emailHtml,
+      if (!resendApiKey || resendApiKey === "your_api_key_here") {
+        console.warn("[Contact Form System] RESEND_API_KEY is not configured; refusing to report delivery success.");
+        return res.status(503).json({
+          success: false,
           delivered: false,
-          fallbackUsed: true,
+          error: "Email delivery is not configured right now. Please contact Abhradeep directly via email.",
         });
       }
-    } catch (err: any) {
+
+      try {
+        const { Resend } = await import("resend");
+        const resendClient = new Resend(resendApiKey);
+
+        const { data, error } = await resendClient.emails.send({
+          from: senderEmail,
+          to: receiverEmail,
+          subject: `New Portfolio Inquiry — ${cleanName}`,
+          html: emailHtml,
+          replyTo: cleanEmail,
+        });
+
+        if (error || !data?.id) {
+          console.error("[Contact Form System] Resend delivery failed:", error || "Missing message ID");
+          return res.status(502).json({
+            success: false,
+            delivered: false,
+            error: "Email delivery failed via the mail provider. Please try again or email Abhradeep directly.",
+          });
+        }
+
+        console.log(`[Contact Form System] Resend email delivered. Message ID: ${data.id}`);
+        return res.status(200).json({
+          success: true,
+          delivered: true,
+          message: "Your message has been delivered to Abhradeep.",
+        });
+      } catch (resendError) {
+        console.error("[Contact Form System] Resend provider exception:", resendError);
+        return res.status(502).json({
+          success: false,
+          delivered: false,
+          error: "Email delivery failed via the mail provider. Please try again or email Abhradeep directly.",
+        });
+      }
+    } catch (err) {
       console.error("[Contact Form System] Server-side error:", err);
       return res.status(500).json({
+        success: false,
+        delivered: false,
         error: "Failed to process portfolio dispatch message.",
-        details: err.message,
       });
     }
   });
 
-  // Vite middleware for development
+  // Lightweight connectivity health probe used by Byte offline recovery
+  app.get("/api/health", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store, max-age=0, must-revalidate");
+    return res.status(200).json({ ok: true });
+  });
+
+  // Unknown API endpoints return genuine 404 JSON rather than SPA HTML
+  app.all("/api/*", (_req, res) => {
+    return res.status(404).json({ error: "Endpoint not found" });
+  });
+
+  // Ensure /wrapped/2026, /wrapped/2026/, and /wrapped/2026/index.html always serve the SPA entry point
+  app.use((req, _res, next) => {
+    if (
+      req.method === "GET" &&
+      /^\/wrapped\/2026(?:\/(?:index\.html)?)?$/i.test(req.path)
+    ) {
+      req.url = "/index.html";
+    }
+    next();
+  });
+
+  // Vite middleware for development vs static serving in production
   if (process.env.NODE_ENV !== "production") {
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        allowedHosts: true,
+        hmr: false,
+        ws: false,
+        warmup: {
+          clientFiles: ["./src/main.tsx", "./src/App.tsx", "./src/index.css"],
+        },
+      },
       appType: "spa",
     });
     app.use(vite.middlewares);
+
+    // Pre-warm critical client transforms immediately so the first browser request never waits on cold compilation
+    Promise.allSettled([
+      vite.transformRequest("/src/main.tsx"),
+      vite.transformRequest("/src/index.css"),
+      vite.transformRequest("/src/App.tsx"),
+    ]).catch(() => {});
   } else {
     const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath));
+    const staticAssetPattern =
+      /\.(?:js|mjs|cjs|ts|tsx|jsx|css|map|json|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|eot|mp4|webm|pdf|txt|xml)$/i;
+
+    app.use(express.static(distPath, { dotfiles: "ignore", index: false, cacheControl: false }));
+
     app.get("*", (req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
+      const normalized = req.path || "/";
+      if (
+        normalized.startsWith("/assets/") ||
+        normalized.startsWith("/fonts/") ||
+        normalized.startsWith("/@") ||
+        normalized.startsWith("/src/") ||
+        normalized.startsWith("/node_modules/") ||
+        staticAssetPattern.test(normalized)
+      ) {
+        return res.status(404).type("text/plain").send("Not Found");
+      }
+
+      const isValidRoute =
+        normalized === "/" ||
+        normalized === "/index.html" ||
+        /^\/wrapped\/2026(?:\/(?:index\.html)?)?$/i.test(normalized);
+
+      res.setHeader("Cache-Control", "no-cache, must-revalidate");
+      return res.status(isValidRoute ? 200 : 404).sendFile(path.join(distPath, "index.html"));
     });
   }
+
+  // Global sanitized Express error middleware (never expose stack traces to visitors)
+  app.use(
+    (
+      err: unknown,
+      req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction
+    ) => {
+      console.error("[Server] Unhandled request error:", err);
+      if (req.path.startsWith("/api/")) {
+        return res.status(500).json({ error: "Service temporarily unavailable" });
+      }
+      return res.status(500).send("Service temporarily unavailable");
+    }
+  );
 
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`[Server] Abhradeep Portfolio Server started securely on http://localhost:${PORT}`);
   });
 }
 
-startServer();
+startServer().catch((err) => {
+  console.error("[Server] Fatal startup error:", err);
+  process.exit(1);
+});

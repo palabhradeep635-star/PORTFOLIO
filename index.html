@@ -1,39 +1,225 @@
 <!doctype html>
 <html lang="en">
-  <head><link rel="icon" type="image/png" href="/APPLOGOV4.png" />
+  <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Abhradeep Pal | AI/ML & Embedded Systems Engineer</title>
-  <style>
-.career-wrapped-link{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:5px;flex-shrink:0;white-space:nowrap;padding:9px 11px;border-radius:10px;border:1px solid #d9d2ff80;color:#fff;text-decoration:none;font:900 italic 12px/1 system-ui,sans-serif;letter-spacing:-.055em;overflow:hidden;background:linear-gradient(125deg,#92f4d83b,#a48aff65 35%,#7ecfff33 65%,#ffc7a44d);backdrop-filter:blur(12px) saturate(170%);-webkit-backdrop-filter:blur(12px) saturate(170%);box-shadow:inset 0 1px 1px #fff9,inset 0 -1px 3px #a6baff80,0 0 14px #a48aff30;transition:transform .25s,box-shadow .25s,border-color .25s}
-.career-wrapped-link:before{content:"";position:absolute;z-index:-1;inset:-45%;background:linear-gradient(112deg,transparent 22%,#9affb86b 34%,#a7d9ff8c 39%,#e8c5ff9c 43%,transparent 54%,#ffbc8b55 67%,transparent 76%);transform:rotate(-13deg) translateX(-8%);filter:blur(5px);transition:transform .45s ease}
-.career-wrapped-link:after{content:"";position:absolute;inset:1px;border-radius:inherit;pointer-events:none;box-shadow:inset 1px 1px 2px #fff8,inset -1px -1px 2px #b5baff80}
-.career-wrapped-link:hover,.career-wrapped-link:focus-visible{transform:translateY(-2px);border-color:#e8e0ff;box-shadow:inset 0 1px 2px #fffc,0 0 20px #b7a0ff70}
-.career-wrapped-link:hover:before{transform:rotate(-13deg) translateX(12%)}
-.career-wrapped-word{font-weight:650}.career-wrapped-mark{font-style:normal;font-size:15px}.career-wrapped-hero{padding:16px 22px;border-radius:999px;font-size:17px;gap:9px}
-@media(max-width:420px){.career-wrapped-link:not(.career-wrapped-hero){font-size:10px;padding:8px 6px;gap:3px}.career-wrapped-link:not(.career-wrapped-hero) .career-wrapped-mark{display:none}}
-@media(prefers-reduced-motion:reduce){.career-wrapped-link,.career-wrapped-link:before{transition:none}.career-wrapped-link:hover{transform:none}}
-</style>
-</head>
-  <body>
-    <div id="root"></div>
-    <script src="/ap-transition.js"></script>
-<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("/recovery-sw.js",{scope:"/"}).catch(function(e){console.warn("Offline recovery unavailable",e);});}</script>
+    <title>Abhradeep Pal — AI & Embedded Systems Engineer</title>
+    <meta
+      name="description"
+      content="Portfolio of Abhradeep Pal — B.E. CSE (AI & ML) student at Chandigarh University. Engineering intelligent systems at the boundary of deep learning (EfficientNet-B3), real-time ESP32 IoT telemetry, and algorithmic C++."
+    />
+    <meta name="author" content="Abhradeep Pal" />
+    <meta name="theme-color" content="#f3eee5" />
+    <link rel="icon" type="image/png" href="/APPLOGOV4.png" />
+    <link rel="apple-touch-icon" href="/APPLOGOV4.png" />
     <script>
-(function(){
- var root=document.getElementById('root');
- function recover(reason){if(location.pathname!='/fallback.html')location.replace('/fallback.html?reason='+reason);}
- if(location.pathname!=='/' && location.pathname!=='/index.html'){recover('not-found');return;}
- window.addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='SCRIPT'&&t.type==='module'&&!root.childElementCount)recover('load');},true);
- window.addEventListener('vite:preloadError',function(e){if(!root.childElementCount){e.preventDefault();recover('load');}});
- window.addEventListener('load',function(){setTimeout(function(){if(!root.childElementCount)recover('load');},15000);},{once:true});
-})();
-</script>
-<script type="module" src="/src/main.tsx"></script>
-  
-<style>
-#wrapped-guide{position:fixed;z-index:1000;width:min(310px,calc(100vw - 28px));padding:19px 20px 17px;background:#0b0e13;color:#f4f5f7;border:1px solid #34404c;border-top:2px solid #38bdf8;border-radius:4px;box-shadow:0 12px 36px #0008;font:13px/1.55 "Inter",sans-serif;animation:wg-in .32s cubic-bezier(.2,.8,.2,1) both}#wrapped-guide h2{font:700 21px/1.2 "Sora",sans-serif;letter-spacing:-.045em;margin:10px 0 8px}#wrapped-guide p{color:#aab3bf;margin:0 0 16px}#wrapped-guide .wg-kicker{font:500 10px/1.4 "JetBrains Mono",monospace;letter-spacing:.12em;color:#38bdf8}#wrapped-guide .wg-actions{display:flex;align-items:center;gap:14px;border-top:1px solid #ffffff14;padding-top:13px}#wrapped-guide a{background:#f4f5f7;color:#0b0e13;padding:9px 12px;border-radius:3px;text-decoration:none;font:700 10px/1.4 "Sora",sans-serif;letter-spacing:.05em;text-transform:uppercase}#wrapped-guide button{background:none;border:0;color:#aab3bf;cursor:pointer;padding:8px;font:500 11px "Inter",sans-serif}#wrapped-guide button:focus-visible,#wrapped-guide a:focus-visible{outline:2px solid #38bdf8;outline-offset:3px}.wg-target{outline:1px solid #38bdf8!important;outline-offset:4px}@keyframes wg-in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){#wrapped-guide{animation:none}}</style><script>
-(function(){var key='ap-wrapped-guide-2026',shown=false,guide,target;function seen(){try{return localStorage.getItem(key)==='1'}catch{return false}}function remember(){try{localStorage.setItem(key,'1')}catch{}}function close(){remember();guide?.remove();target?.classList.remove('wg-target');window.removeEventListener('resize',position);window.removeEventListener('scroll',position,true);document.removeEventListener('keydown',escape)}function escape(e){if(e.key==='Escape')close()}function position(){if(!guide)return;var r=target.getBoundingClientRect(),w=guide.offsetWidth,h=guide.offsetHeight;guide.style.left=Math.max(14,Math.min(innerWidth-w-14,r.right-w))+'px';guide.style.top=Math.max(14,Math.min(innerHeight-h-14,r.bottom+15))+'px'}function open(){if(shown||seen()||Date.now()>=Date.parse('2027-01-06T00:00:00+05:30')||document.getElementById('ap-transition'))return;target=Array.from(document.querySelectorAll('a.career-wrapped-link')).find(a=>{var r=a.getBoundingClientRect();return r.width&&r.height&&r.top>=0&&r.bottom<=innerHeight});if(!target)return;shown=true;guide=document.createElement('aside');guide.id='wrapped-guide';guide.setAttribute('aria-label','Introducing Career Wrapped');guide.innerHTML='<div class="wg-kicker">01 / YEAR IN REVIEW</div><h2>Career Wrapped 2026</h2><p>13 chapters covering my projects, coding progress and milestones from 2026.</p><div class="wg-actions"><a href="/wrapped/2026/index.html">View recap ↗</a><button type="button">Dismiss</button></div>';document.body.append(guide);target.classList.add('wg-target');position();guide.querySelector('button').onclick=close;guide.querySelector('a').onclick=function(e){close();if(window.APTransition){e.preventDefault();window.APTransition.navigate(this.href,'wrapped')}};target.addEventListener('click',close,{once:true});window.addEventListener('resize',position);window.addEventListener('scroll',position,true);document.addEventListener('keydown',escape)}window.addEventListener('ap:ready',()=>setTimeout(open,700));window.addEventListener('load',()=>{var n=0,t=setInterval(()=>{open();if(shown||seen()||++n>20)clearInterval(t)},500)},{once:true});})();
-</script>
-</body>
+      (function () {
+        try {
+          var h = window.location.hostname || '';
+          if (h === 'localhost' || h === '127.0.0.1' || /\.run\.app$/i.test(h)) {
+            if ('serviceWorker' in navigator) {
+              navigator.serviceWorker.getRegistrations().then(function (regs) {
+                for (var i = 0; i < regs.length; i++) {
+                  regs[i].unregister().catch(function () {});
+                }
+              });
+            }
+            if ('caches' in window) {
+              caches.keys().then(function (keys) {
+                for (var j = 0; j < keys.length; j++) {
+                  if (keys[j].indexOf('ap-portfolio-') === 0) {
+                    caches.delete(keys[j]).catch(function () {});
+                  }
+                }
+              });
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
+
+    <!-- Google Fonts: Plus Jakarta Sans, Fraunces, JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- OpenGraph -->
+    <meta property="og:type" content="profile" />
+    <meta property="og:title" content="Abhradeep Pal — AI & Embedded Systems Engineer" />
+    <meta
+      property="og:description"
+      content="Portfolio of Abhradeep Pal — B.E. CSE (AI & ML) student at Chandigarh University. Engineering intelligent systems at the boundary of deep learning (EfficientNet-B3), real-time ESP32 IoT telemetry, and algorithmic C++."
+    />
+    <meta property="og:site_name" content="Abhradeep Pal Portfolio" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Abhradeep Pal — AI & Embedded Systems Engineer" />
+    <meta
+      name="twitter:description"
+      content="Portfolio of Abhradeep Pal — B.E. CSE (AI & ML) student at Chandigarh University."
+    />
+
+    <!-- Schema.org JSON-LD Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "ProfilePage",
+        "mainEntity": {
+          "@type": "Person",
+          "name": "Abhradeep Pal",
+          "jobTitle": "AI & Embedded Systems Engineering Undergraduate",
+          "affiliation": {
+            "@type": "CollegeOrUniversity",
+            "name": "Chandigarh University"
+          },
+          "address": {
+            "@type": "PostalAddress",
+            "addressLocality": "Bankura",
+            "addressRegion": "West Bengal",
+            "addressCountry": "IN"
+          },
+          "email": "mailto:palabhradeep635@gmail.com",
+          "url": "https://abhradeep-palportfolio.vercel.app/",
+          "sameAs": [
+            "https://github.com/palabhradeep635-star",
+            "https://www.linkedin.com/in/abhradeep-pal-143133326/",
+            "https://leetcode.com/u/Abhradeep_Pal/",
+            "https://www.hackerrank.com/profile/palabhradeep635",
+            "https://www.codechef.com/users/abhradeep_pal",
+            "https://codeforces.com/profile/palabhradeep635"
+          ]
+        }
+      }
+    </script>
+  </head>
+  <body class="bg-[#f3eee5] text-[#171511] antialiased selection:bg-[#ff4f2e] selection:text-[#171511]">
+    <div id="root"></div>
+
+    <noscript>
+      <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px;background:radial-gradient(ellipse at 14% 10%,#221006 0%,#090604 32%,#030303 68%);color:#f4efe8;font-family:'Plus Jakarta Sans','Helvetica Neue',sans-serif;text-align:center;">
+        <div style="max-width:520px;">
+          <p style="font-family:monospace;font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:rgba(244,239,232,0.56);margin-bottom:12px;">JavaScript Required</p>
+          <h1 style="font-family:Georgia,serif;font-style:italic;font-weight:400;font-size:32px;line-height:1.22;margin:0 0 14px;">Enable JavaScript to illuminate the stage.</h1>
+          <p style="font-size:14px;line-height:1.6;color:rgba(244,239,232,0.56);margin:0 0 22px;">Please enable JavaScript in your browser to explore Abhradeep Pal's portfolio and 2026 Career Wrapped experience.</p>
+          <a href="mailto:palabhradeep635@gmail.com" style="color:#f4efe8;text-decoration:none;border-bottom:1px solid rgba(244,239,232,0.3);padding-bottom:4px;font-size:14px;">Email Abhradeep ↗</a>
+        </div>
+      </div>
+    </noscript>
+
+    <!-- Emergency static fallback if primary JS bundle fails before React mounts -->
+    <div id="boot-emergency-fallback" hidden style="min-height:100vh;display:none;align-items:center;justify-content:center;padding:28px;background:radial-gradient(ellipse at 14% 10%,#221006 0%,#090604 32%,#030303 68%);color:#f4efe8;font-family:'Plus Jakarta Sans','Helvetica Neue',sans-serif;text-align:center;">
+      <div style="max-width:560px;margin:0 auto;">
+        <div style="font-weight:800;font-size:clamp(38px,10vw,96px);letter-spacing:-0.05em;line-height:0.96;margin-bottom:14px;color:transparent;-webkit-text-stroke:1.5px rgba(255,196,152,0.42);background:linear-gradient(130deg,rgba(255,240,224,0.34),rgba(255,118,42,0.18) 38%,rgba(255,255,255,0.04) 68%,rgba(130,172,255,0.2));-webkit-background-clip:text;background-clip:text;">APP-BOOT</div>
+        <p style="font-family:monospace;font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:rgba(244,239,232,0.56);margin:0 0 10px;">APP-BOOT / Startup interrupted</p>
+        <h1 style="font-family:Georgia,serif;font-style:italic;font-weight:400;font-size:clamp(22px,3.2vw,34px);line-height:1.24;margin:0 0 18px;">Unable to start the application.</h1>
+        <p id="boot-error-detail" style="display:none;font-family:monospace;font-size:11px;line-height:1.5;color:rgba(255,160,120,0.85);max-width:520px;margin:0 auto 20px;word-break:break-word;"></p>
+        <button type="button" onclick="try{sessionStorage.removeItem('ap_boot_retry_once');}catch(e){}window.location.reload();" style="background:none;border:0;border-bottom:1px solid rgba(244,239,232,0.32);padding:6px 2px;color:#f4efe8;font-size:14px;cursor:pointer;">Reload page ↗</button>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var RETRY_KEY = 'ap_boot_retry_once';
+        var revealed = false;
+        var retryScheduled = false;
+        var lastBootError = '';
+
+        function recordBootError(msg) {
+          if (!msg || lastBootError) return;
+          lastBootError = String(msg).slice(0, 260);
+        }
+
+        function isMounted() {
+          var root = document.getElementById('root');
+          return Boolean(root && root.childElementCount > 0);
+        }
+
+        function hideEmergencyFallback() {
+          try { sessionStorage.removeItem(RETRY_KEY); } catch (e) {}
+          var el = document.getElementById('boot-emergency-fallback');
+          if (el) {
+            el.hidden = true;
+            el.style.display = 'none';
+          }
+        }
+
+        function showEmergencyFallback() {
+          if (revealed || isMounted()) {
+            if (isMounted()) hideEmergencyFallback();
+            return;
+          }
+          var el = document.getElementById('boot-emergency-fallback');
+          if (el) {
+            revealed = true;
+            var detail = document.getElementById('boot-error-detail');
+            if (detail && lastBootError) {
+              detail.textContent = lastBootError;
+              detail.style.display = 'block';
+            }
+            el.hidden = false;
+            el.style.display = 'flex';
+          }
+        }
+
+        function handleBootFailure(msg) {
+          recordBootError(msg);
+          if (isMounted() || revealed || retryScheduled) return;
+          var canRetry = false;
+          try {
+            canRetry = navigator.onLine !== false && sessionStorage.getItem(RETRY_KEY) !== '1';
+          } catch (e) {}
+          if (canRetry) {
+            retryScheduled = true;
+            try { sessionStorage.setItem(RETRY_KEY, '1'); } catch (e) {}
+            setTimeout(function () {
+              if (!isMounted()) {
+                window.location.reload();
+              }
+            }, 1000);
+            return;
+          }
+          showEmergencyFallback();
+        }
+
+        window.addEventListener('error', function (ev) {
+          if (isMounted()) return;
+          var t = ev && ev.target;
+          if (t && t.tagName === 'SCRIPT' && t.src) {
+            handleBootFailure('APP-BOOT: Failed to load script ' + t.src);
+          } else if (ev && ev.message) {
+            handleBootFailure('APP-BOOT: ' + ev.message);
+          }
+        }, true);
+
+        window.addEventListener('unhandledrejection', function (ev) {
+          if (isMounted()) return;
+          var r = ev && ev.reason;
+          handleBootFailure('APP-BOOT: ' + ((r && r.message) || r || 'Unhandled module error'));
+        });
+
+        var rootEl = document.getElementById('root');
+        if (rootEl && typeof MutationObserver !== 'undefined') {
+          var observer = new MutationObserver(function () {
+            if (rootEl.childElementCount > 0) {
+              hideEmergencyFallback();
+              observer.disconnect();
+            }
+          });
+          observer.observe(rootEl, { childList: true });
+        }
+
+        setTimeout(function () {
+          if (!isMounted()) {
+            handleBootFailure(lastBootError || 'APP-BOOT: Application did not finish initializing in time.');
+          }
+        }, 28000);
+      })();
+    </script>
+
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>
