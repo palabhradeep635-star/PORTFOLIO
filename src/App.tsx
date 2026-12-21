@@ -166,6 +166,30 @@ const VisitorGuide: React.FC<{ ready: boolean; onLaunchWrapped: () => void }> = 
   </>;
 };
 
+const EngineeringFilm = React.lazy(() => import('./components/EngineeringJourneyFilm'));
+const EngineeringBridge: React.FC = () => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  const [lite, setLite] = useState(true);
+  useEffect(() => {
+    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+    setLite(window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches || (memory !== undefined && memory <= 4) || (navigator.hardwareConcurrency || 8) <= 4);
+    const el = ref.current;
+    if (!el) return;
+    if (!('IntersectionObserver' in window)) { setNear(true); return; }
+    const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { setNear(true); observer.disconnect(); } }, {rootMargin:'700px'});
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return <div ref={ref} style={{background:'#070a0d',color:'#f3eee5'}}>
+    <div style={{height:96,background:'linear-gradient(to bottom, #171511, #070a0d)'}} aria-hidden="true"/>
+    <ErrorBoundary scope="section" sectionTitle="Engineering film">
+      {near ? <React.Suspense fallback={<div style={{minHeight:'70svh',display:'grid',placeItems:'center'}}>Preparing the engineering journey…</div>}><EngineeringFilm cinematicDepthOfField={!lite}/></React.Suspense> : <div style={{minHeight:'70svh'}}/>}
+    </ErrorBoundary>
+    <div style={{height:96,background:'linear-gradient(to bottom, #070a0d, #171511)'}} aria-hidden="true"/>
+  </div>;
+};
+
 const WrappedPage = React.lazy(() => import('./features/wrapped/2026/WrappedPage'));
 
 const WrappedSuspenseFallback: React.FC = () => {
@@ -1908,6 +1932,7 @@ export default function App() {
         {/* ====================================================================
             CHAPTER 3: JOURNEY — INDEPENDENT ACADEMIC & CAREER EVOLUTION CHAPTER
            ==================================================================== */}
+        <EngineeringBridge />
         <section className="chapter-section journey-chapter" aria-label="Engineering Journey">
           <div className="chapter-container">
             <HorizontalCareerTimeline />
