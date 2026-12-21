@@ -27,7 +27,8 @@ export default defineConfig(({mode}) => {
               if (id.includes('jspdf') || id.includes('html2canvas')) return 'vendor-pdf';
               if (id.includes('gsap')) return 'vendor-gsap';
               if (id.includes('lucide-react')) return 'vendor-icons';
-              return 'vendor';
+              // Let Rollup retain natural lazy dependency boundaries.
+              return undefined;
             }
           },
         },
