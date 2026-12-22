@@ -121,6 +121,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.open(CACHE_VERSION).then(async (cache) => {
         const cached = await cache.match(request);
+        // Versioned film atlases are immutable. Reversing scroll must not re-fetch them.
+        if (cached && url.pathname.startsWith('/engineering/frames-v1/')) return cached;
         const networkPromise = fetch(request)
           .then((response) => {
             if (response && response.ok) {

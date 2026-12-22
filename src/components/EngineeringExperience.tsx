@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { FilmState } from './EngineeringJourneyFilm';
+import {createEngineeringFrameStrip} from './engineeringFrameStrip';
 import './engineering-experience.css';
 
 const Scene = React.lazy(() => import('./EngineeringJourneyFilm'));
@@ -21,7 +22,8 @@ const chapterAt=(p:number)=>p<.076?0:p<.213?1:p<.279?2:p<.393?3:p<.536?4:p<.697?
 const poster=(n:number)=>ASSET+'shot-'+n+'.webp';
 function goTo(element:HTMLElement,p=0,smooth=true){
  const rect=element.getBoundingClientRect();
- const travel=Math.max(0,rect.height-window.innerHeight);
+ const viewport=element.querySelector<HTMLElement>('.engineering-viewport-probe')?.offsetHeight||window.innerHeight;
+ const travel=Math.max(0,rect.height-viewport);
  window.scrollTo({top:window.scrollY+rect.top+p*travel,behavior:smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});
 }
 
@@ -41,34 +43,33 @@ class SceneBoundary extends React.Component<{children:React.ReactNode; onFailure
  render(){return this.state.failed?null:this.props.children}
 }
 export function EngineeringExperience(){
- const track=useRef<HTMLElement>(null),frame=useRef<HTMLDivElement>(null),video=useRef<HTMLVideoElement>(null),fill=useRef<HTMLDivElement>(null),range=useRef<HTMLInputElement>(null);
+ const track=useRef<HTMLElement>(null),frame=useRef<HTMLDivElement>(null),filmCanvas=useRef<HTMLCanvasElement>(null),fill=useRef<HTMLDivElement>(null),range=useRef<HTMLInputElement>(null);
  const state=useRef<FilmState>({progress:0,visible:false}),invalidate=useRef(()=>{});
  const mode=useRef('hidden'),playRaf=useRef(0),rawProgress=useRef(0),directSeek=useRef(false);
- const liveActive=useRef(false),seekTimer=useRef<ReturnType<typeof setTimeout>|null>(null),lastSeek=useRef(-Infinity),videoPending=useRef(false);
- const [chapter,setChapter]=useState(0),[near,setNear]=useState(false),[full,setFull]=useState(false),[liveAllowed,setLiveAllowed]=useState(false),[liveReady,setLiveReady]=useState(false),[failed,setFailed]=useState(false),[videoReady,setVideoReady]=useState(false),[videoFailed,setVideoFailed]=useState(false),[playing,setPlaying]=useState(false),[reduced,setReduced]=useState(false);
+ const liveActive=useRef(false),frameStrip=useRef<ReturnType<typeof createEngineeringFrameStrip>|null>(null);
+ const [chapter,setChapter]=useState(0),[near,setNear]=useState(false),[full,setFull]=useState(false),[liveAllowed,setLiveAllowed]=useState(false),[liveMounted,setLiveMounted]=useState(false),[liveReady,setLiveReady]=useState(false),[failed,setFailed]=useState(false),[framesReady,setFramesReady]=useState(false),[playing,setPlaying]=useState(false),[reduced,setReduced]=useState(false);
  const onReady=useCallback(()=>setLiveReady(true),[]);
- const stop=useCallback(()=>{cancelAnimationFrame(playRaf.current);playRaf.current=0;setPlaying(false)},[]);
- // The fallback is encoded at 24 fps. Seek only to real frame boundaries,
- // keep one decode in flight, and always chase the latest scroll target.
- const seekVideo=useCallback(function pump(){
-  const v=video.current;
-  if(!v||liveActive.current||document.hidden||v.readyState<1||v.seeking||!Number.isFinite(v.duration))return;
-  const to=Math.min(Math.max(0,v.duration-1/24),Math.round(state.current.progress*v.duration*24)/24);
-  if(Math.abs(v.currentTime-to)<.5/24){
-   if(videoPending.current&&v.readyState>=2){videoPending.current=false;setVideoReady(true);}
-   return;
-  }
-  const wait=1000/30-(performance.now()-lastSeek.current);
-  if(wait>0){
-   if(seekTimer.current===null)seekTimer.current=setTimeout(()=>{seekTimer.current=null;pump()},wait);
-   return;
-  }
-  lastSeek.current=performance.now();v.currentTime=to;
- },[]);
+ const stop=useCallback(()=>{if(playRaf.current){cancelAnimationFrame(playRaf.current);playRaf.current=0;setPlaying(false)}},[]);
  const onFailure=useCallback(()=>{
-  liveActive.current=false;videoPending.current=true;
-  setLiveReady(false);setVideoReady(false);setFailed(true);seekVideo();
- },[seekVideo]);
+  liveActive.current=false;
+  setLiveReady(false);setFailed(true);
+  frameStrip.current?.update(state.current.progress,true);
+ },[]);
+ useEffect(()=>{
+  if(!filmCanvas.current)return;
+  const strip=createEngineeringFrameStrip(filmCanvas.current,setFramesReady);frameStrip.current=strip;
+  return()=>{strip.destroy();frameStrip.current=null;};
+ },[]);
+ // Construct the expensive 3D scene only at an idle point near the film.
+ // After construction retain it for the route lifetime; offscreen rendering
+ // stops, but reverse entry never rebuilds geometry or the GPU context.
+ useEffect(()=>{
+  if(!near||!liveAllowed||liveMounted||failed)return;
+  let timer:ReturnType<typeof setTimeout>;
+  const delay=()=>{clearTimeout(timer);timer=setTimeout(()=>setLiveMounted(true),180);};
+  delay();window.addEventListener('scroll',delay,{passive:true});
+  return()=>{clearTimeout(timer);window.removeEventListener('scroll',delay);};
+ },[near,liveAllowed,liveMounted,failed]);
  useEffect(()=>{
   const el=track.current,stage=frame.current,anchor=document.getElementById('engineering-card');
   if(!el||!stage||!anchor)return;
@@ -80,30 +81,43 @@ export function EngineeringExperience(){
   };
   capability();
   let raf=0,lastChapter=-1,wasNear=false,dirty=true,visible=false,active=false,lastTime=0,lastPaint=-1,lastRange=-1,lastLayout='';
-  let target=0,shown=0,wasActive=false,wasRenderVisible=false;
+  let target=0,shown=0,wasActive=false,wasRenderVisible=false,layoutDirty=true;
+  let docTop=0,docBottom=0,anchorTop=0,anchorLeft=0,anchorWidth=0,anchorHeight=0,trackHeight=0,viewportHeight=0,viewportWidth=0,journeyTop=0;
   // Layout reads happen only after actual page movement or a resize.
   // Render-only settling frames never query layout or resize the stage.
   function measure(){
-   const r=el!.getBoundingClientRect(),a=anchor!.getBoundingClientRect(),h=window.innerHeight,w=document.documentElement.clientWidth;
-   const close=r.top<h*1.7&&r.bottom>-h*.5;
-   if(close!==wasNear){wasNear=close;setNear(close);if(!close){setLiveReady(false);setVideoReady(false);liveActive.current=false;videoPending.current=false;lastSeek.current=-Infinity;}}
-   const start=Math.max(1,r.top-a.top+Math.min(h*.12,100));
-   const enters=r.top<start&&r.top>1;
-   const endEdge=Math.min(r.bottom,el!.nextElementSibling?.getBoundingClientRect().top??r.bottom);
-   active=r.top<=1&&endEdge>1;
+   const y=window.scrollY,h=window.innerHeight;
+   // The scroll range is based on the stable small viewport. Mobile URL-bar
+   // movement can resize the display, but must not seek the film backwards.
+   if(layoutDirty){
+    const r=el!.getBoundingClientRect(),a=anchor!.getBoundingClientRect();
+    docTop=y+r.top;docBottom=y+r.bottom;trackHeight=r.height;
+    anchorTop=y+a.top;anchorLeft=a.left;anchorWidth=a.width;anchorHeight=a.height;
+    journeyTop=y+(el!.nextElementSibling?.getBoundingClientRect().top??r.bottom);
+    viewportHeight=el!.querySelector<HTMLElement>('.engineering-viewport-probe')?.offsetHeight||h;
+    viewportWidth=document.documentElement.clientWidth;
+    layoutDirty=false;
+   }
+   const rTop=docTop-y,rBottom=docBottom-y;
+   const close=rTop<h*2&&rBottom>-h*1.5;
+   if(close!==wasNear){wasNear=close;setNear(close);}
+   const start=Math.max(1,docTop-anchorTop+Math.min(h*.12,100));
+   const enters=rTop<start&&rTop>1;
+   const endEdge=Math.min(rBottom,journeyTop-y);
+   active=rTop<=1&&endEdge>1;
    visible=(enters||active)&&!document.hidden;
    const nextMode=active?'full':enters?'expand':'hidden';
    if(mode.current!==nextMode){mode.current=nextMode;setFull(active);stage!.dataset.phase=nextMode;if(nextMode!=='hidden')window.dispatchEvent(new Event('engineering-enter'));}
-   target=clamp(-r.top/Math.max(1,r.height-h));rawProgress.current=target;
+   target=active&&endEdge<=h?1:clamp(-rTop/Math.max(1,trackHeight-viewportHeight));rawProgress.current=target;
    // Prepare the first frame while the card is approaching the viewport.
-   state.current.visible=(active||(close&&target===0))&&!document.hidden;
-   if(!visible){stage!.style.visibility='hidden';lastLayout='';return}
-   const t=enters?clamp(1-r.top/start):1;
+   state.current.visible=(active||(close&&(target===0||target===1)))&&!document.hidden;
+   if(!visible){if(stage!.style.visibility!=='hidden')stage!.style.visibility='hidden';lastLayout='';return}
+   const t=enters?clamp(1-rTop/start):1;
    const u=mq.matches?1:t*t*t*(t*(t*6-15)+10);
-   const top=enters?a.top*(1-u):Math.min(0,endEdge-h);
-   const left=enters?a.left*(1-u):0;
-   const width=enters?a.width*(1-u)+w*u:w;
-   const height=enters?a.height*(1-u)+h*u:h;
+   const top=enters?(anchorTop-y)*(1-u):Math.min(0,endEdge-h);
+   const left=enters?anchorLeft*(1-u):0;
+   const width=enters?anchorWidth*(1-u)+viewportWidth*u:viewportWidth;
+   const height=enters?anchorHeight*(1-u)+h*u:h;
    const layout=[left,top,width,height,28*(1-u)].map(n=>Math.round(n*100)/100).join(',');
    if(layout!==lastLayout){
     lastLayout=layout;
@@ -121,9 +135,9 @@ export function EngineeringExperience(){
    const gap=target-shown;
    // Exponential time-based damping is refresh-rate independent. Large jumps,
    // direct chapter controls and the entry/exit boundaries must never lag.
-   if(!active||!wasActive||mq.matches||directSeek.current||Math.abs(gap)>.18||target===0||target===1)shown=target;
+   if(!active||!wasActive||!liveActive.current||mq.matches||directSeek.current||Math.abs(gap)>.08||target===0||target===1)shown=target;
    else{
-    const tau=coarse.matches?70:92;
+    const tau=gap<0?24:40;
     shown+=gap*(-Math.expm1(-dt/tau));
     if(Math.abs(target-shown)<.00035)shown=target;
    }
@@ -139,24 +153,23 @@ export function EngineeringExperience(){
     const value=Math.round(shown*1000);
     if(range.current&&value!==lastRange){lastRange=value;range.current.value=String(value);}
    }
-   if(state.current.visible){
-    if(changed||!wasRenderVisible)invalidate.current();
-    if(!liveActive.current)seekVideo();
-   }
+   if(state.current.visible&&(changed||!wasRenderVisible))invalidate.current();
+   frameStrip.current?.update(p,wasNear&&!liveActive.current&&!mq.matches&&!document.hidden);
    wasRenderVisible=state.current.visible;
-   if(active&&!document.hidden&&shown!==target&&!mq.matches)raf=requestAnimationFrame(update);
+   if(active&&liveActive.current&&!document.hidden&&shown!==target&&!mq.matches)raf=requestAnimationFrame(update);
    else lastTime=0;
   }
   const schedule=()=>{dirty=true;if(!raf)raf=requestAnimationFrame(update)};
-  const ro=new ResizeObserver(schedule);ro.observe(el);ro.observe(anchor);
-  const change=()=>{capability();stop();schedule()};
+  const relayout=()=>{layoutDirty=true;schedule()};
+  const ro=new ResizeObserver(relayout);ro.observe(el);ro.observe(anchor);ro.observe(document.body);
+  const change=()=>{capability();stop();relayout()};
   const onKey=(e:KeyboardEvent)=>{if(['PageUp','PageDown','Home','End','ArrowUp','ArrowDown','Escape'].includes(e.key))stop()};
-  window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule,{passive:true});
+  window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',relayout,{passive:true});
   window.addEventListener('wheel',stop,{passive:true});window.addEventListener('touchstart',stop,{passive:true});window.addEventListener('keydown',onKey);
   document.addEventListener('visibilitychange',change);mq.addEventListener('change',change);coarse.addEventListener('change',change);
   schedule();
-  return()=>{cancelAnimationFrame(raf);cancelAnimationFrame(playRaf.current);if(seekTimer.current!==null){clearTimeout(seekTimer.current);seekTimer.current=null;}ro.disconnect();window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);window.removeEventListener('wheel',stop);window.removeEventListener('touchstart',stop);window.removeEventListener('keydown',onKey);document.removeEventListener('visibilitychange',change);mq.removeEventListener('change',change);coarse.removeEventListener('change',change);};
- },[seekVideo,stop]);
+  return()=>{cancelAnimationFrame(raf);cancelAnimationFrame(playRaf.current);ro.disconnect();window.removeEventListener('scroll',schedule);window.removeEventListener('resize',relayout);window.removeEventListener('wheel',stop);window.removeEventListener('touchstart',stop);window.removeEventListener('keydown',onKey);document.removeEventListener('visibilitychange',change);mq.removeEventListener('change',change);coarse.removeEventListener('change',change);};
+ },[stop]);
  const seek=(p:number)=>{stop();directSeek.current=true;if(track.current)goTo(track.current,p,false)};
  const skip=()=>{stop();const next=track.current?.nextElementSibling;if(next instanceof HTMLElement)next.scrollIntoView({behavior:reduced?'instant':'smooth',block:'start'});};
  const play=()=>{
@@ -172,20 +185,19 @@ export function EngineeringExperience(){
   const images=shots.map((_,i)=>{const img=new Image();img.src=poster(i);return img;});
   return()=>{images.length=0;};
  },[near]);
- const useLive=near&&liveAllowed&&!failed;
+ const useLive=liveMounted&&liveAllowed&&!failed;
  const showLive=full&&useLive&&liveReady;
- const showVideo=full&&!showLive&&videoReady&&!videoFailed&&!reduced;
+ const showFrames=full&&!showLive&&framesReady&&!reduced;
  useEffect(()=>{
   liveActive.current=showLive;
-  if(!showLive){seekVideo();}
- },[showLive,seekVideo]);
+  frameStrip.current?.update(state.current.progress,near&&!showLive&&!reduced&&!document.hidden);
+ },[showLive,near,reduced]);
  const shot=shots[chapter];
  return <>
-  <section ref={track} id="engineering-track" className="engineering-track" aria-label="Interactive engineering film"/>
-  {createPortal(<div ref={frame} className="engineering-stage" data-phase="hidden" data-renderer={showLive?'webgl':showVideo?'video':'poster'} aria-hidden={!full}>
+  <section ref={track} id="engineering-track" className="engineering-track" aria-label="Interactive engineering film"><span className="engineering-viewport-probe" aria-hidden="true"/></section>
+  {createPortal(<div ref={frame} className="engineering-stage" data-phase="hidden" data-renderer={showLive?'webgl':showFrames?'frames':'poster'} aria-hidden={!full}>
    <div className="engineering-stage-picture"><img src={poster(chapter)} alt="" decoding="async" />
-    {near&&!videoFailed&&!reduced&&<video ref={video} src={ASSET+'journey.mp4'} muted playsInline preload="auto" aria-hidden="true"
-     style={{opacity:showVideo?1:0}} onLoadedData={()=>{videoPending.current=true;seekVideo()}} onSeeked={()=>{if(videoPending.current&&!liveActive.current){videoPending.current=false;setVideoReady(true);}seekVideo()}} onError={()=>{setVideoReady(false);setVideoFailed(true)}}/>}
+    <canvas ref={filmCanvas} className="engineering-frame-canvas" style={{opacity:showFrames?1:0}} aria-hidden="true"/>
     {useLive&&<div className="engineering-live" style={{opacity:showLive?1:0}}><SceneBoundary onFailure={onFailure}><React.Suspense fallback={null}><Scene state={state} invalidate={invalidate} onReady={onReady} onFailure={onFailure}/></React.Suspense></SceneBoundary></div>}
    </div>
    <div className="engineering-stage-ui" inert={!full}>

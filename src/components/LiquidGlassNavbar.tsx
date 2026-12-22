@@ -656,7 +656,7 @@ export const LiquidGlassNavbar: React.FC<LiquidGlassNavbarProps> = ({
     canvas.height = Math.max(2, Math.round(canvas.height * quality));
     const W = canvas.width;
     const H = canvas.height;
-    const frameInterval = 1000 / (constrained ? 20 : touch ? 30 : 60);
+    const frameInterval = 1000 / (constrained ? 12 : touch ? 20 : 60);
     let lastPaint = -Infinity;
     const imgData = ctx.createImageData(W, H);
     const data = imgData.data;
@@ -682,6 +682,8 @@ export const LiquidGlassNavbar: React.FC<LiquidGlassNavbarProps> = ({
     let lastFrameNow = performance.now();
     // Monotonically integrated fluid phase time (never jumps or rewinds on hover enter/leave!)
     let fluidPhase = 2.4;
+    let lastPageScroll = -Infinity;
+    const onPageScroll = () => { lastPageScroll = performance.now(); };
 
     const renderFluidFrame = (now: number) => {
       if (now - lastPaint < frameInterval - 1) {
@@ -694,7 +696,9 @@ export const LiquidGlassNavbar: React.FC<LiquidGlassNavbarProps> = ({
 
       const topbar = topbarRef.current;
       const isNavHidden = topbar?.dataset.navHidden === 'true';
-      if (!isNavHidden && !document.hidden) {
+      // Keep the last premium glass frame while the visitor is scrolling.
+      // The CPU pixel shader must not contend with the film or page motion.
+      if (!isNavHidden && !document.hidden && now-lastPageScroll>160) {
         const ptr = wrappedFluidPointerRef.current;
         // Exponentially smooth hover activation & pointer position (critically damped feel)
         const activeAlpha = 1 - Math.exp(-dt * 9.5);
@@ -840,8 +844,10 @@ export const LiquidGlassNavbar: React.FC<LiquidGlassNavbarProps> = ({
       return;
     }
 
+    window.addEventListener('scroll', onPageScroll, {passive:true});
     fluidRaf = requestAnimationFrame(renderFluidFrame);
     return () => {
+      window.removeEventListener('scroll', onPageScroll);
       cancelAnimationFrame(fluidRaf);
     };
   }, []);

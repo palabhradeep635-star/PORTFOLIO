@@ -5040,3 +5040,18 @@ html[data-perf-tier='low'] .outro-rubik-face__ortho-light {
 
 
 
+
+/* The smallest phones must keep the brand, Wrapped capsule and menu separate.
+   High-tier touch devices retain optical glass without desktop SVG displacement. */
+@media (pointer: coarse) {
+  html[data-perf-tier='high'] .liquid-glass-refractive-shell {
+    -webkit-backdrop-filter: blur(10px) saturate(135%);
+    backdrop-filter: blur(10px) saturate(135%);
+  }
+}
+@media (max-width:360px) {
+  .wordmark{font-size:.76rem;gap:5px}
+  .wordmark-ap-badge{width:25px;height:25px}
+  .hero-nav-actions{gap:6px}
+  .hero-wrapped-link{padding-inline:6px}
+}

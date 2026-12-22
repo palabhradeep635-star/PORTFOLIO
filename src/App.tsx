@@ -541,22 +541,27 @@ export default function App() {
     }
 
     let isIntersecting = true;
+    let aboutTop = window.innerHeight * 0.94;
+    let playPending = false;
+    const aboutEl = document.getElementById('about');
+    const measureAbout = () => {
+      aboutTop = aboutEl ? window.scrollY + aboutEl.getBoundingClientRect().top : window.innerHeight * 0.94;
+    };
+    measureAbout();
 
     const syncPlaybackState = () => {
       const vid = heroVideoRef.current;
       if (!vid) return;
-      const aboutEl = document.getElementById('about');
-      const coveredByAbout = aboutEl
-        ? aboutEl.getBoundingClientRect().top <= 16
-        : window.scrollY >= window.innerHeight * 0.94;
+      const coveredByAbout = window.scrollY >= aboutTop - 16;
       const shouldPlay = !document.hidden && isIntersecting && !coveredByAbout;
       heroInViewRef.current = shouldPlay;
 
       if (shouldPlay) {
         vid.defaultMuted = true;
         vid.muted = true;
-        if (vid.paused && vid.readyState >= 2) {
-          vid.play().catch(() => {});
+        if (vid.paused && vid.readyState >= 2 && !playPending) {
+          playPending = true;
+          vid.play().catch(() => {}).finally(() => { playPending = false; });
         }
       } else if (!vid.paused) {
         vid.pause();
@@ -578,12 +583,19 @@ export default function App() {
       observer.observe(heroRef.current);
     }
 
+    const refreshHeroBounds = () => { measureAbout(); syncPlaybackState(); };
+    const sizeObserver = new ResizeObserver(refreshHeroBounds);
+    if (heroRef.current) sizeObserver.observe(heroRef.current);
+    if (aboutEl) sizeObserver.observe(aboutEl);
+    window.addEventListener('resize', refreshHeroBounds, { passive: true });
     window.addEventListener('scroll', syncPlaybackState, { passive: true });
     document.addEventListener('visibilitychange', syncPlaybackState);
     syncPlaybackState();
 
     return () => {
       observer.disconnect();
+      sizeObserver.disconnect();
+      window.removeEventListener('resize', refreshHeroBounds);
       window.removeEventListener('scroll', syncPlaybackState);
       document.removeEventListener('visibilitychange', syncPlaybackState);
     };
