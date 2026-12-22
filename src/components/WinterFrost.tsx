@@ -73,6 +73,8 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     const random = (min: number, max: number) => min + Math.random() * (max - min);
     let elapsed = 0, distance = 0, heap = 0, dropped = 0, flakeTime = 0, powderTime = 0, lastStats = -Infinity, hoverUntil = 0;
     let snowGradient: CanvasGradient, viewportW = 0, viewportH = 0, fxDirty = false;
+    let spillSizeDirty = true;
+    let previousBounds: [number,number,number,number] | null = null;
     let spillRemainder = 0, spillOriginX = 0, spillOriginY = 0, deepest = 0;
     const powder: Particle[] = [], flakes: Particle[] = [], spill: SnowParticle[] = [], steam: Particle[] = [];
     const landed: SettledSnow[] = [];
@@ -136,14 +138,18 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       paint(0);
     }
     function ensureSpill() {
-      const vw = document.documentElement.clientWidth, vh = window.innerHeight;
-      if (vw !== viewportW || vh !== viewportH) {
+      if (spillSizeDirty) {
+        spillSizeDirty = false;
+        const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+        if (vw !== viewportW || vh !== viewportH) {
         viewportW = vw; viewportH = vh;
         const ratio = Math.min(window.devicePixelRatio || 1, low ? 1 : 1.5, Math.sqrt(3_000_000 / Math.max(1, vw * vh)));
         overflow.width = Math.round(vw * ratio); overflow.height = Math.round(vh * ratio);
         fx!.setTransform(ratio, 0, 0, ratio, 0, 0);
+        previousBounds = null;
+        }
       }
-      overflow.style.visibility = 'visible';
+      if (overflow.style.visibility !== 'visible') overflow.style.visibility = 'visible';
     }
     function spillSnow(amount: number) {
       // Keep fractional mass across frames; the total number of airborne pieces is bounded.
@@ -293,9 +299,18 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     function paintSpill() {
       if (!spill.length && !landed.length && !fxDirty) return;
       if (spill.length || landed.length) ensureSpill();
-      fx!.clearRect(0, 0, viewportW, viewportH);
+      // The snow plume occupies only a small fraction of the viewport.
+      // Clear its previous bounding rectangle rather than the entire canvas.
+      if (previousBounds) {
+        const [x,y,w,h] = previousBounds; fx!.clearRect(x,y,w,h);
+      }
+      let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+      const mark=(x:number,y:number,r:number)=>{
+        left=Math.min(left,x-r);top=Math.min(top,y-r);right=Math.max(right,x+r);bottom=Math.max(bottom,y+r);
+      };
       for (const p of landed) {
         const y = viewportH - p.inset;
+        mark(p.x,y,p.r*3+2);
         const t = clamp((p.age - .38) / Math.max(.1, p.life - .38), 0, 1);
         const melt = t*t*(3-2*t), settle = 1 - Math.exp(-p.age * 12);
         const width = p.r * (1 + .27 * settle) * (1 - .78 * melt);
@@ -308,10 +323,12 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       }
       for (const p of spill) {
         const size = p.r * (p.style >= 3 ? 3.9 : 3.4);
+        mark(p.x,p.y,size+2);
         fx!.save(); fx!.translate(p.x,p.y); fx!.rotate(p.angle);
         fx!.globalAlpha = p.alpha; fx!.drawImage(snowSprites[p.style],-size/2,-size/2,size,size); fx!.restore();
       }
       fx!.globalAlpha = 1;
+      previousBounds = Number.isFinite(left) ? [Math.floor(left),Math.floor(top),Math.ceil(right-left)+2,Math.ceil(bottom-top)+2] : null;
       fxDirty = spill.length > 0 || landed.length > 0;
       if (!fxDirty) overflow.style.visibility = 'hidden';
     }
@@ -382,12 +399,13 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     }
     const tick=(now:number)=>{
       raf=0;if(disposed||!visible||reduce.matches)return;
-      if(!last)last=now;const ms=now-last, interval=low?1000/30:1000/60;
+      if(!last)last=now;const ms=now-last, interval=(low||now-lastScroll<160)?1000/30:1000/60;
       if(ms>=interval-1){
         last=now;const dt=Math.min(.1,ms/1000);syncLane();
         // Keep the tiny scene attached while scrolling, but yield physics to the main
         // cinematic scrub and other page animations during a fast scroll burst.
         if(now-lastScroll>120) simulate(dt);
+        if(spillSizeDirty&&(spill.length||landed.length))ensureSpill();
         simulateSpill(dt);paint(now);paintSpill();
       }
       raf=requestAnimationFrame(tick);
@@ -405,6 +423,8 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     function preferences(){cancelAnimationFrame(raf);raf=0;last=0;if(visible){if(reduce.matches){spill.length=0;landed.length=0;paintSpill();}syncLane();paint(performance.now());if(!reduce.matches)raf=requestAnimationFrame(tick);}}
     const onScroll=()=>{lastScroll=performance.now();if(reduce.matches&&visible){syncLane();paint(lastScroll);}};
     const bump=()=>{if(!reduce.matches)hoverUntil=performance.now()+450;};
+    const onViewportResize=()=>{spillSizeDirty=true;};
+    window.addEventListener('resize',onViewportResize,{passive:true});
     const resize=new ResizeObserver(measure);
     const mutation=new MutationObserver(()=>{updateVisibility();if(reduce.matches&&visible){syncLane();paint(performance.now());}});
     Promise.all([sprite('tractor-ground-0'),sprite('tractor-ground-1'),sprite('tractor-ground-2'),sprite('tractor-ground-3'),sprite('tree'),sprite('gifts')]).then(images=>{
@@ -413,7 +433,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     }).catch(()=>{if(!disposed)el.dataset.error='assets';});
     window.addEventListener('scroll',onScroll,{passive:true});document.addEventListener('visibilitychange',updateVisibility);reduce.addEventListener('change',preferences);
     giftButton?.addEventListener('pointerenter',bump);giftButton?.addEventListener('focus',bump);
-    return()=>{disposed=true;cancelAnimationFrame(raf);resize.disconnect();mutation.disconnect();window.removeEventListener('scroll',onScroll);document.removeEventListener('visibilitychange',updateVisibility);reduce.removeEventListener('change',preferences);giftButton?.removeEventListener('pointerenter',bump);giftButton?.removeEventListener('focus',bump);el.style.opacity='0';overflow.style.visibility='hidden';};
+    return()=>{disposed=true;cancelAnimationFrame(raf);resize.disconnect();mutation.disconnect();window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onViewportResize);document.removeEventListener('visibilitychange',updateVisibility);reduce.removeEventListener('change',preferences);giftButton?.removeEventListener('pointerenter',bump);giftButton?.removeEventListener('focus',bump);el.style.opacity='0';overflow.style.visibility='hidden';};
   },[enabled,season]);
 
   if(!enabled||!season)return null;

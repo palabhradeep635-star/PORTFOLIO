@@ -4,11 +4,16 @@ import {
   OPTICAL_STUDIES,
   OPTICAL_STUDY_ORDER,
   OpticalErrorCode,
-  OpticalGlassStage,
   resolveOpticalCodeFromPathname
-} from './OpticalGlassStage';
+} from './opticalStudies';
 import { ByteMascotVariant } from './ByteMascot';
 import './fallback.css';
+// The error-page renderer is not needed on a healthy portfolio visit.
+// If the chunk cannot load (e.g. offline), keep the error UI usable.
+const OpticalGlassStage = React.lazy(() => import('./OpticalGlassStage')
+  .then(module => ({default:module.OpticalGlassStage}))
+  .catch(() => ({default: () => null})));
+
 
 export interface FallbackAction {
   label: string;
@@ -341,11 +346,9 @@ export const FallbackLayout: React.FC<FallbackLayoutProps> = ({
       aria-label={eyebrow || study.statusLine}
     >
       {/* 100% Real-Time Full-Viewport Three.js Prismatic Optical Glass Stage */}
-      <OpticalGlassStage
-        code={activeCode}
-        motionPaused={motionPaused}
-        fullViewport={true}
-      />
+      <React.Suspense fallback={null}>
+        <OpticalGlassStage code={activeCode} motionPaused={motionPaused} fullViewport={true}/>
+      </React.Suspense>
 
       {/* Top Architectural Studio Framing Bar */}
       <header className="opt404-topbar">

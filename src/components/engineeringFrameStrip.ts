@@ -95,6 +95,9 @@ export function createEngineeringFrameStrip(canvas:HTMLCanvasElement, onStatus:(
    if(next!==desired)dir=next>desired?1:-1;
    const changed=next!==desired||visible!==active;
    desired=next;active=visible;
+   if(!active && changed){
+    for(const [index,img] of pending)cancel(index,img);
+   }
    if(active&&(changed||!shown))paint();
   },
   destroy(){dead=true;active=false;for(const img of pending.values()){img.onload=null;img.onerror=null;img.src='';}pending.clear();cache.clear();}

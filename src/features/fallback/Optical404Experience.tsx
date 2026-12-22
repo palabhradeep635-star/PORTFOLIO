@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { FallbackLayout } from './FallbackLayout';
-import { resolveOpticalCodeFromPathname } from './OpticalGlassStage';
+import { resolveOpticalCodeFromPathname } from './opticalStudies';
 
 export interface Optical404ExperienceProps {
   attemptedPath?: string;

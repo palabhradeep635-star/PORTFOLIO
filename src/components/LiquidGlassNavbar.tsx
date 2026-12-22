@@ -659,11 +659,11 @@ export const LiquidGlassNavbar: React.FC<LiquidGlassNavbarProps> = ({
     const constrained = (memory !== undefined && memory <= 4) || (navigator.hardwareConcurrency || 8) <= 4;
     const touch = window.matchMedia('(pointer: coarse)').matches;
     const quality = constrained ? .5 : touch ? .75 : 1;
-    canvas.width = Math.max(2, Math.round(canvas.width * quality));
-    canvas.height = Math.max(2, Math.round(canvas.height * quality));
+    canvas.width = Math.max(2, Math.round(156 * quality));
+    canvas.height = Math.max(2, Math.round(44 * quality));
     const W = canvas.width;
     const H = canvas.height;
-    const frameInterval = 1000 / (constrained ? 12 : touch ? 20 : 60);
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
     let lastPaint = -Infinity;
     const imgData = ctx.createImageData(W, H);
     const data = imgData.data;
@@ -685,14 +685,24 @@ export const LiquidGlassNavbar: React.FC<LiquidGlassNavbarProps> = ({
       }
     }
 
-    let fluidRaf = 0;
+    let fluidRaf = 0, fluidTimer = 0;
+    const warpColumnsX = new Float32Array(W), warpColumnsY = new Float32Array(W);
     let lastFrameNow = performance.now();
     // Monotonically integrated fluid phase time (never jumps or rewinds on hover enter/leave!)
     let fluidPhase = 2.4;
     let lastPageScroll = -Infinity;
     const onPageScroll = () => { lastPageScroll = performance.now(); };
 
+    const scheduleFluid = () => { fluidRaf = requestAnimationFrame(renderFluidFrame); };
     const renderFluidFrame = (now: number) => {
+      fluidRaf = 0;
+      // No per-refresh callbacks while hidden or actively scrolling.
+      if (document.hidden) return;
+      if (topbarRef.current?.dataset.navHidden === 'true' || now-lastPageScroll <= 160) {
+        fluidTimer = window.setTimeout(scheduleFluid, 180);
+        return;
+      }
+      const frameInterval = 1000 / (constrained ? 12 : touch ? 20 : wrappedFluidPointerRef.current.active ? 60 : 30);
       if (now - lastPaint < frameInterval - 1) {
         fluidRaf = requestAnimationFrame(renderFluidFrame);
         return;
@@ -743,6 +753,11 @@ export const LiquidGlassNavbar: React.FC<LiquidGlassNavbarProps> = ({
         let pIdx = 0;
         let gIdx = 0;
 
+        // These column terms do not depend on Y; compute once per frame.
+        for (let x = 0; x < W; x++) {
+          warpColumnsX[x] = .07 * Math.cos(normX[x] * 3.9 - t * 1.45);
+          warpColumnsY[x] = .16 * Math.cos(normX[x] * 4.3 - t * 1.7);
+        }
         for (let y = 0; y < H; y++) {
           const ny = normY[y];
           const sinY1 = 0.13 * Math.sin(ny * 4.6 + t * 1.9);
@@ -775,11 +790,11 @@ export const LiquidGlassNavbar: React.FC<LiquidGlassNavbarProps> = ({
               nx +
               cursorShiftX +
               sinY1 +
-              0.07 * Math.cos(nx * 3.9 - t * 1.45);
+              warpColumnsX[x];
             const warpY =
               ny +
               cursorShiftY +
-              0.16 * Math.cos(nx * 4.3 - t * 1.7) +
+              warpColumnsY[x] +
               sinY2;
 
             // Evaluate coalescing Gaussian fluid metaballs
@@ -838,24 +853,23 @@ export const LiquidGlassNavbar: React.FC<LiquidGlassNavbarProps> = ({
         ctx.putImageData(imgData, 0, 0);
       }
 
-      fluidRaf = requestAnimationFrame(renderFluidFrame);
+      if (!motion.matches) scheduleFluid();
     };
 
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-    if (reducedMotion) {
-      renderFluidFrame(lastFrameNow + 16);
-      cancelAnimationFrame(fluidRaf);
-      return;
-    }
-
+    const restartFluid = () => {
+      cancelAnimationFrame(fluidRaf); window.clearTimeout(fluidTimer);
+      fluidRaf = 0; lastFrameNow = performance.now(); lastPaint = -Infinity;
+      if (!document.hidden) scheduleFluid();
+    };
     window.addEventListener('scroll', onPageScroll, {passive:true});
-    fluidRaf = requestAnimationFrame(renderFluidFrame);
+    document.addEventListener('visibilitychange', restartFluid);
+    motion.addEventListener('change', restartFluid);
+    restartFluid();
     return () => {
       window.removeEventListener('scroll', onPageScroll);
-      cancelAnimationFrame(fluidRaf);
+      document.removeEventListener('visibilitychange', restartFluid);
+      motion.removeEventListener('change', restartFluid);
+      window.clearTimeout(fluidTimer); cancelAnimationFrame(fluidRaf);
     };
   }, []);
 

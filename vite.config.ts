@@ -24,7 +24,7 @@ export default defineConfig(({mode}) => {
           manualChunks(id) {
             if (id.includes('node_modules')) {
               if (id.includes('three')) return 'vendor-three';
-              if (id.includes('jspdf') || id.includes('html2canvas')) return 'vendor-pdf';
+              // Keep PDF dependencies behind the dynamic resume import, including shared runtime helpers.
               if (id.includes('gsap')) return 'vendor-gsap';
               if (id.includes('lucide-react')) return 'vendor-icons';
               // Let Rollup retain natural lazy dependency boundaries.

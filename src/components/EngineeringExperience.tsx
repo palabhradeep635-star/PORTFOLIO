@@ -182,9 +182,13 @@ export function EngineeringExperience(){
  };
  useEffect(()=>{
   if(!near)return;
-  const images=shots.map((_,i)=>{const img=new Image();img.src=poster(i);return img;});
+  // Only the adjacent chapter posters are useful; let the atlas loader
+  // own the network budget for the actual film.
+  const images=[chapter-1,chapter+1].filter(i=>i>=0&&i<shots.length).map(i=>{
+   const img=new Image();img.fetchPriority='low';img.decoding='async';img.src=poster(i);return img;
+  });
   return()=>{images.length=0;};
- },[near]);
+ },[near,chapter]);
  const useLive=liveMounted&&liveAllowed&&!failed;
  const showLive=full&&useLive&&liveReady;
  const showFrames=full&&!showLive&&framesReady&&!reduced;

@@ -28,12 +28,8 @@ import {
   ABOUT_TECH_SPECIALIZATION,
   ABOUT_DIRECTION
 } from './constants';
-import {
-  getDynamicGreetings,
-  getLocalHour24,
-  getNextGreetingIndex,
-  recordAndGetVisitCount
-} from './utils/dynamicGreeting';
+import { recordAndGetVisitCount } from './utils/dynamicGreeting';
+import { HeroGreeting, LocalClock, RotatingRole } from './components/LivePortfolioLabels';
 import { TelemetryHeatmap, HeatmapDay } from './components/TelemetryHeatmap';
 import { GitHubTelemetry, GitHubTelemetryData } from './components/GitHubTelemetry';
 import { HorizontalProjectsShowcase } from './components/HorizontalProjectsShowcase';
@@ -500,6 +496,17 @@ export default function App() {
   const heroVideoRef = useRef<HTMLVideoElement | null>(null);
   const [heroVideoFailed, setHeroVideoFailed] = useState(false);
   const heroInViewRef = useRef<boolean>(true);
+  const [allowHeroVideo, setAllowHeroVideo] = useState(() =>
+    !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+    !(navigator as Navigator & {connection?: {saveData?:boolean}}).connection?.saveData
+  );
+  useEffect(() => {
+    const query = matchMedia('(prefers-reduced-motion: reduce)');
+    const connection = (navigator as Navigator & {connection?: EventTarget & {saveData?:boolean}}).connection;
+    const sync = () => setAllowHeroVideo(!query.matches && !connection?.saveData);
+    query.addEventListener('change', sync); connection?.addEventListener('change',sync);
+    return () => {query.removeEventListener('change',sync); connection?.removeEventListener('change',sync);};
+  }, []);
   const [isMobileHeroViewport, setIsMobileHeroViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth <= 767 : false
   );
@@ -515,6 +522,7 @@ export default function App() {
   const handleHeroVideoCanPlay = React.useCallback(() => {
     const vid = heroVideoRef.current;
     if (!vid) return;
+    vid.style.visibility = "visible";
     vid.defaultMuted = true;
     vid.muted = true;
     if (heroInViewRef.current && vid.paused) {
@@ -524,7 +532,7 @@ export default function App() {
 
   // Pause Hero background video when the Hero is covered or leaves the viewport, and resume when visible
   useEffect(() => {
-    if (routeMatch !== 'portfolio' || maintenanceEnabled || heroVideoFailed) return;
+    if (routeMatch !== 'portfolio' || maintenanceEnabled || heroVideoFailed || !allowHeroVideo) return;
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia &&
@@ -599,7 +607,7 @@ export default function App() {
       window.removeEventListener('scroll', syncPlaybackState);
       document.removeEventListener('visibilitychange', syncPlaybackState);
     };
-  }, [routeMatch, maintenanceEnabled, heroVideoFailed, isMobileHeroViewport]);
+  }, [routeMatch, maintenanceEnabled, heroVideoFailed, isMobileHeroViewport, allowHeroVideo]);
 
   const handleLoaderExitStart = React.useCallback(() => {
     const hero = heroRef.current;
@@ -771,34 +779,7 @@ export default function App() {
     }
   };
 
-  // Live IST Clock & Dynamic Time, Location & Situation-Aware Greetings
-  const [istTime, setIstTime] = useState<string>('');
-  const [localHour, setLocalHour] = useState<number>(() => getLocalHour24());
   const [visitCount] = useState<number>(() => recordAndGetVisitCount());
-  const [greetingIndex, setGreetingIndex] = useState<number>(0);
-  const dynamicGreetings = useMemo(() => {
-    const timeZone =
-      typeof Intl !== 'undefined'
-        ? Intl.DateTimeFormat().resolvedOptions().timeZone
-        : undefined;
-    const locale = typeof navigator !== 'undefined' ? navigator.language : undefined;
-    return getDynamicGreetings({
-      now: new Date(),
-      timeZone,
-      locale,
-      visitCount,
-      isOffline: !connectivity.isOnline,
-      isMobile: isMobileHeroViewport
-    });
-  }, [localHour, visitCount, connectivity.isOnline, isMobileHeroViewport]);
-  const activeGreeting = dynamicGreetings[greetingIndex % dynamicGreetings.length] || 'Welcome in';
-  // Rotating role descriptor in Hero
-  const [roleIndex, setRoleIndex] = useState(0);
-  const roles = [
-    'AI & Embedded Systems Engineer · Edge Computer Vision',
-    'B.E. CSE (AI & ML) @ Chandigarh University · CGPA 8.135',
-    'ESP32 Telemetry · EfficientNet-B3 · Algorithmic C++'
-  ];
 
   // Mobile Menu Drawer
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -839,51 +820,6 @@ export default function App() {
   const [contactFeedback, setContactFeedback] = useState<string>('');
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
-
-  // 1. Live IST Clock updater
-  useEffect(() => {
-    const updateClock = () => {
-      try {
-        const formatted = new Intl.DateTimeFormat('en-IN', {
-          timeZone: 'Asia/Kolkata',
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: true
-        }).format(new Date());
-        setIstTime(`${formatted.toUpperCase()} IST`);
-        const currentLocalHour = getLocalHour24(new Date());
-        setLocalHour((prev) => (prev === currentLocalHour ? prev : currentLocalHour));
-      } catch {
-        setIstTime('IST (UTC+5:30)');
-      }
-    };
-    updateClock();
-    const timer = window.setInterval(updateClock, 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  // 1B. Cycle dynamic greetings smoothly inside the hero attribution line
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    if (motionQuery.matches) return;
-
-    const timer = window.setInterval(() => {
-      if (!document.hidden) {
-        setGreetingIndex((prev) => getNextGreetingIndex(prev, dynamicGreetings.length));
-      }
-    }, 4200);
-    return () => window.clearInterval(timer);
-  }, [dynamicGreetings.length]);
-
-  // 2. Subtle role cycler
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setRoleIndex((prev) => (prev + 1) % roles.length);
-    }, 3800);
-    return () => window.clearInterval(timer);
-  }, [roles.length]);
 
   // 3. RAF-throttled Kinetic Typography & Restrained Ambient Illumination (CSS custom properties only, zero React re-renders)
   useEffect(() => {
@@ -1466,7 +1402,7 @@ export default function App() {
 
       {loaderActive && (
         <PortfolioLoader
-          criticalAssetSrc="/assets/aistudio/hero_landscape_1440p_poster.jpg?v=6"
+          
           onExitStart={handleLoaderExitStart}
           onComplete={handleLoaderComplete}
         />
@@ -1505,36 +1441,26 @@ export default function App() {
               fetchPriority="high"
             />
           </picture>
-          {!heroVideoFailed && (
+          {!heroVideoFailed && allowHeroVideo && (
             <video
               key={isMobileHeroViewport ? 'hero-vid-720p-v6' : 'hero-vid-1440p-v6'}
               ref={heroVideoRef}
-              className="hero-video"
-              poster="/assets/aistudio/hero_landscape_1440p_poster.jpg?v=6"
+              className="hero-video" style={{visibility: "hidden"}}
               autoPlay
               muted
               loop
               playsInline
-              preload="auto"
+              preload="metadata"
               onCanPlay={handleHeroVideoCanPlay}
               onError={() => setHeroVideoFailed(true)}
             >
-              <source
-                src={
-                  isMobileHeroViewport
-                    ? '/assets/aistudio/hero_landscape_720p.webm?v=6'
-                    : '/assets/aistudio/hero_landscape_1440p.webm?v=6'
-                }
-                type="video/webm"
-              />
-              <source
-                src={
-                  isMobileHeroViewport
-                    ? '/assets/aistudio/hero_landscape_720p.mp4?v=6'
-                    : '/assets/aistudio/hero_landscape_1440p.mp4?v=6'
-                }
-                type="video/mp4"
-              />
+              {isMobileHeroViewport ? <>
+                <source src="/assets/aistudio/hero_landscape_720p.mp4?v=6" type="video/mp4"/>
+                <source src="/assets/aistudio/hero_landscape_720p.webm?v=6" type="video/webm"/>
+              </> : <>
+                <source src="/assets/aistudio/hero_landscape_1440p.webm?v=6" type="video/webm"/>
+                <source src="/assets/aistudio/hero_landscape_1440p.mp4?v=6" type="video/mp4"/>
+              </>}
             </video>
           )}
           <div className="hero-video-scrim" />
@@ -1573,15 +1499,7 @@ export default function App() {
         {/* Minimal Scroll Indicator & Preserved Artwork Attribution at the Bottom */}
         <div className="hero-base">
           <div className="hero-attribution">
-            <span className="hero-greeting-line" aria-live="polite">
-              <span key={activeGreeting} className="hero-greeting-text">
-                {activeGreeting}
-              </span>
-              <span className="hero-attribution-sep" aria-hidden="true">
-                ·
-              </span>
-              <span>Bankura, IN · {istTime || 'IST'}</span>
-            </span>
+            <HeroGreeting visitCount={visitCount} isOffline={!connectivity.isOnline} isMobile={isMobileHeroViewport}/>
           </div>
 
           <a href="#about" className="scroll-cue" aria-label="Scroll to About section">
@@ -1641,7 +1559,7 @@ export default function App() {
 
                     <div className="about-meta-item">
                       <div className="about-dossier-label">Focus</div>
-                      <div className="about-dossier-title">{roles[roleIndex]}</div>
+                      <RotatingRole/>
                     </div>
                   </div>
 
@@ -2116,7 +2034,7 @@ export default function App() {
 
               <div className="footer-bottom">
                 <span>© 2027 Abhradeep Pal · All rights reserved</span>
-                <span>{PROFILE.location} · {istTime || 'IST'}</span>
+                <LocalClock location={PROFILE.location}/>
                 <a href="#top" className="hover:text-[#ff4f2e] transition-colors">
                   Back to top ↑
                 </a>

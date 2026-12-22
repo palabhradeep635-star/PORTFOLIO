@@ -306,14 +306,22 @@ export const AlgorithmicCodingSection: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    loadStats(false);
-
-    // Automatic background re-sync every 30 minutes aligned with Cloudflare KV TTL
-    const intervalId = window.setInterval(() => {
-      loadStats(true);
-    }, CLIENT_CACHE_TTL_MS);
-
-    return () => window.clearInterval(intervalId);
+    const el = sectionRef.current;
+    if (!el) return;
+    let near = false, started = false, lastSync = 0;
+    const sync = () => {
+      if (!near || document.hidden) return;
+      if (!started || Date.now() - lastSync >= CLIENT_CACHE_TTL_MS) {
+        started = true; lastSync = Date.now(); void loadStats(false);
+      }
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      near = entry.isIntersecting; sync();
+    }, {rootMargin: '750px 0px'});
+    observer.observe(el);
+    const timer = window.setInterval(sync, CLIENT_CACHE_TTL_MS);
+    document.addEventListener('visibilitychange',sync);
+    return () => {observer.disconnect();window.clearInterval(timer);document.removeEventListener('visibilitychange',sync);};
   }, [loadStats]);
 
   const lc = stats?.platforms.leetcode;
