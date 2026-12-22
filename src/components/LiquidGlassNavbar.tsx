@@ -475,7 +475,7 @@ export const LiquidGlassNavbar: React.FC<LiquidGlassNavbarProps> = ({
       if (topbar) {
         // Frost uses the same spring geometry as the glass shell, without reading layout
         // or reallocating a canvas during the morph.
-        const inset = Math.round(((metrics.fullWidth - metrics.compactWidth) * .5 + 17) * m);
+        const inset = Math.round(((metrics.fullWidth - metrics.compactWidth) * .5 + 25) * m);
         if (topbar.dataset.frostInset !== String(inset)) topbar.dataset.frostInset = String(inset);
         const shouldBlockPointer = hide > 0.55;
         if (shouldBlockPointer !== lastPointerBlocked) {

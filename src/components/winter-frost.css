@@ -3,7 +3,7 @@
   height: calc(var(--frost-base-height, 48px) + 18px) !important;
   top: calc(50% + 9px);
 }
-.topbar:has(> .winter-frost[data-active="true"]) > .topbar-hero-rule { bottom: -16px; }
+.topbar:has(> .winter-frost[data-active="true"]) > .topbar-hero-rule { bottom: -13px; }
 .winter-frost {
   position: absolute;
   inset: calc(100% - 22px) 0 auto;
