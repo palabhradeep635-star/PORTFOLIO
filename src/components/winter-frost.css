@@ -1,8 +1,8 @@
-/* Seasonal artwork occupies the existing lower rim; original navbar geometry is untouched. */
+/* Snow falls through the existing glass capsule; the miniature scene remains on its lower rim. */
 .winter-frost {
   position: absolute;
   inset: auto 0 -1px;
-  height: 19px;
+  height: calc(100% + 1px);
   z-index: 2;
   pointer-events: none;
   opacity: 0;
@@ -29,9 +29,6 @@
   z-index: 94;
   pointer-events: none;
   visibility: hidden;
-}
-@media (max-width: 767px) {
-  .winter-frost { height: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .winter-frost { transition: none; }

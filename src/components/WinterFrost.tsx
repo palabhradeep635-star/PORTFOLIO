@@ -5,6 +5,7 @@ import './winter-frost.css';
 
 const prefix = '/frost/';
 type Particle = { x: number; y: number; vx: number; vy: number; r: number; ttl: number; spin: number; angle: number };
+type NavFlake = Particle & { style: number; alpha: number; seed: number };
 type SnowParticle = Particle & { style: number; alpha: number; seed: number; floorInset: number };
 type SettledSnow = { x: number; inset: number; r: number; age: number; life: number; alpha: number; vx: number; style: number };
 /** Cache detailed soft-edged powder and sixfold ice crystals once; no expensive per-frame filters. */
@@ -64,7 +65,8 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     const low = matchMedia('(pointer: coarse)').matches || nav.connection?.saveData || (nav.deviceMemory ?? 4) <= 4 || document.documentElement.dataset.perfTier === 'low';
     let disposed = false, ready = false, visible = false, raf = 0, last = 0, lastScroll = -Infinity;
     let fullW = 0, laneW = 0, inset = 0, h = 0, ground = 0, step = 5, snow = new Float32Array(0), driftProfile = new Float32Array(0);
-    let tractor: HTMLImageElement[] = [], tree: HTMLImageElement, gifts: HTMLImageElement;
+    let tractor: HTMLImageElement[] = [], tree: HTMLImageElement, gifts: HTMLImageElement, children: HTMLImageElement | undefined;
+    let childrenTime=0, childrenFrame=0, rimLanded=0;
     let tractorX = 0, tractorW = 0, tractorH = 0, treeH = 0, giftW = 0, giftH = 0;
     let velocity = 0, phase: 'park' | 'clear' | 'dump' | 'watch' | 'reverse' = 'park';
     type IdleAction = 'rest' | 'lights' | 'steam' | 'nudge';
@@ -76,11 +78,12 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     let spillSizeDirty = true;
     let previousBounds: [number,number,number,number] | null = null;
     let spillRemainder = 0, spillOriginX = 0, spillOriginY = 0, deepest = 0;
-    const powder: Particle[] = [], flakes: Particle[] = [], spill: SnowParticle[] = [], steam: Particle[] = [];
+    const powder: Particle[] = [], flakes: NavFlake[] = [], spill: SnowParticle[] = [], steam: Particle[] = [];
     const landed: SettledSnow[] = [];
     const snowSprites = makeSnowSprites();
     let landedTotal = 0, meltedTotal = 0;
-    const spillCap = low ? 42 : 105, flakeCap = low ? 8 : 17;
+    const spillCap = low ? 42 : 105;
+    const flakeLimit = () => Math.min(low ? 22 : 46, Math.max(10, Math.round(laneW / (low ? 20 : 27))));
     const startX = () => Math.min(laneW * .27, tractorW * 1.35 + 6);
     const stopX = () => laneW - tractorW * .47 - 1;
 
@@ -92,6 +95,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       if (previous > 0) {
         tractorX = clamp(tractorX / previous * laneW, startX(), stopX());
         idleOrigin = clamp(idleOrigin / previous * laneW, startX(), stopX());
+        for (const flake of flakes) flake.x *= laneW / previous;
       }
       step = laneW / Math.max(1, snow.length - 1);
       if (giftButton) {
@@ -214,15 +218,29 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       elapsed += dt;
       const maxDepth = fullW < 560 ? 1.8 : 2.5;
       for (let i = 0; i < snow.length; i++) snow[i] = Math.min(maxDepth * (.22 + .78 * driftProfile[i]), snow[i] + dt * (.025 + .17 * driftProfile[i]));
+      childrenTime += dt;
+      // Sparse snowfall across the whole glass capsule, behind all links.
+      // Distinct depths/speeds, gentle turbulence and soft ice sprites.
       flakeTime += dt;
-      if (flakeTime > (low ? .28 : .16) && flakes.length < flakeCap) {
-        flakeTime = 0; flakes.push({ x: Math.random() * laneW, y: -2, vx: -2 + Math.random() * 5, vy: 14 + Math.random() * 12, r: .45 + Math.random() * .65, ttl: 6, angle: 0, spin: 0 });
+      const limit=flakeLimit(), cadence=Math.max(.085, (ground+4)/(19*limit));
+      if (flakeTime >= cadence && flakes.length < limit) {
+        flakeTime %= cadence;
+        const style=Math.random()<.23?3+Math.floor(Math.random()*2):Math.floor(Math.random()*3);
+        flakes.push({ x:random(3,laneW-3),y:-3,vx:random(-4,4),vy:random(11,25),
+          r:random(.45,1.05),ttl:8,angle:random(0,Math.PI),spin:random(-.75,.75),style,alpha:random(.36,.78),seed:random(0,Math.PI*2)});
       }
       for (let i = flakes.length - 1; i >= 0; i--) {
-        const p = flakes[i]; p.x += p.vx * dt; p.y += p.vy * dt;
-        if (p.y >= ground - 1 || p.x < 0 || p.x > laneW) {
-          if (p.y >= ground - 1) {const cell = clamp(Math.round(p.x / step), 0, snow.length - 1);snow[cell] = Math.min(maxDepth * (.22 + .78 * driftProfile[cell]), snow[cell] + p.r * .25);}
-          flakes.splice(i, 1);
+        const p = flakes[i];
+        p.vx += (Math.sin(p.y*.16+p.seed)*5-p.vx*.65)*dt;
+        p.x += p.vx*dt; p.y += p.vy*dt; p.angle+=p.spin*dt; p.ttl-=dt;
+        const cell=clamp(Math.round(p.x / step),0,snow.length-1);
+        const edge=ground-Math.max(.4,snow[cell]-.43);
+        if(p.y>=edge || p.x<2 || p.x>laneW-2 || p.ttl<=0){
+          if(p.y>=edge && p.x>=2 && p.x<=laneW-2){
+            snow[cell]=Math.min(maxDepth*(.22+.78*driftProfile[cell]),snow[cell]+p.r*.28);
+            rimLanded++;
+          }
+          flakes.splice(i,1);
         }
       }
       if (phase === 'park' && elapsed > parkDuration && idleAction !== 'nudge') { phase = 'clear'; elapsed = 0; resetIdle(); }
@@ -367,6 +385,27 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       shadow(giftX,giftW);
       const lift=!still&&time<hoverUntil?Math.sin((hoverUntil-time)/450*Math.PI)*1.5:0;
       shape(gifts,giftX,ground-lift,giftW,giftH);
+      // Both children work on the rear edge of the same snowy rim. The
+      // plough passes in front, so neither a child nor the snowman is pushed.
+      if(children){
+        const width=children.width/4,height=children.height/6;
+        const sceneH=mobile?14:18,sceneW=sceneH*width/height;
+        const sceneX=laneW*(mobile?.49:.63),base=ground-1.05;
+        // The first 3 short actions build the snowman; then they periodically wave.
+        // With reduced motion the completed tableau is visible immediately.
+        const period=childrenTime;
+        let n=18;
+        if(!still){
+          if(period<2.2)n=Math.min(5,Math.floor(period*3.4));
+          else if(period<4.4)n=6+Math.min(5,Math.floor((period-2.2)*3.4));
+          else if(period<6.6)n=12+Math.min(5,Math.floor((period-4.4)*3.4));
+          else {const wave=(period-6.6)%9; n=wave<1.35?18+Math.min(3,Math.floor(wave*3)):18;}
+        }
+        childrenFrame=n;
+        shadow(sceneX,sceneW*.85);
+        ctx!.drawImage(children,(n%4)*width,Math.floor(n/4)*height,width,height,
+          sceneX-sceneW/2,base-sceneH,sceneW,sceneH);
+      }
       const front=tractorX+tractorW*.46;
       if(heap>2) {
         const height=Math.min(mobile?3.2:4.1,.7+Math.sqrt(heap)*.13),length=Math.min(mobile?6:9,2+Math.sqrt(heap)*.31);
@@ -389,12 +428,19 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       ctx!.fillStyle = '#dae7ee';
       for (const p of still ? [] : steam) {ctx!.globalAlpha = Math.min(.28, p.ttl * .25);ctx!.beginPath();ctx!.arc(p.x,p.y,p.r,0,Math.PI*2);ctx!.fill();}
       ctx!.fillStyle='#fffdf7';
-      for(const p of flakes){ctx!.globalAlpha=.58;ctx!.beginPath();ctx!.arc(p.x,p.y,p.r,0,Math.PI*2);ctx!.fill();}
+      for(const p of flakes){
+        const size=p.r*(p.style>=3?3.1:3.4);
+        ctx!.globalAlpha=p.alpha*Math.min(1,Math.max(0,(p.y+3)/5));
+        if(p.style>=3){
+          ctx!.save();ctx!.translate(p.x,p.y);ctx!.rotate(p.angle);
+          ctx!.drawImage(snowSprites[p.style],-size/2,-size/2,size,size);ctx!.restore();
+        }else ctx!.drawImage(snowSprites[p.style],p.x-size/2,p.y-size/2,size,size);
+      }
       for(const p of powder){ctx!.globalAlpha=Math.min(1,p.ttl*3);ctx!.beginPath();ctx!.arc(p.x,p.y,p.r,0,Math.PI*2);ctx!.fill();}
       ctx!.globalAlpha=1;ctx!.restore();
       if(time-lastStats>250||el.dataset.phase!==phase){
         lastStats=time;el.dataset.phase=phase;el.dataset.dropped=String(dropped);el.dataset.snow=String(Math.round(snow.reduce((a,b)=>a+b,0)));
-        el.dataset.speed=String(Math.round(velocity*10)/10);el.dataset.payload=String(Math.round(heap));el.dataset.lane=String(Math.round(laneW));el.dataset.spillDepth=String(Math.round(deepest));el.dataset.tractorX=String(Math.round(tractorX*10)/10);el.dataset.idle=idleAction;el.dataset.idleCount=String(idleCount);el.dataset.airborne=String(spill.length);el.dataset.landed=String(landed.length);el.dataset.landedTotal=String(landedTotal);el.dataset.melted=String(meltedTotal);
+        el.dataset.speed=String(Math.round(velocity*10)/10);el.dataset.payload=String(Math.round(heap));el.dataset.lane=String(Math.round(laneW));el.dataset.spillDepth=String(Math.round(deepest));el.dataset.tractorX=String(Math.round(tractorX*10)/10);el.dataset.idle=idleAction;el.dataset.idleCount=String(idleCount);el.dataset.airborne=String(spill.length);el.dataset.landed=String(landed.length);el.dataset.landedTotal=String(landedTotal);el.dataset.melted=String(meltedTotal);el.dataset.childrenFrame=String(childrenFrame);el.dataset.navFlakes=String(flakes.length);el.dataset.rimLanded=String(rimLanded);
       }
     }
     const tick=(now:number)=>{
@@ -420,7 +466,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       if(!show){cancelAnimationFrame(raf);raf=0;last=0;spill.length=0;landed.length=0;paintSpill();}
       else{measure();syncLane();paint(performance.now());if(!reduce.matches&&!raf)raf=requestAnimationFrame(tick);}
     }
-    function preferences(){cancelAnimationFrame(raf);raf=0;last=0;if(visible){if(reduce.matches){spill.length=0;landed.length=0;paintSpill();}syncLane();paint(performance.now());if(!reduce.matches)raf=requestAnimationFrame(tick);}}
+    function preferences(){cancelAnimationFrame(raf);raf=0;last=0;if(visible){if(reduce.matches){spill.length=0;landed.length=0;flakes.length=0;paintSpill();}syncLane();paint(performance.now());if(!reduce.matches)raf=requestAnimationFrame(tick);}}
     const onScroll=()=>{lastScroll=performance.now();if(reduce.matches&&visible){syncLane();paint(lastScroll);}};
     const bump=()=>{if(!reduce.matches)hoverUntil=performance.now()+450;};
     const onViewportResize=()=>{spillSizeDirty=true;};
@@ -431,6 +477,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       if(disposed)return;tractor=images.slice(0,4);tree=images[4];gifts=images[5];ready=true;
       resize.observe(el);mutation.observe(bar,{attributes:true,attributeFilter:['data-nav-hidden','data-frost-inset']});measure();updateVisibility();
     }).catch(()=>{if(!disposed)el.dataset.error='assets';});
+    sprite('snowman-children').then(img=>{if(!disposed){children=img;if(ready){paint(performance.now());}}}).catch(()=>{});
     window.addEventListener('scroll',onScroll,{passive:true});document.addEventListener('visibilitychange',updateVisibility);reduce.addEventListener('change',preferences);
     giftButton?.addEventListener('pointerenter',bump);giftButton?.addEventListener('focus',bump);
     return()=>{disposed=true;cancelAnimationFrame(raf);resize.disconnect();mutation.disconnect();window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onViewportResize);document.removeEventListener('visibilitychange',updateVisibility);reduce.removeEventListener('change',preferences);giftButton?.removeEventListener('pointerenter',bump);giftButton?.removeEventListener('focus',bump);el.style.opacity='0';overflow.style.visibility='hidden';};
