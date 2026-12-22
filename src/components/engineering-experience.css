@@ -56,7 +56,7 @@
 @media(max-aspect-ratio:1/1){
  .engineering-stage-picture img,.engineering-stage-picture video{
   top:55%;bottom:auto;height:auto;aspect-ratio:16/9;object-fit:contain;object-position:center;
-  transform:translateY(-50%) scale(calc(1 + .48 * var(--entry,0)));
+  transform:translateY(-50%) scale(calc(1 + .28 * var(--entry,0)));
   mask-image:linear-gradient(transparent,black 10%,black 90%,transparent)
  }
 }
@@ -77,8 +77,8 @@
 .engineering-viewport-probe{position:absolute;top:0;left:0;width:0;height:100vh;height:100svh;visibility:hidden;pointer-events:none}
 @media(max-aspect-ratio:1/1){
  .engineering-stage-picture .engineering-frame-canvas{
-  top:55%;bottom:auto;height:auto;aspect-ratio:432/244;object-fit:contain;object-position:center;
-  transform:translateY(-50%) scale(calc(1 + .48 * var(--entry,0)));
+  top:55%;bottom:auto;height:auto;aspect-ratio:16/9;object-fit:contain;object-position:center;
+  transform:translateY(-50%) scale(calc(1 + .28 * var(--entry,0)));
   mask-image:linear-gradient(transparent,black 10%,black 90%,transparent);
  }
 }

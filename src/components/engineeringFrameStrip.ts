@@ -1,15 +1,19 @@
 /**
  * Random-access render of the original 36s engineering film.
- * 18 fps, 432×244, 24 frames per WebP atlas. No video playback permission,
+ * 18 fps, 864×486 HD or 432×244 data-saver frames in bounded WebP atlases. No video playback permission,
  * byte-range requests, or inter-frame video decoding is needed to scrub.
  */
-const WIDTH=432, HEIGHT=244, COLUMNS=6, PER_ATLAS=24, TOTAL=648;
-const COUNT=Math.ceil(TOTAL/PER_ATLAS), MAX_CACHE=3, MAX_PENDING=2;
-const url=(index:number)=>'/engineering/frames-v1/atlas-'+String(index).padStart(2,'0')+'.webp';
-
+const TOTAL=648;
+const HD={width:864,height:486,columns:4,perAtlas:12,dir:'frames-v2',quality:'hd'};
+const SD={width:432,height:244,columns:6,perAtlas:24,dir:'frames-v1',quality:'sd'};
 export function createEngineeringFrameStrip(canvas:HTMLCanvasElement, onStatus:(ready:boolean)=>void){
  const ctx=canvas.getContext('2d',{alpha:false});
- canvas.width=WIDTH;canvas.height=HEIGHT;
+ const nav=navigator as Navigator & {deviceMemory?:number;connection?:{saveData?:boolean}};
+ let format=nav.connection?.saveData||(nav.deviceMemory??4)<=1?SD:HD;
+ const constrained=matchMedia('(pointer: coarse)').matches||(nav.deviceMemory??4)<=4;
+ const maxCache=constrained?2:3,maxPending=constrained?1:2;
+ function sizeCanvas(){canvas.width=format.width;canvas.height=format.height;canvas.dataset.quality=format.quality;}
+ sizeCanvas();
  canvas.style.visibility='hidden';
  const cache=new Map<number,HTMLImageElement>();
  const pending=new Map<number,HTMLImageElement>();
@@ -20,42 +24,51 @@ export function createEngineeringFrameStrip(canvas:HTMLCanvasElement, onStatus:(
   if(ready!==shown){shown=ready;onStatus(ready);}
  }
  function trim(keep:number){
-  while(cache.size>MAX_CACHE){
-   const victim=[...cache.keys()].filter(k=>k!==keep).sort((a,b)=>Math.abs(b-keep)-Math.abs(a-keep))[0];
+  while(cache.size>maxCache){
+   const victim=[...cache.keys()].filter(k=>k!==keep).sort((a,b)=>Math.abs(b-keep)-Math.abs(a-keep)||(a-b)*dir)[0];
    if(victim===undefined)break;
    cache.delete(victim);
   }
  }
+ function cancel(index:number,img:HTMLImageElement){
+  pending.delete(index);img.onload=null;img.onerror=null;img.src='';
+ }
+ function downgrade(){
+  if(format===SD)return;
+  for(const [index,img] of pending)cancel(index,img);
+  cache.clear();retryAt.clear();format=SD;painted=-1;delete canvas.dataset.frame;
+  sizeCanvas();status(false);
+ }
  function load(index:number){
-  if(dead||index<0||index>=COUNT||cache.has(index)||pending.has(index)||pending.size>=MAX_PENDING||(retryAt.get(index)??0)>Date.now())return;
-  const img=new Image();img.decoding='async';img.fetchPriority=index===Math.floor(desired/PER_ATLAS)?'high':'low';pending.set(index,img);
-  const failed=()=>{if(pending.get(index)!==img)return;pending.delete(index);retryAt.set(index,Date.now()+5000);if(active)paint();};
+  if(dead||index<0||index>=Math.ceil(TOTAL/format.perAtlas)||cache.has(index)||pending.has(index)||pending.size>=maxPending||(retryAt.get(index)??0)>Date.now())return;
+  const img=new Image();img.decoding='async';img.fetchPriority=index===Math.floor(desired/format.perAtlas)?'high':'low';pending.set(index,img);
+  const failed=()=>{if(pending.get(index)!==img)return;pending.delete(index);retryAt.set(index,Date.now()+5000);if(active&&index===Math.floor(desired/format.perAtlas)&&format===HD)downgrade();if(active)paint();};
   img.onerror=failed;
   img.onload=()=>{
    // Decode off the animation path; Safari can reject decode() on an otherwise
    // usable image, so onload remains sufficient as a fallback.
    const finish=()=>{
     if(dead||pending.get(index)!==img)return;
-    pending.delete(index);cache.set(index,img);trim(Math.floor(desired/PER_ATLAS));
+    pending.delete(index);cache.set(index,img);trim(Math.floor(desired/format.perAtlas));
     if(active)paint();
    };
    if(typeof img.decode==='function')img.decode().then(finish,finish);else finish();
   };
-  img.src=url(index);
+  img.src='/engineering/'+format.dir+'/atlas-'+String(index).padStart(2,'0')+'.webp';
  }
  function paint(){
   if(!active||dead||!ctx)return;
-  const atlas=Math.floor(desired/PER_ATLAS);
+  const atlas=Math.floor(desired/format.perAtlas);
   // An obsolete network request must never block a distant jump or reversal.
   for(const [index,img] of pending){
-   if(Math.abs(index-atlas)>1){pending.delete(index);img.onload=null;img.onerror=null;img.src='';}
+   if(Math.abs(index-atlas)>1||(!cache.has(atlas)&&!pending.has(atlas)&&pending.size>=maxPending))cancel(index,img);
   }
   const image=cache.get(atlas);
   if(image){
    if(painted!==desired){
-    const offset=desired%PER_ATLAS;
-    try{ctx.drawImage(image,(offset%COLUMNS)*WIDTH,Math.floor(offset/COLUMNS)*HEIGHT,WIDTH,HEIGHT,0,0,WIDTH,HEIGHT);}
-    catch{cache.delete(atlas);retryAt.set(atlas,Date.now()+5000);status(false);return;}
+    const offset=desired%format.perAtlas;
+    try{ctx.drawImage(image,(offset%format.columns)*format.width,Math.floor(offset/format.columns)*format.height,format.width,format.height,0,0,format.width,format.height);}
+    catch{cache.delete(atlas);retryAt.set(atlas,Date.now()+5000);status(false);if(format===HD){downgrade();paint();}return;}
     painted=desired;
     canvas.dataset.frame=String(painted);
    }
@@ -66,12 +79,13 @@ export function createEngineeringFrameStrip(canvas:HTMLCanvasElement, onStatus:(
    if(painted<0||Math.abs(painted-desired)>18)status(false);
    load(atlas);
   }
-  const offset=desired%PER_ATLAS;
-  // Cache the current sheet and its two neighbors; direction wins priority.
+  const offset=desired%format.perAtlas;
+  // Keep one speculative neighbor on constrained devices; loading both
+  // would repeatedly evict one and refetch it while the film is idle.
   const first=atlas+dir,second=atlas-dir;
-  if(image||pending.has(atlas)){
+  if(image){
    load(first);
-   if(image&&(offset<6||offset>PER_ATLAS-7))load(second);
+   if(first<0||first>=Math.ceil(TOTAL/format.perAtlas)||(maxCache>2&&(offset<3||offset>format.perAtlas-4)))load(second);
   }
  }
  return {
