@@ -79,7 +79,7 @@ for x,r in [(-.67,.57),(.82,.34)]:
             a=2*pi*i/5;parts.append(ball('Rim bolt',(x+sin(a)*r*.38,oy-.035 if y<0 else oy+.035,z+cos(a)*r*.38),(.032,.025,.032),steel))
         for o in parts:o.parent=parent;o.matrix_parent_inverse=parent.matrix_world.inverted()
         wheels.append((parent,r))
-lighting((.30,0,1.28),4.25,(4.2,-9,4.7))
+lighting((.30,0,1.28),4.25,(1.15,-10,2.12))
 for i in range(4):
     for o,r in wheels:o.rotation_euler[1]=i*(2*pi/14)/4*(.57/r)
     render('tractor-'+str(i))

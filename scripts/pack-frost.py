@@ -13,7 +13,7 @@ box=(min(b[0] for b in bounds),min(b[1] for b in bounds),max(b[2] for b in bound
 for i, frame in enumerate(frames):
     frame=frame.crop(box)
     frame.thumbnail((320,260),Image.Resampling.LANCZOS)
-    frame.save(target/f'tractor-{i}.webp',quality=90,method=6)
+    frame.save(target/f'tractor-ground-{i}.webp',quality=90,method=6)
 for name in ['tree','gifts']:
     frame=Image.open(source/f'{name}.png').convert('RGBA')
     frame=frame.crop(frame.getbbox())
