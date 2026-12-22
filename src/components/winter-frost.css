@@ -1,0 +1,32 @@
+/* Seasonal shelf is outside all existing navbar hit targets and layout flow. */
+.winter-frost {
+  position: absolute;
+  inset: calc(100% + 4px) -24px auto;
+  height: 156px;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  overflow: hidden;
+  contain: layout paint;
+}
+.winter-frost canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+.winter-frost-gift {
+  position: absolute;
+  appearance: none;
+  border: 0;
+  border-radius: 9px;
+  padding: 0;
+  background: transparent;
+  pointer-events: none;
+}
+.winter-frost-gift:focus-visible { outline: 2px solid #ffe4b6; outline-offset: 2px; }
+@media (max-width: 767px) {
+  .winter-frost { height: 128px; inset-inline: -12px; inset-block-start: calc(100% + 3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .winter-frost { transition: none; }
+}
+
+/* During the seasonal hero state the snow shelf becomes the lower divider. */
+.topbar:has(> .winter-frost[data-active="true"]) > .topbar-hero-rule { opacity: 0 !important; }

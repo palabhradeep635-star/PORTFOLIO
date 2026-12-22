@@ -1480,6 +1480,7 @@ export default function App() {
       {/* Main Portfolio Navbar: Full-Width Transparent at Hero Top -> Floating Liquid Glass Pill on Scroll */}
       <LiquidGlassNavbar
         onLaunchWrapped={handleLaunchWrapped}
+        seasonalReady={!loaderActive && !wrappedClosingLoaderActive && !wrappedPortalActive}
         mobileMenuOpen={mobileMenuOpen}
         setMobileMenuOpen={setMobileMenuOpen}
       />

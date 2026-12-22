@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Menu, X } from 'lucide-react';
+import { WinterFrost } from './WinterFrost';
 
 export interface LiquidGlassNavbarProps {
   onLaunchWrapped: () => void;
+  seasonalReady?: boolean;
   mobileMenuOpen: boolean;
   setMobileMenuOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }
@@ -219,7 +221,8 @@ function getWrappedThinFilmLUT() {
 export const LiquidGlassNavbar: React.FC<LiquidGlassNavbarProps> = ({
   onLaunchWrapped,
   mobileMenuOpen,
-  setMobileMenuOpen
+  setMobileMenuOpen,
+  seasonalReady = false
 }) => {
   const dockRef = useRef<HTMLDivElement | null>(null);
   const topbarRef = useRef<HTMLDivElement | null>(null);
@@ -964,6 +967,7 @@ export const LiquidGlassNavbar: React.FC<LiquidGlassNavbarProps> = ({
 
           {/* Full-width Hero bottom rule (animated via scale3d & opacity) */}
           <div ref={heroRuleRef} className="topbar-hero-rule" aria-hidden="true" />
+          <WinterFrost enabled={seasonalReady && !mobileMenuOpen} onLaunchWrapped={onLaunchWrapped} />
 
           <a
             ref={wordmarkRef}
