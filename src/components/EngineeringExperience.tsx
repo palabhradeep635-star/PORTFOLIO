@@ -43,16 +43,32 @@ class SceneBoundary extends React.Component<{children:React.ReactNode; onFailure
 export function EngineeringExperience(){
  const track=useRef<HTMLElement>(null),frame=useRef<HTMLDivElement>(null),video=useRef<HTMLVideoElement>(null),fill=useRef<HTMLDivElement>(null),range=useRef<HTMLInputElement>(null);
  const state=useRef<FilmState>({progress:0,visible:false}),invalidate=useRef(()=>{});
- const mode=useRef('hidden'),playRaf=useRef(0),updateRef=useRef(()=>{});
+ const mode=useRef('hidden'),playRaf=useRef(0),rawProgress=useRef(0),directSeek=useRef(false);
+ const liveActive=useRef(false),seekTimer=useRef<ReturnType<typeof setTimeout>|null>(null),lastSeek=useRef(-Infinity),videoPending=useRef(false);
  const [chapter,setChapter]=useState(0),[near,setNear]=useState(false),[full,setFull]=useState(false),[liveAllowed,setLiveAllowed]=useState(false),[liveReady,setLiveReady]=useState(false),[failed,setFailed]=useState(false),[videoReady,setVideoReady]=useState(false),[videoFailed,setVideoFailed]=useState(false),[playing,setPlaying]=useState(false),[reduced,setReduced]=useState(false);
  const onReady=useCallback(()=>setLiveReady(true),[]);
- const onFailure=useCallback(()=>{setLiveReady(false);setFailed(true)},[]);
  const stop=useCallback(()=>{cancelAnimationFrame(playRaf.current);playRaf.current=0;setPlaying(false)},[]);
- const seekVideo=useCallback(()=>{
-  const v=video.current;if(!v||v.readyState<1||v.seeking||!Number.isFinite(v.duration))return;
-  const to=Math.min(v.duration-.045,Math.max(0,state.current.progress*v.duration));
-  if(Math.abs(v.currentTime-to)>.045)v.currentTime=to;
+ // The fallback is encoded at 24 fps. Seek only to real frame boundaries,
+ // keep one decode in flight, and always chase the latest scroll target.
+ const seekVideo=useCallback(function pump(){
+  const v=video.current;
+  if(!v||liveActive.current||document.hidden||v.readyState<1||v.seeking||!Number.isFinite(v.duration))return;
+  const to=Math.min(Math.max(0,v.duration-1/24),Math.round(state.current.progress*v.duration*24)/24);
+  if(Math.abs(v.currentTime-to)<.5/24){
+   if(videoPending.current&&v.readyState>=2){videoPending.current=false;setVideoReady(true);}
+   return;
+  }
+  const wait=1000/30-(performance.now()-lastSeek.current);
+  if(wait>0){
+   if(seekTimer.current===null)seekTimer.current=setTimeout(()=>{seekTimer.current=null;pump()},wait);
+   return;
+  }
+  lastSeek.current=performance.now();v.currentTime=to;
  },[]);
+ const onFailure=useCallback(()=>{
+  liveActive.current=false;videoPending.current=true;
+  setLiveReady(false);setVideoReady(false);setFailed(true);seekVideo();
+ },[seekVideo]);
  useEffect(()=>{
   const el=track.current,stage=frame.current,anchor=document.getElementById('engineering-card');
   if(!el||!stage||!anchor)return;
@@ -63,40 +79,75 @@ export function EngineeringExperience(){
    setLiveAllowed(!mq.matches&&!coarse.matches&&!nav.connection?.saveData&&document.documentElement.dataset.perfTier!=='low'&&(nav.hardwareConcurrency||8)>4&&(nav.deviceMemory??8)>4);
   };
   capability();
-  let raf=0,lastChapter=-1,wasNear=false;
-  function update(){
-   raf=0;
+  let raf=0,lastChapter=-1,wasNear=false,dirty=true,visible=false,active=false,lastTime=0,lastPaint=-1,lastRange=-1,lastLayout='';
+  let target=0,shown=0,wasActive=false,wasRenderVisible=false;
+  // Layout reads happen only after actual page movement or a resize.
+  // Render-only settling frames never query layout or resize the stage.
+  function measure(){
    const r=el!.getBoundingClientRect(),a=anchor!.getBoundingClientRect(),h=window.innerHeight,w=document.documentElement.clientWidth;
    const close=r.top<h*1.7&&r.bottom>-h*.5;
-   if(close!==wasNear){wasNear=close;setNear(close);if(!close){setLiveReady(false);setVideoReady(false);}}
+   if(close!==wasNear){wasNear=close;setNear(close);if(!close){setLiveReady(false);setVideoReady(false);liveActive.current=false;videoPending.current=false;lastSeek.current=-Infinity;}}
    const start=Math.max(1,r.top-a.top+Math.min(h*.12,100));
    const enters=r.top<start&&r.top>1;
    const endEdge=Math.min(r.bottom,el!.nextElementSibling?.getBoundingClientRect().top??r.bottom);
-   const active=r.top<=1&&endEdge>0;
-   const visible=(enters||active)&&!document.hidden;
+   active=r.top<=1&&endEdge>1;
+   visible=(enters||active)&&!document.hidden;
    const nextMode=active?'full':enters?'expand':'hidden';
    if(mode.current!==nextMode){mode.current=nextMode;setFull(active);stage!.dataset.phase=nextMode;if(nextMode!=='hidden')window.dispatchEvent(new Event('engineering-enter'));}
-   const p=clamp(-r.top/Math.max(1,r.height-h));
-   state.current.progress=mq.matches?shots[chapterAt(p)][0]:p;
-   state.current.visible=active&&!document.hidden;
-   const i=chapterAt(p);if(i!==lastChapter){lastChapter=i;setChapter(i)}
-   if(!visible){stage!.style.visibility='hidden';return}
-   stage!.style.visibility='visible';
+   target=clamp(-r.top/Math.max(1,r.height-h));rawProgress.current=target;
+   // Prepare the first frame while the card is approaching the viewport.
+   state.current.visible=(active||(close&&target===0))&&!document.hidden;
+   if(!visible){stage!.style.visibility='hidden';lastLayout='';return}
    const t=enters?clamp(1-r.top/start):1;
-   const u=mq.matches?1:t*t*(3-2*t);
+   const u=mq.matches?1:t*t*t*(t*(t*6-15)+10);
    const top=enters?a.top*(1-u):Math.min(0,endEdge-h);
    const left=enters?a.left*(1-u):0;
    const width=enters?a.width*(1-u)+w*u:w;
    const height=enters?a.height*(1-u)+h*u:h;
-   stage!.style.transform='translate3d('+left+'px,'+top+'px,0)';
-   stage!.style.width=width+'px';stage!.style.height=height+'px';stage!.style.borderRadius=28*(1-u)+'px';
+   const layout=[left,top,width,height,28*(1-u)].map(n=>Math.round(n*100)/100).join(',');
+   if(layout!==lastLayout){
+    lastLayout=layout;
+    stage!.style.transform='translate3d('+left+'px,'+top+'px,0)';
+    stage!.style.width=width+'px';stage!.style.height=height+'px';stage!.style.borderRadius=28*(1-u)+'px';
+   }
    stage!.style.setProperty('--entry',String(clamp((u-.72)/.28)));
-   if(fill.current)fill.current.style.transform='scaleX('+p+')';
-   if(range.current){range.current.value=String(Math.round(p*1000));range.current.setAttribute('aria-valuetext',shots[i][1]);}
-   seekVideo();invalidate.current();
+   stage!.style.visibility='visible';
   }
-  const schedule=()=>{if(!raf)raf=requestAnimationFrame(update)};
-  updateRef.current=schedule;
+  function update(now:number){
+   raf=0;
+   if(dirty){dirty=false;measure();}
+   const dt=lastTime?Math.min(250,Math.max(1,now-lastTime)):16.7;
+   lastTime=now;
+   const gap=target-shown;
+   // Exponential time-based damping is refresh-rate independent. Large jumps,
+   // direct chapter controls and the entry/exit boundaries must never lag.
+   if(!active||!wasActive||mq.matches||directSeek.current||Math.abs(gap)>.18||target===0||target===1)shown=target;
+   else{
+    const tau=coarse.matches?70:92;
+    shown+=gap*(-Math.expm1(-dt/tau));
+    if(Math.abs(target-shown)<.00035)shown=target;
+   }
+   directSeek.current=false;wasActive=active;
+   const i=chapterAt(shown);
+   const p=mq.matches?shots[i][0]:shown;
+   const changed=Math.abs(p-state.current.progress)>.000001;
+   state.current.progress=p;
+   if(i!==lastChapter){lastChapter=i;setChapter(i);range.current?.setAttribute('aria-valuetext',shots[i][1]);}
+   if(visible&&shown!==lastPaint){
+    lastPaint=shown;
+    if(fill.current)fill.current.style.transform='scaleX('+shown+')';
+    const value=Math.round(shown*1000);
+    if(range.current&&value!==lastRange){lastRange=value;range.current.value=String(value);}
+   }
+   if(state.current.visible){
+    if(changed||!wasRenderVisible)invalidate.current();
+    if(!liveActive.current)seekVideo();
+   }
+   wasRenderVisible=state.current.visible;
+   if(active&&!document.hidden&&shown!==target&&!mq.matches)raf=requestAnimationFrame(update);
+   else lastTime=0;
+  }
+  const schedule=()=>{dirty=true;if(!raf)raf=requestAnimationFrame(update)};
   const ro=new ResizeObserver(schedule);ro.observe(el);ro.observe(anchor);
   const change=()=>{capability();stop();schedule()};
   const onKey=(e:KeyboardEvent)=>{if(['PageUp','PageDown','Home','End','ArrowUp','ArrowDown','Escape'].includes(e.key))stop()};
@@ -104,14 +155,14 @@ export function EngineeringExperience(){
   window.addEventListener('wheel',stop,{passive:true});window.addEventListener('touchstart',stop,{passive:true});window.addEventListener('keydown',onKey);
   document.addEventListener('visibilitychange',change);mq.addEventListener('change',change);coarse.addEventListener('change',change);
   schedule();
-  return()=>{cancelAnimationFrame(raf);cancelAnimationFrame(playRaf.current);ro.disconnect();window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);window.removeEventListener('wheel',stop);window.removeEventListener('touchstart',stop);window.removeEventListener('keydown',onKey);document.removeEventListener('visibilitychange',change);mq.removeEventListener('change',change);coarse.removeEventListener('change',change);};
+  return()=>{cancelAnimationFrame(raf);cancelAnimationFrame(playRaf.current);if(seekTimer.current!==null){clearTimeout(seekTimer.current);seekTimer.current=null;}ro.disconnect();window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);window.removeEventListener('wheel',stop);window.removeEventListener('touchstart',stop);window.removeEventListener('keydown',onKey);document.removeEventListener('visibilitychange',change);mq.removeEventListener('change',change);coarse.removeEventListener('change',change);};
  },[seekVideo,stop]);
- const seek=(p:number)=>{stop();if(track.current)goTo(track.current,p,false)};
+ const seek=(p:number)=>{stop();directSeek.current=true;if(track.current)goTo(track.current,p,false)};
  const skip=()=>{stop();const next=track.current?.nextElementSibling;if(next instanceof HTMLElement)next.scrollIntoView({behavior:reduced?'instant':'smooth',block:'start'});};
  const play=()=>{
   if(playing){stop();return;}
   if(reduced){seek(shots[Math.min(8,chapter+1)][0]);return;}
-  const start=state.current.progress>=.995?0:state.current.progress;let time=0;
+  const start=rawProgress.current>=.995?0:rawProgress.current;let time=0;
   setPlaying(true);
   const tick=(t:number)=>{if(!time)time=t;const p=clamp(start+(t-time)/36000);if(track.current)goTo(track.current,p,false);if(p<1)playRaf.current=requestAnimationFrame(tick);else stop();};
   playRaf.current=requestAnimationFrame(tick);
@@ -124,13 +175,17 @@ export function EngineeringExperience(){
  const useLive=near&&liveAllowed&&!failed;
  const showLive=full&&useLive&&liveReady;
  const showVideo=full&&!showLive&&videoReady&&!videoFailed&&!reduced;
+ useEffect(()=>{
+  liveActive.current=showLive;
+  if(!showLive){seekVideo();}
+ },[showLive,seekVideo]);
  const shot=shots[chapter];
  return <>
   <section ref={track} id="engineering-track" className="engineering-track" aria-label="Interactive engineering film"/>
   {createPortal(<div ref={frame} className="engineering-stage" data-phase="hidden" data-renderer={showLive?'webgl':showVideo?'video':'poster'} aria-hidden={!full}>
    <div className="engineering-stage-picture"><img src={poster(chapter)} alt="" decoding="async" />
     {near&&!videoFailed&&!reduced&&<video ref={video} src={ASSET+'journey.mp4'} muted playsInline preload="auto" aria-hidden="true"
-     style={{opacity:showVideo?1:0}} onLoadedData={()=>{setVideoReady(true);seekVideo()}} onSeeked={seekVideo} onError={()=>{setVideoReady(false);setVideoFailed(true)}}/>}
+     style={{opacity:showVideo?1:0}} onLoadedData={()=>{videoPending.current=true;seekVideo()}} onSeeked={()=>{if(videoPending.current&&!liveActive.current){videoPending.current=false;setVideoReady(true);}seekVideo()}} onError={()=>{setVideoReady(false);setVideoFailed(true)}}/>}
     {useLive&&<div className="engineering-live" style={{opacity:showLive?1:0}}><SceneBoundary onFailure={onFailure}><React.Suspense fallback={null}><Scene state={state} invalidate={invalidate} onReady={onReady} onFailure={onFailure}/></React.Suspense></SceneBoundary></div>}
    </div>
    <div className="engineering-stage-ui" inert={!full}>

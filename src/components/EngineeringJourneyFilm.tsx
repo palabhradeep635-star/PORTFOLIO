@@ -892,6 +892,14 @@ export default function EngineeringScene({state,invalidate,onReady,onFailure}:En
   let renderer:THREE.WebGLRenderer;
   try{renderer=new THREE.WebGLRenderer({alpha:false,antialias:true,powerPreference:'high-performance',failIfMajorPerformanceCaveat:true});}
   catch{onFailure();return;}
+  // A CPU-backed WebGL implementation can advertise WebGL2 yet render at
+  // slideshow rates. Use the hardware-decoded film before building the scene.
+  const gl=renderer.getContext();
+  const info=gl.getExtension('WEBGL_debug_renderer_info');
+  const gpu=info?String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)):'';
+  if(/swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render/i.test(gpu)){
+   renderer.dispose();renderer.forceContextLoss();onFailure();return;
+  }
   renderer.setPixelRatio(1);renderer.setClearColor(0x070a0d,1);renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
@@ -912,13 +920,13 @@ export default function EngineeringScene({state,invalidate,onReady,onFailure}:En
   const practical=new THREE.PointLight('#ff9c4b',13,7,1.8);practical.position.set(-2.7,3.855,-4.22);scene.add(practical);
   const blueWall=new THREE.PointLight('#66acfb',10,8,2);blueWall.position.set(4.21,3.41,-3.58);scene.add(blueWall);
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(70,70),new THREE.ShadowMaterial({color:0x000000,opacity:.24}));floor.rotation.x=-Math.PI/2;floor.position.y=-9.40;floor.receiveShadow=true;scene.add(floor);
-  let aspect=1,avgFrame=16.7,perfCount=0,tier=0,lastQuality=0;
+  let aspect=1,avgFrame=16.7,perfCount=0,tier=0,lastQuality=-Infinity,lastProgress=-1;
   let raf=0,dead=false,ready=false,lastTime=0,prev=-1;
   renderer.shadowMap.autoUpdate=false;
   function resize(){
    const w=container.clientWidth,h=container.clientHeight;if(!w||!h)return;
    aspect=w/h;
-   const ratio=Math.min(devicePixelRatio||1,1.5,Math.sqrt(1800000/(w*h)))*(tier===0?1:tier===1?.8:.65);
+   const ratio=Math.min(devicePixelRatio||1,1.5,Math.sqrt(1800000/(w*h)))*(tier===0?1:tier===1?.76:.58);
    renderer.setDrawingBufferSize(w,h,ratio);
    schedule();
   }
@@ -928,11 +936,10 @@ export default function EngineeringScene({state,invalidate,onReady,onFailure}:En
    try{
     const p=state.current.progress;
     const elapsed=lastTime?t-lastTime:0;lastTime=t;
-    if(elapsed>0&&elapsed<100&&Math.abs(p-prev)>.0001){
-     avgFrame=avgFrame*.94+elapsed*.06;perfCount++;
-     if(perfCount>36&&t-lastQuality>1500&&avgFrame>28&&tier<2){tier++;lastQuality=t;perfCount=0;resize();if(tier===2)renderer.shadowMap.enabled=false;}
-     if(perfCount>48&&tier===2&&avgFrame>40){onFailure();return;}
-    }
+    const moving=Math.abs(p-lastProgress)>.0001;lastProgress=p;
+    // Ignore idle gaps, but include severe stalls during consecutive motion.
+    // Quality only decreases within a visit, avoiding resolution oscillation.
+    const renderStart=performance.now();
     const shot=composeShot(camera,p,aspect,aspect<1.1);
     world.update(p,p*36000,false);
     if(prev<0||Math.abs(prev-p)>.004){renderer.shadowMap.needsUpdate=true;prev=p;}
@@ -941,6 +948,19 @@ export default function EngineeringScene({state,invalidate,onReady,onFailure}:En
      catch{renderer.setRenderTarget(null);lens.dispose();lens=null;renderer.render(scene,camera)}
     }else renderer.render(scene,camera);
     if(!ready){ready=true;onReady();}
+    if(moving){
+     const cost=performance.now()-renderStart;
+     if((elapsed>0&&elapsed<500)||cost>24){
+      const sample=Math.max(cost,elapsed>0&&elapsed<500?elapsed:0);
+      avgFrame=avgFrame*.86+Math.min(180,sample)*.14;
+      perfCount=avgFrame>25?perfCount+1:Math.max(0,perfCount-2);
+      if(perfCount>=12&&t-lastQuality>550&&tier<2){
+       tier++;lastQuality=t;perfCount=0;avgFrame=16.7;
+       if(tier===2)renderer.shadowMap.enabled=false;
+       resize();
+      }else if(tier===2&&perfCount>=24&&avgFrame>43){onFailure();}
+     }
+    }
    }catch{onFailure();}
   }
   invalidate.current=schedule;

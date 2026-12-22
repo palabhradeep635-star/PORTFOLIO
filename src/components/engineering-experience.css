@@ -60,3 +60,12 @@
   mask-image:linear-gradient(transparent,black 10%,black 90%,transparent)
  }
 }
+/* Keep the entry controls visually continuous with the card morph, without
+   allowing focus or pointer input until the full viewport is reached. */
+.engineering-stage[data-phase=expand] .engineering-stage-ui[inert]{visibility:visible;pointer-events:none}
+.engineering-stage[data-phase=expand] .engineering-stage-ui[inert] button,
+.engineering-stage[data-phase=expand] .engineering-stage-ui[inert] input{pointer-events:none}
+.engineering-stage[data-phase=expand],.engineering-stage[data-phase=full]{will-change:transform}
+@keyframes engineering-copy-in{from{opacity:0;translate:0 9px}to{opacity:1;translate:0 0}}
+.engineering-stage-copy{animation:engineering-copy-in .34s cubic-bezier(.22,.61,.36,1) both}
+@media(prefers-reduced-motion:reduce){.engineering-stage-copy{animation:none}.engineering-stage{will-change:auto}}
