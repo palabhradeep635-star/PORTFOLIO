@@ -382,7 +382,6 @@ export const LiquidGlassNavbar: React.FC<LiquidGlassNavbarProps> = ({
       if (topbarRef.current) {
         topbarRef.current.style.width = `${fullWidth.toFixed(1)}px`;
         topbarRef.current.style.height = `${pillHeight}px`;
-        topbarRef.current.style.setProperty('--frost-base-height', `${pillHeight}px`);
       }
       if (glassShellRef.current) {
         glassShellRef.current.style.width = `${wStr}px`;

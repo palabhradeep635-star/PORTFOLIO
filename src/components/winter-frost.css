@@ -1,13 +1,8 @@
-/* The extra 18px belongs to the same glass capsule, not a second shelf. */
-.topbar:has(> .winter-frost[data-active="true"]) > .liquid-glass-pill-shell {
-  height: calc(var(--frost-base-height, 48px) + 18px) !important;
-  top: calc(50% + 9px);
-}
-.topbar:has(> .winter-frost[data-active="true"]) > .topbar-hero-rule { bottom: -13px; }
+/* Seasonal artwork occupies the existing lower rim; original navbar geometry is untouched. */
 .winter-frost {
   position: absolute;
-  inset: calc(100% - 22px) 0 auto;
-  height: 40px;
+  inset: auto 0 -1px;
+  height: 19px;
   z-index: 2;
   pointer-events: none;
   opacity: 0;
@@ -36,7 +31,7 @@
   visibility: hidden;
 }
 @media (max-width: 767px) {
-  .winter-frost { height: 36px; inset-block-start: calc(100% - 19px); }
+  .winter-frost { height: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .winter-frost { transition: none; }

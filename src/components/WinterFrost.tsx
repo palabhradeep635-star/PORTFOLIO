@@ -5,6 +5,36 @@ import './winter-frost.css';
 
 const prefix = '/frost/';
 type Particle = { x: number; y: number; vx: number; vy: number; r: number; ttl: number; spin: number; angle: number };
+type SnowParticle = Particle & { style: number; alpha: number; seed: number; floorInset: number };
+type SettledSnow = { x: number; inset: number; r: number; age: number; life: number; alpha: number; vx: number; style: number };
+/** Cache detailed soft-edged powder and sixfold ice crystals once; no expensive per-frame filters. */
+function makeSnowSprites() {
+  return Array.from({ length: 5 }, (_, kind) => {
+    const c = document.createElement('canvas'); c.width = c.height = 72;
+    const g = c.getContext('2d')!; g.translate(36, 36);
+    if (kind < 3) {
+      // Partial overlapping lobes give powder the soft silhouette of a tiny snow clump.
+      const lobes = kind === 0 ? [[0,0,19]] : [[-9,-1,13],[8,2,14],[0,-9,12],[1,9,12]];
+      for (const [x,y,r] of lobes) {
+        const fill = g.createRadialGradient(x-3,y-3,0,x,y,r+4);
+        fill.addColorStop(0,'rgba(255,255,255,.98)');fill.addColorStop(.48,'rgba(247,252,255,.87)');
+        fill.addColorStop(.77,'rgba(207,225,240,.52)');fill.addColorStop(1,'rgba(207,225,240,0)');
+        g.fillStyle=fill;g.beginPath();g.arc(x,y,r+4,0,Math.PI*2);g.fill();
+      }
+    } else {
+      const halo=g.createRadialGradient(0,0,0,0,0,31);halo.addColorStop(0,'rgba(225,242,255,.34)');halo.addColorStop(1,'rgba(225,242,255,0)');
+      g.fillStyle=halo;g.fillRect(-36,-36,72,72);g.lineCap='round';g.lineJoin='round';
+      g.strokeStyle='#e6f3ff';g.lineWidth=kind===3?2.5:1.8;
+      for(let i=0;i<6;i++){
+        g.save();g.rotate(i*Math.PI/3);g.beginPath();g.moveTo(0,0);g.lineTo(0,-28);
+        for(const length of [14,22]){g.moveTo(0,-length);g.lineTo(-7,-length-6);g.moveTo(0,-length);g.lineTo(7,-length-6);}
+        g.stroke();g.restore();
+      }
+      g.fillStyle='#fff';g.beginPath();g.arc(0,0,3.5,0,Math.PI*2);g.fill();
+    }
+    return c;
+  });
+}
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 const sprite = (name: string) => new Promise<HTMLImageElement>((resolve, reject) => {
   const image = new Image(); image.decoding = 'async';
@@ -44,7 +74,10 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     let elapsed = 0, distance = 0, heap = 0, dropped = 0, flakeTime = 0, powderTime = 0, lastStats = -Infinity, hoverUntil = 0;
     let snowGradient: CanvasGradient, viewportW = 0, viewportH = 0, fxDirty = false;
     let spillRemainder = 0, spillOriginX = 0, spillOriginY = 0, deepest = 0;
-    const powder: Particle[] = [], flakes: Particle[] = [], spill: Particle[] = [], steam: Particle[] = [];
+    const powder: Particle[] = [], flakes: Particle[] = [], spill: SnowParticle[] = [], steam: Particle[] = [];
+    const landed: SettledSnow[] = [];
+    const snowSprites = makeSnowSprites();
+    let landedTotal = 0, meltedTotal = 0;
     const spillCap = low ? 42 : 105, flakeCap = low ? 8 : 17;
     const startX = () => Math.min(laneW * .27, tractorW * 1.35 + 6);
     const stopX = () => laneW - tractorW * .47 - 1;
@@ -60,7 +93,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       }
       step = laneW / Math.max(1, snow.length - 1);
       if (giftButton) {
-        giftButton.style.width = giftW + 8 + 'px'; giftButton.style.height = giftH + 4 + 'px';
+        giftButton.style.width = giftW + 8 + 'px'; giftButton.style.height = giftH + 3 + 'px';
         giftButton.style.right = (inset + 24) + 'px'; giftButton.style.top = ground - giftH - 2 + 'px';
       }
       return true;
@@ -79,9 +112,9 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       const ratio = Math.min(window.devicePixelRatio || 1, low ? 1.5 : 2);
       surface.width = Math.round(fullW * ratio); surface.height = Math.round(h * ratio);
       ctx!.setTransform(ratio, 0, 0, ratio, 0, 0); ctx!.imageSmoothingEnabled = true; ctx!.imageSmoothingQuality = 'high';
-      ground = h - 5;
-      tractorW = mobile ? 29 : 38; tractorH = tractorW * tractor[0].height / tractor[0].width;
-      treeH = mobile ? 19 : 26; giftW = mobile ? 19 : 26; giftH = giftW * gifts.height / gifts.width;
+      ground = h - 2;
+      tractorW = mobile ? 16 : 20; tractorH = tractorW * tractor[0].height / tractor[0].width;
+      treeH = mobile ? 11 : 14; giftW = mobile ? 13 : 16; giftH = giftW * gifts.height / gifts.width;
       snow = new Float32Array(Math.ceil(fullW / 5) + 1);
       driftProfile = new Float32Array(snow.length);
       // Irregular broad drifts with smooth shoulders; no repeating sine-wave track.
@@ -106,7 +139,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       const vw = document.documentElement.clientWidth, vh = window.innerHeight;
       if (vw !== viewportW || vh !== viewportH) {
         viewportW = vw; viewportH = vh;
-        const ratio = Math.min(window.devicePixelRatio || 1, low ? 1 : 1.25);
+        const ratio = Math.min(window.devicePixelRatio || 1, low ? 1 : 1.5, Math.sqrt(3_000_000 / Math.max(1, vw * vh)));
         overflow.width = Math.round(vw * ratio); overflow.height = Math.round(vh * ratio);
         fx!.setTransform(ratio, 0, 0, ratio, 0, 0);
       }
@@ -120,10 +153,12 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       spillRemainder -= count;
       ensureSpill();
       for (let i = 0; i < count; i++) {
-        const r = random(.65, 2.45);
-        spill.push({ x: spillOriginX + (Math.random() - .4) * 8, y: spillOriginY - Math.random() * 5,
+        const style = Math.random() < .21 ? 3 + Math.floor(Math.random() * 2) : Math.floor(Math.random() * 3);
+        const r = style >= 3 ? random(1.4, 2.75) : random(.6, 2.4);
+        spill.push({ x: spillOriginX + random(-4, 4), y: spillOriginY + random(-3, 1),
           vx: random(-1, .24) * (low ? 35 : 56), vy: random(-9, 8),
-          r, ttl: 22, spin: random(-1.5, 1.5), angle: Math.random() * Math.PI });
+          r, ttl: 30, spin: random(-.8, .8), angle: Math.random() * Math.PI,
+          style, alpha: random(.48, .95), seed: random(0, Math.PI * 2), floorInset: random(5, 15) });
       }
       dropped += count;
     }
@@ -171,7 +206,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     }
     function simulate(dt: number) {
       elapsed += dt;
-      const maxDepth = fullW < 560 ? 2.7 : 3.5;
+      const maxDepth = fullW < 560 ? 1.8 : 2.5;
       for (let i = 0; i < snow.length; i++) snow[i] = Math.min(maxDepth * (.22 + .78 * driftProfile[i]), snow[i] + dt * (.025 + .17 * driftProfile[i]));
       flakeTime += dt;
       if (flakeTime > (low ? .28 : .16) && flakes.length < flakeCap) {
@@ -231,25 +266,53 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     function simulateSpill(dt: number) {
       for (let i = spill.length - 1; i >= 0; i--) {
         const p = spill[i];
-        // Gravity with air resistance and slight variable wind, no local-canvas clipping.
+        // Powder drifts, denser clumps fall faster, crystals slowly tumble.
         p.vy += (36 + p.r * 8 - p.vy * .40) * dt;
-        p.vx += (Math.sin(p.y * .018 + p.angle) * 7 - p.vx * .24) * dt;
+        p.vx += (Math.sin(p.y * .018 + p.seed) * 8 - p.vx * .24) * dt;
         p.x += p.vx * dt; p.y += p.vy * dt; p.angle += p.spin * dt; p.ttl -= dt;
-        deepest = Math.max(deepest, p.y);
-        if (p.y > viewportH + 5 || p.ttl <= 0 || p.x < -40 || p.x > viewportW + 40) spill.splice(i, 1);
+        const floorY = viewportH - p.floorInset;
+        deepest = Math.max(deepest, Math.min(p.y, floorY));
+        if (p.y >= floorY) {
+          // Bottom of the viewport is the ground plane. Land, settle and melt
+          // instead of disappearing as soon as the flake hits the screen edge.
+          if (p.x >= -3 && p.x <= viewportW + 3) {
+            if (landed.length >= spillCap) landed.shift();
+            landed.push({x: clamp(p.x, 2, viewportW-2), inset: p.floorInset, r: p.r, age: 0,
+              life: random(4.2, 6.5), alpha: p.alpha, vx: p.vx * .12, style: p.style});
+            landedTotal++;
+          }
+          spill.splice(i, 1);
+        } else if (p.ttl <= 0 || p.x < -40 || p.x > viewportW + 40) spill.splice(i, 1);
+      }
+      for (let i = landed.length - 1; i >= 0; i--) {
+        const p = landed[i]; p.age += dt;
+        p.x = clamp(p.x + p.vx * dt, 2, Math.max(2, viewportW - 2)); p.vx *= Math.exp(-dt * 9);
+        if (p.age >= p.life) {landed.splice(i, 1); meltedTotal++;}
       }
     }
     function paintSpill() {
-      if (!spill.length && !fxDirty) return;
-      if (spill.length) ensureSpill();
+      if (!spill.length && !landed.length && !fxDirty) return;
+      if (spill.length || landed.length) ensureSpill();
       fx!.clearRect(0, 0, viewportW, viewportH);
+      for (const p of landed) {
+        const y = viewportH - p.inset;
+        const t = clamp((p.age - .38) / Math.max(.1, p.life - .38), 0, 1);
+        const melt = t*t*(3-2*t), settle = 1 - Math.exp(-p.age * 12);
+        const width = p.r * (1 + .27 * settle) * (1 - .78 * melt);
+        const height = Math.max(.16, p.r * (.7 - .34 * settle) * (1 - .88 * melt));
+        // A very faint wet sheen replaces the small settled snow clump as it melts.
+        fx!.fillStyle = '#b8d2e9'; fx!.globalAlpha = p.alpha * .15 * Math.sin(Math.PI * t);
+        fx!.beginPath(); fx!.ellipse(p.x, y+.15, p.r * (1.1 + .5*melt), .42, 0, 0, Math.PI*2); fx!.fill();
+        fx!.globalAlpha = p.alpha * (1-melt); fx!.drawImage(snowSprites[p.style < 3 ? p.style : 1],
+          p.x-width*1.65, y-height*1.65, width*3.3, height*3.3);
+      }
       for (const p of spill) {
-        fx!.globalAlpha = .78; fx!.fillStyle = '#f8fbff';
-        fx!.beginPath(); fx!.ellipse(p.x, p.y, p.r, p.r * .70, p.angle, 0, Math.PI * 2); fx!.fill();
-        if (p.r > 2) {fx!.globalAlpha = .28; fx!.fillStyle = '#9baec0';fx!.beginPath();fx!.ellipse(p.x + .4,p.y + .7,p.r*.64,p.r*.36,p.angle,0,Math.PI*2);fx!.fill();}
+        const size = p.r * (p.style >= 3 ? 3.9 : 3.4);
+        fx!.save(); fx!.translate(p.x,p.y); fx!.rotate(p.angle);
+        fx!.globalAlpha = p.alpha; fx!.drawImage(snowSprites[p.style],-size/2,-size/2,size,size); fx!.restore();
       }
       fx!.globalAlpha = 1;
-      fxDirty = spill.length > 0;
+      fxDirty = spill.length > 0 || landed.length > 0;
       if (!fxDirty) overflow.style.visibility = 'hidden';
     }
     function shadow(x: number, width: number) {
@@ -289,7 +352,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       shape(gifts,giftX,ground-lift,giftW,giftH);
       const front=tractorX+tractorW*.46;
       if(heap>2) {
-        const height=Math.min(mobile?6:7,1+Math.sqrt(heap)*.19),length=Math.min(mobile?10:15,3+Math.sqrt(heap)*.48);
+        const height=Math.min(mobile?3.2:4.1,.7+Math.sqrt(heap)*.13),length=Math.min(mobile?6:9,2+Math.sqrt(heap)*.31);
         ctx!.fillStyle=snowGradient;ctx!.beginPath();ctx!.moveTo(front-1,ground);
         ctx!.quadraticCurveTo(front+length*.15,ground-height*1.42,front+length*.54,ground-height*.55);
         ctx!.quadraticCurveTo(front+length*.82,ground-height*.3,Math.min(laneW,front+length),ground);ctx!.closePath();ctx!.fill();
@@ -314,7 +377,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       ctx!.globalAlpha=1;ctx!.restore();
       if(time-lastStats>250||el.dataset.phase!==phase){
         lastStats=time;el.dataset.phase=phase;el.dataset.dropped=String(dropped);el.dataset.snow=String(Math.round(snow.reduce((a,b)=>a+b,0)));
-        el.dataset.speed=String(Math.round(velocity*10)/10);el.dataset.payload=String(Math.round(heap));el.dataset.lane=String(Math.round(laneW));el.dataset.spillDepth=String(Math.round(deepest));el.dataset.tractorX=String(Math.round(tractorX*10)/10);el.dataset.idle=idleAction;el.dataset.idleCount=String(idleCount);el.dataset.airborne=String(spill.length);
+        el.dataset.speed=String(Math.round(velocity*10)/10);el.dataset.payload=String(Math.round(heap));el.dataset.lane=String(Math.round(laneW));el.dataset.spillDepth=String(Math.round(deepest));el.dataset.tractorX=String(Math.round(tractorX*10)/10);el.dataset.idle=idleAction;el.dataset.idleCount=String(idleCount);el.dataset.airborne=String(spill.length);el.dataset.landed=String(landed.length);el.dataset.landedTotal=String(landedTotal);el.dataset.melted=String(meltedTotal);
       }
     }
     const tick=(now:number)=>{
@@ -336,10 +399,10 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       visible=show;el.dataset.active=String(show);
       if(giftButton){giftButton.tabIndex=show?0:-1;giftButton.style.pointerEvents=show?'auto':'none';}
       el.style.opacity=show?'1':'0';
-      if(!show){cancelAnimationFrame(raf);raf=0;last=0;spill.length=0;paintSpill();}
+      if(!show){cancelAnimationFrame(raf);raf=0;last=0;spill.length=0;landed.length=0;paintSpill();}
       else{measure();syncLane();paint(performance.now());if(!reduce.matches&&!raf)raf=requestAnimationFrame(tick);}
     }
-    function preferences(){cancelAnimationFrame(raf);raf=0;last=0;if(visible){if(reduce.matches){spill.length=0;paintSpill();}syncLane();paint(performance.now());if(!reduce.matches)raf=requestAnimationFrame(tick);}}
+    function preferences(){cancelAnimationFrame(raf);raf=0;last=0;if(visible){if(reduce.matches){spill.length=0;landed.length=0;paintSpill();}syncLane();paint(performance.now());if(!reduce.matches)raf=requestAnimationFrame(tick);}}
     const onScroll=()=>{lastScroll=performance.now();if(reduce.matches&&visible){syncLane();paint(lastScroll);}};
     const bump=()=>{if(!reduce.matches)hoverUntil=performance.now()+450;};
     const resize=new ResizeObserver(measure);
