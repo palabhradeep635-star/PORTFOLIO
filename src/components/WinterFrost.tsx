@@ -4,6 +4,7 @@ import { isWrappedCampaignBannerActive, WRAPPED_2026_CONFIG } from '../features/
 import './winter-frost.css';
 import { createFrostSurprises } from './frostSurprises';
 import { isNewYearFrostActive, newYearPhase } from './newYearFrost';
+import { santaGiftPhase } from './santaGiftPhase';
 
 const prefix = '/frost/';
 type Particle = { x: number; y: number; vx: number; vy: number; r: number; ttl: number; spin: number; angle: number };
@@ -221,7 +222,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     }
     function simulate(dt: number) {
       elapsed += dt;
-      surprises.advance(dt, laneW, Boolean(santa), isNewYearFrostActive());
+      surprises.advance(dt, laneW, Boolean(santa && children), isNewYearFrostActive());
       const gust = festive.kind === 'flurry' ? Math.sin(Math.PI * festive.progress) * festive.direction * (low ? 9 : 16) : 0;
       const maxDepth = fullW < 560 ? 1.8 : 2.5;
       for (let i = 0; i < snow.length; i++) snow[i] = Math.min(maxDepth * (.22 + .78 * driftProfile[i]), snow[i] + dt * (.025 + .17 * driftProfile[i]));
@@ -418,7 +419,21 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       }
       ctx!.restore();ctx!.globalAlpha=1;
     }
-    function paintSurprise(still: boolean, mobile: boolean, giftX: number) {
+    function childScene(mobile: boolean) {
+      const height=mobile?14:18, width=children ? height*(children.width/4)/(children.height/6) : 0;
+      return { x:laneW*(mobile?.49:.63), width, height, base:ground-1.05 };
+    }
+    function miniPresent(x: number, y: number, size: number, color: string, alpha: number) {
+      if(alpha<=0)return;
+      ctx!.save();ctx!.translate(x,y);ctx!.globalAlpha=alpha;
+      ctx!.fillStyle='rgba(30,15,13,.4)';ctx!.fillRect(-size*.5,-size*.59,size,size*.68);
+      ctx!.fillStyle=color;ctx!.fillRect(-size*.47,-size*.62,size*.94,size*.68);
+      ctx!.fillStyle='#fff0aa';ctx!.fillRect(-size*.09,-size*.62,size*.18,size*.68);
+      ctx!.fillRect(-size*.52,-size*.66,size*1.04,size*.13);
+      ctx!.fillStyle='#ffd27a';ctx!.fillRect(-size*.21,-size*.81,size*.18,size*.16);
+      ctx!.fillRect(size*.03,-size*.81,size*.18,size*.16);ctx!.restore();
+    }
+    function paintSurprise(still: boolean, mobile: boolean, giftX: number, scene: ReturnType<typeof childScene>, visit: ReturnType<typeof santaGiftPhase> | undefined) {
       // Keep the magic in the lower rim, behind links; never add a new full-page effect.
       const height = Math.min(ground - 3, mobile ? 16 : 21);
       if (height < 8) return;
@@ -428,22 +443,31 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       if (festive.kind === 'newyear') { paintNewYear(mobile); return; }
       if (festive.kind === 'santa' && santa) {
         const spriteW = height * (santa.width / 3) / santa.height;
-        const travel = -spriteW/2 + (laneW+spriteW)*p;
-        const x = dir === 1 ? travel : laneW-travel;
-        const bottom = ground - 1.0 - envelope*2.5 - Math.sin(festive.age*3)*.8;
-        const wave = [0,1,2,1][Math.floor(festive.age*4)%4];
-        // Lazy one-atlas draw; only the moving miniature and a short restrained trail.
+        if(!visit)return;
+        const {x,stopped,dwell,departure}=visit;
+        // Runners rest on the snow during the visit; the original sleigh never floats while handing over gifts.
+        const bottom = ground - (stopped ? .2 : .9);
+        const transfer = stopped && dwell < .67;
+        const wave = transfer ? 0 : [0,1,2,1][Math.floor(festive.age*4)%4];
         santaScene(x,bottom,height,wave,dir);
         const n = low ? 4 : 7;
-        for(let i=0;i<n;i++) {
+        if(!stopped)for(let i=0;i<n;i++) {
           const dx = spriteW*.53+i*3.2, a = Math.sin(festive.age*4-i*.8)*.28+.68;
           festiveSpark(x-dir*dx,ground-4-(i%3)*2,1.1+(i%2)*.45,envelope*a*(1-i/n),glowColors[i%4]);
         }
-        // A tiny present appears and settles back onto the rim during Santa's ride.
-        if(p>.47 && p<.76) {
-          const q=(p-.47)/.29, boxX=laneW*.51;
-          const size=mobile?5.5:7.5, boxY=ground-1-8*Math.sin(Math.PI*Math.min(1,q*1.5))*(1-q);
-          ctx!.globalAlpha=Math.min(1,(1-q)*5);shape(gifts,boxX,boxY,size,size*gifts.height/gifts.width);ctx!.globalAlpha=1;
+        // Two small wrapped presents travel from Santa's glove to the near/far child's hands.
+        // Progress is pure clock math: no allocations, timers, particle queues or additional loops.
+        const size=mobile?4.5:5.7;
+        const fromX=x-dir*spriteW*.12, fromY=bottom-height*.57;
+        const targetY=scene.base-scene.height*.31;
+        for(let i=0;i<2;i++){
+          const q=i===0?visit.first:visit.second;
+          if(q<=0)continue;
+          const side=(i===0?-dir:dir);
+          const targetX=scene.x+side*scene.width*.30;
+          const px=fromX+(targetX-fromX)*q, py=fromY+(targetY-fromY)*q-Math.sin(Math.PI*q)*(mobile?4.5:6);
+          miniPresent(px,py,size,i===0?'#ce454a':'#4cae9f',visit.giftAlpha);
+          if(q>=1&&stopped&&dwell>.66)festiveSpark(targetX,targetY-size*1.05,1.05,Math.sin(festive.age*9+i)*.28+.46,'#ffe6ae');
         }
       } else if(festive.kind === 'gift') {
         for(let i=0;i<(low?4:8);i++) {
@@ -500,12 +524,15 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       const hoverLift=!still&&time<hoverUntil?Math.sin((hoverUntil-time)/450*Math.PI)*1.5:0;
       const lift=hoverLift+(!still&&festive.kind==='gift'?Math.sin(Math.PI*festive.progress)*2.8:0);
       shape(gifts,giftX,ground-lift,giftW,giftH);
+      const scene=childScene(mobile);
+      const santaH=Math.min(ground-3,mobile?16:21);
+      const visit=!still&&festive.kind==='santa'&&santa&&children&&santaH>=8
+        ? santaGiftPhase(festive.age,festive.progress,laneW,santaH*(santa.width/3)/santa.height,scene.x,scene.width,festive.direction) : undefined;
       // Both children work on the rear edge of the same snowy rim. The
       // plough passes in front, so neither a child nor the snowman is pushed.
       if(children){
         const width=children.width/4,height=children.height/6;
-        const sceneH=mobile?14:18,sceneW=sceneH*width/height;
-        const sceneX=laneW*(mobile?.49:.63),base=ground-1.05;
+        const {height:sceneH,width:sceneW,x:sceneX,base}=scene;
         // The first 3 short actions build the snowman; then they periodically wave.
         // With reduced motion the completed tableau is visible immediately.
         const period=childrenTime;
@@ -516,12 +543,13 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
           else if(period<6.6)n=12+Math.min(5,Math.floor((period-4.4)*3.4));
           else {const wave=(period-6.6)%9; n=wave<1.35?18+Math.min(3,Math.floor(wave*3)):18;}
         }
+        if(visit?.wave) n=18+Math.min(3,Math.floor(festive.age*5)%4);
         childrenFrame=n;
         shadow(sceneX,sceneW*.85);
         ctx!.drawImage(children,(n%4)*width,Math.floor(n/4)*height,width,height,
           sceneX-sceneW/2,base-sceneH,sceneW,sceneH);
       }
-      paintSurprise(still,mobile,giftX);
+      paintSurprise(still,mobile,giftX,scene,visit);
       const front=tractorX+tractorW*.46;
       if(heap>2) {
         const height=Math.min(mobile?3.2:4.1,.7+Math.sqrt(heap)*.13),length=Math.min(mobile?6:9,2+Math.sqrt(heap)*.31);
@@ -556,7 +584,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       ctx!.globalAlpha=1;ctx!.restore();
       if(time-lastStats>250||el.dataset.phase!==phase){
         lastStats=time;el.dataset.phase=phase;el.dataset.dropped=String(dropped);el.dataset.snow=String(Math.round(snow.reduce((a,b)=>a+b,0)));
-        el.dataset.speed=String(Math.round(velocity*10)/10);el.dataset.payload=String(Math.round(heap));el.dataset.lane=String(Math.round(laneW));el.dataset.spillDepth=String(Math.round(deepest));el.dataset.tractorX=String(Math.round(tractorX*10)/10);el.dataset.idle=idleAction;el.dataset.idleCount=String(idleCount);el.dataset.airborne=String(spill.length);el.dataset.landed=String(landed.length);el.dataset.landedTotal=String(landedTotal);el.dataset.melted=String(meltedTotal);el.dataset.childrenFrame=String(childrenFrame);el.dataset.navFlakes=String(flakes.length);el.dataset.rimLanded=String(rimLanded);el.dataset.surprise=festive.kind??'sleep';el.dataset.surpriseCount=String(festive.count);el.dataset.santaReady=String(Boolean(santa));
+        el.dataset.speed=String(Math.round(velocity*10)/10);el.dataset.payload=String(Math.round(heap));el.dataset.lane=String(Math.round(laneW));el.dataset.spillDepth=String(Math.round(deepest));el.dataset.tractorX=String(Math.round(tractorX*10)/10);el.dataset.idle=idleAction;el.dataset.idleCount=String(idleCount);el.dataset.airborne=String(spill.length);el.dataset.landed=String(landed.length);el.dataset.landedTotal=String(landedTotal);el.dataset.melted=String(meltedTotal);el.dataset.childrenFrame=String(childrenFrame);el.dataset.navFlakes=String(flakes.length);el.dataset.rimLanded=String(rimLanded);el.dataset.surprise=festive.kind??'sleep';el.dataset.surpriseCount=String(festive.count);el.dataset.santaReady=String(Boolean(santa));el.dataset.santaVisit=visit?(visit.stopped?'giving':visit.dwell===1?'departing':'arriving'):'none';el.dataset.santaGifts=String(visit?Number(visit.first===1)+Number(visit.second===1):0);
       }
     }
     const tick=(now:number)=>{

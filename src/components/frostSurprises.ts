@@ -1,3 +1,5 @@
+import { SANTA_GIFT_STOP_SECONDS } from './santaGiftPhase';
+
 /** A bounded, single-event scheduler driven by the navbar's existing animation clock. */
 export type FrostSurprise = 'santa' | 'gift' | 'starlight' | 'flurry' | 'newyear';
 export type FrostSurpriseState = { kind: FrostSurprise | null; progress: number; age: number; direction: 1 | -1; count: number };
@@ -38,7 +40,7 @@ export function createFrostSurprises(low: boolean, rng: () => number = Math.rand
 
     state.kind = next; state.progress = 0; state.age = 0; state.count++;
     state.direction = rng() < .5 ? -1 : 1;
-    duration = next === 'newyear' ? 6.2 : next === 'santa' ? Math.max(5, Math.min(14, lane / (low ? 37 : 56))) : next === 'flurry' ? random(3.2, 4.6) : random(2.7, 4.1);
+    duration = next === 'newyear' ? 6.2 : next === 'santa' ? Math.max(5, Math.min(14, lane / (low ? 37 : 56))) + SANTA_GIFT_STOP_SECONDS : next === 'flurry' ? random(3.2, 4.6) : random(2.7, 4.1);
   }
   function reset() { state.kind = null; state.progress = 0; state.age = 0; delay = random(3.5, 6.5); }
   return { state, advance, reset };
