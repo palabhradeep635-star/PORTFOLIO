@@ -1,13 +1,13 @@
 /** Physics keeps absolute snow mass in a fixed number of cells. Drawing height is
  * compressed independently, so the navigation rail remains readable even after hours. */
-export const ploughCapacity = (width: number) => Math.max(40, width * width * .34);
+export const ploughCapacity = (width: number) => Math.max(40, width * width * .98);
 export const snowRenderDepth = (mass: number, step: number, limit: number) =>
   limit * -Math.expm1(-Math.max(0, mass) / Math.max(.001, step * limit));
 
 export function accumulateSnow(snow: Float64Array, profile: Float32Array, step: number, dt: number) {
   let total = 0;
   for(let i=0;i<snow.length;i++){
-    const deposited=dt * step * (.045 + .14 * profile[i]);
+    const deposited=dt * step * (.035 + .09 * profile[i]);
     snow[i]+=deposited;total+=deposited;
   }
   return total;
@@ -55,16 +55,22 @@ export function sweepSnow(snow:Float64Array,step:number,before:number,next:numbe
 }
 
 /** Continuous grounded forward motion with load-dependent speed and early capacity stop. */
-export function advancePlough(snow:Float64Array,step:number,x:number,velocity:number,heap:number,tractorWidth:number,end:number,dt:number,mobile:boolean){
+export function advancePlough(snow:Float64Array,step:number,x:number,velocity:number,heap:number,tractorWidth:number,end:number,dt:number,mobile:boolean,frontier=x){
   const capacity=ploughCapacity(tractorWidth),blade=tractorWidth*.47;
-  const loadFactor=1/(1+heap/capacity*.95);
+  const loadFactor=1/(1+heap/capacity*.65);
   const remaining=Math.max(0,end-x);
-  const fullIn=distanceToCapacity(snow,step,x+blade,capacity-heap,Math.min(remaining,Math.max(30,velocity*velocity/100+step*2)));
+  const sweepStart=Math.max(x,Math.min(end,frontier));
+  const gap=sweepStart-x;
+  const fullIn=gap+distanceToCapacity(snow,step,sweepStart+blade,capacity-heap,Math.min(Math.max(0,end-sweepStart),Math.max(30,velocity*velocity/100+step*2)));
   const braking=Math.min(remaining,fullIn);
-  const target=Math.min((mobile?29:52)*loadFactor,Math.sqrt(2*72*Math.max(.22,braking)));
+  const target=Math.min((mobile?34:60)*loadFactor,Math.sqrt(2*72*Math.max(.22,braking)));
   const nextVelocity=velocity+(target-velocity)*(1-Math.exp(-dt*3.2));
   const next=Math.min(end,x+Math.max(0,nextVelocity)*dt);
-  const sweep=sweepSnow(snow,step,x,next,blade,heap,capacity);
+  // Reverse retreats with blade raised; do not scoop fresh powder twice before
+  // rejoining the previous forward frontier. At the frontier resume the exact
+  // partly-cleared cell so its remaining mass is never silently discarded.
+  const sweep=next<sweepStart ? {collected:0,full:false,x:next}
+    : sweepSnow(snow,step,sweepStart,next,blade,heap,capacity);
   return {x:sweep.x,velocity:nextVelocity,heap:heap+sweep.collected,full:sweep.full,edge:remaining<.25||sweep.x>=end-.15};
 }
 
@@ -81,8 +87,8 @@ export function releaseBucket(heap:number,load:number,duration:number,dt:number)
   return Math.min(heap,dt*load/duration);
 }
 
-/** Back up several vehicle lengths after a mid-lane unload; return home after the far edge. */
+/** Back up one to two vehicle lengths after a mid-lane unload; return home after the far edge. */
 export function reverseTargetAfterDump(x:number,start:number,end:number,width:number){
   if(x>=end-.25)return start;
-  return Math.max(start,x-Math.max(width*2.3,(end-start)*.07));
+  return Math.max(start,x-Math.max(width*1.12,Math.min(width*1.7,(end-start)*.028)));
 }

@@ -21,38 +21,51 @@ const pickup=sweepSnow(deep,5,0,20,8,0,cap);
 assert.equal(pickup.full,true);close(pickup.collected,cap);
 assert.equal(pickup.x,2);close(deep[2],900-cap);
 
-for (const lane of [80, 180, 400, 820]) for(const initiallyDense of [false,true]){
-  const width=lane<560?16:20, mobile=lane<560, capacity=ploughCapacity(width), start=Math.min(lane*.27,width*1.35+6), end=lane-width*.47-1;
-  const field = new Float64Array(Math.ceil(lane/5)+1).fill(initiallyDense?35:0.8);
+// Full-lane progress with the real park, dump, watch, retreat and unswept-frontier logic.
+// Simulate realistic snowfall plus scattered visible flakes and record first edge arrival.
+for (const [lane,initiallyDense,slow] of ([80,180,400,820,1254].flatMap(lane=>[[lane,false,false],[lane,true,false]]) as [number,boolean,boolean][]).concat([[1254,true,true]])){
+  const width=lane<560?21:27, mobile=lane<560, capacity=ploughCapacity(width), start=Math.min(lane*.27,width*1.35+6), end=lane-width*.47-1;
+  const field = new Float64Array(Math.ceil(lane/5)+1).fill(initiallyDense?35:4);
   const step=lane/(field.length-1), profile=new Float32Array(field.length).fill(.55);
-  const initial=sum(field);let added=0,dumped=0,heap=0,x=start,v=0,load=0,age=0,dumps=0,reversals=0,mid=0,returnTo=start,furthest=start,phase:'forward'|'dump'|'reverse'='forward';
-  for(let i=0;i<60*300;i++){
-    const dt=1/60;added+=accumulateSnow(field,profile,step,dt);
-    if(phase==='forward'){
-      const prev=x;const p=advancePlough(field,step,x,v,heap,width,end,dt,mobile);x=p.x;v=p.velocity;heap=p.heap;
+  const initial=sum(field);
+  let added=0,dumped=0,heap=0,x=start,v=0,load=0,age=0,dumps=0,reversals=0,mid=0,returnTo=start,frontier=start,furthest=start,firstEdge=-1,seed=23;
+  let phase:'park'|'forward'|'dump'|'watch'|'reverse'='park',parkDelay=3.2;
+  const dumpDuration=slow?3.1:2.8,watchDuration=slow?3.6:1.15;
+  for(let i=0;i<60*600;i++){
+    const dt=1/60;age+=dt;added+=accumulateSnow(field,profile,step,dt);
+    if(i%(mobile?12:5)===0){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const deposit=.75;field[seed%field.length]+=deposit;added+=deposit;}
+    if(phase==='park'){
+      if(age>=parkDelay){phase='forward';age=0;}
+    }else if(phase==='forward'){
+      const prev=x,priorFrontier=frontier;
+      const p=advancePlough(field,step,x,v,heap,width,end,dt,mobile,frontier);x=p.x;v=p.velocity;heap=p.heap;frontier=Math.max(frontier,x);
       assert.ok(x>=prev-1e-7&&heap<=capacity+1e-7);furthest=Math.max(furthest,x);
+      if(x<priorFrontier-1e-7)assert.ok(x<frontier); // physical backtrack approach, not a teleport
+      if(p.edge&&firstEdge<0)firstEdge=i*dt;
       if(p.full){
         returnTo=reverseTargetAfterDump(x,start,end,width);
-        if(x<end-1)mid++;
+        if(x<end-1)mid++;else frontier=start;
         close(heap,capacity);
         phase='dump';age=0;load=heap;dumps++;v=0;
       }else if(p.edge){
-        x=end;returnTo=start;phase='reverse';v=0;
+        x=end;returnTo=start;frontier=start;phase='reverse';age=0;v=0;
       }
     } else if(phase==='dump'){
-      const released=releaseBucket(heap,load,3.5,dt);heap-=released;dumped+=released;age+=dt;
-      if(age>=3.5&&heap<.001){dumped+=heap;heap=0;phase='reverse';v=0;}
+      const released=releaseBucket(heap,load,dumpDuration,dt);heap-=released;dumped+=released;
+      if(age>=dumpDuration&&heap<.001){dumped+=heap;heap=0;phase='watch';age=0;v=0;}
+    } else if(phase==='watch'){
+      if(age>=watchDuration){phase='reverse';age=0;}
     } else {
       const prev=x;const r=advanceReverse(x,v,returnTo,dt,mobile);x=r.x;v=r.velocity;
       assert.ok(x<=prev+1e-7);
-      if(r.done){reversals++;phase='forward';}
+      if(r.done){reversals++;phase='park';age=0;parkDelay=frontier>start+1?(slow?1.25:1.15):(slow?3:2.4);}
     }
     assert.ok(x>=start-1e-6&&x<=end+1e-6);
     if(i%60===0)close(initial+added,sum(field)+heap+dumped);
   }
   close(initial+added,sum(field)+heap+dumped);
   assert.ok(dumps>=2&&reversals>=2,`${lane} ${initiallyDense}: stalled`);
-  assert.ok(furthest>start+width*.5);
-  if(initiallyDense)assert.ok(mid>=1,`${lane}: no mid-lane full-capacity stop`);
-  console.log(`${lane}px dense=${initiallyDense}: ${dumps} dumps, ${reversals} reversals, ${mid} mid-lane full stops, furthest ${furthest.toFixed(1)}px; mass conserved`);
+  assert.ok(firstEdge>=0&&firstEdge<=480,`${lane}px dense=${initiallyDense}: did not finish within 480sec, furthest ${furthest}`);
+  if(initiallyDense&&lane>=180)assert.ok(mid>=1,`${lane}: no mid-lane full-capacity stop`);
+  console.log(`${lane}px dense=${initiallyDense} slow=${slow}: first edge ${firstEdge.toFixed(1)}s, ${dumps} dumps, ${reversals} reversals, ${mid} mid-lane full stops; mass conserved`);
 }

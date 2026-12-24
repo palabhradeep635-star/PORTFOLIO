@@ -6,6 +6,7 @@ import { createFrostSurprises } from './frostSurprises';
 import { isNewYearFrostActive, newYearPhase } from './newYearFrost';
 import { santaGiftPhase } from './santaGiftPhase';
 import { accumulateSnow, advancePlough, advanceReverse, ploughCapacity, releaseBucket, resampleMass, reverseTargetAfterDump, snowRenderDepth } from './frostSnowMass';
+import { createRoofSnow, depositRoof, roofSnowDepth, stepRoof, tractorRoof } from './frostRoofSnow';
 
 const prefix = '/frost/';
 type Particle = { x: number; y: number; vx: number; vy: number; r: number; ttl: number; spin: number; angle: number };
@@ -75,7 +76,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     let velocity = 0, phase: 'park' | 'clear' | 'dump' | 'watch' | 'reverse' = 'park';
     type IdleAction = 'rest' | 'lights' | 'steam' | 'nudge';
     let idleAction: IdleAction = 'rest', lastAction: IdleAction = 'rest', idleTime = 0, idleDuration = 1.1, idleOrigin = 0, idleTravel = 0, idleCount = 0;
-    let parkDuration = 3.2, dumpDuration = 3.6, dumpMass = 0, dumpUnit = 1, steamTime = 0, reverseTarget=0;
+    let parkDuration = 3.2, dumpDuration = 3.6, dumpMass = 0, dumpUnit = 1, steamTime = 0, reverseTarget=0, frontier=0;
     const random = (min: number, max: number) => min + Math.random() * (max - min);
     let elapsed = 0, distance = 0, heap = 0, dropped = 0, flakeTime = 0, powderTime = 0, lastStats = -Infinity, hoverUntil = 0;
     let snowGradient: CanvasGradient, viewportW = 0, viewportH = 0, fxDirty = false;
@@ -84,6 +85,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     let spillRemainder = 0, spillOriginX = 0, spillOriginY = 0, deepest = 0;
     const powder: Particle[] = [], flakes: NavFlake[] = [], spill: SnowParticle[] = [], steam: Particle[] = [];
     const landed: SettledSnow[] = [];
+    const roofSnow=createRoofSnow();
     const snowSprites = makeSnowSprites();
     const surprises = createFrostSurprises(Boolean(low));
     const festive = surprises.state;
@@ -105,6 +107,8 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
         tractorX = clamp(tractorX / previous * laneW, startX(), stopX());
         idleOrigin = clamp(idleOrigin / previous * laneW, startX(), stopX());
         reverseTarget=clamp(reverseTarget/previous*laneW,startX(),stopX());
+        frontier=clamp(frontier/previous*laneW,startX(),stopX());
+        for(const clump of roofSnow.clumps)clump.x*=laneW/previous;
         for (const flake of flakes) flake.x *= laneW / previous;
       }
       step = laneW / Math.max(1, snow.length - 1);
@@ -123,14 +127,16 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       const nextW = Math.round(el.clientWidth), nextH = Math.round(el.clientHeight);
       if (!nextW || !nextH) return;
       if (fullW === nextW && h === nextH) {syncLane(); return;}
-      const oldSnow = snow, oldProfile = driftProfile, oldLane = laneW;
+      const oldSnow = snow, oldProfile = driftProfile, oldLane = laneW, oldGround=ground;
       fullW = nextW; h = nextH; const mobile = fullW < 560;
       const ratio = Math.min(window.devicePixelRatio || 1, low ? 1.5 : 2);
       surface.width = Math.round(fullW * ratio); surface.height = Math.round(h * ratio);
       ctx!.setTransform(ratio, 0, 0, ratio, 0, 0); ctx!.imageSmoothingEnabled = true; ctx!.imageSmoothingQuality = 'high';
       ground = h - 2;
-      tractorW = mobile ? 16 : 20; tractorH = tractorW * tractor[0].height / tractor[0].width;
-      treeH = mobile ? 11 : 14; giftW = mobile ? 13 : 16; giftH = giftW * gifts.height / gifts.width;
+      const tractorAspect=tractor[0].height/tractor[0].width;
+      tractorW=Math.min(mobile?21:27,ground*.49/tractorAspect);tractorH=tractorW*tractorAspect;
+      treeH=Math.min(ground*.37,mobile?13:16);giftW=mobile?15:18;giftH=giftW*gifts.height/gifts.width;
+      if(oldGround)for(const clump of roofSnow.clumps)clump.y+=ground-oldGround;
       snow = resampleMass(oldSnow,Math.ceil(fullW / 5)+1);
       driftProfile = new Float32Array(snow.length);
       const initialStep=Math.max(80,fullW-2*clamp(Number(bar.dataset.frostInset||0),0,fullW*.27))/Math.max(1,snow.length-1);
@@ -147,7 +153,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
         snow[i] = Math.max(0, driftProfile[i] * 1.8 - .12 + random(-.13, .13))*initialStep;
       }
       laneW = oldLane; inset = -1; syncLane();
-      if (!oldLane) tractorX = startX();
+      if (!oldLane) {tractorX=startX();frontier=startX();}
       snowGradient = ctx!.createLinearGradient(0, ground - 7, 0, ground + 1);
       snowGradient.addColorStop(0, 'rgba(255,253,247,.98)'); snowGradient.addColorStop(.58, 'rgba(237,243,248,.93)'); snowGradient.addColorStop(1, 'rgba(163,185,201,.68)');
       paint(0);
@@ -185,11 +191,12 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     }
     function beginDump() {
       phase = 'dump'; elapsed = 0; velocity = 0; spillRemainder = 0;
-      dumpDuration = random(3.4, 4.5); dumpMass = heap;
+      dumpDuration = random(2.4, 3.1); dumpMass = heap;
       dumpUnit = Math.max(.8, heap / Math.min(spillCap, Math.max(12, Math.round(heap / 7))));
       resetIdle();
       const rect = el.getBoundingClientRect();
       lastDumpX=tractorX;reverseTarget=reverseTargetAfterDump(tractorX,startX(),stopX(),tractorW);
+      if(tractorX>=stopX()-.25)frontier=startX();
       spillOriginX = rect.left + inset + tractorX + tractorW*.47;
       spillOriginY = rect.top + ground - tractorH*.32;
     }
@@ -242,11 +249,17 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
         flakes.push({ x:random(3,laneW-3),y:-3,vx:random(-4,4),vy:random(11,25),
           r:random(.45,1.05),ttl:8,angle:random(0,Math.PI),spin:random(-.75,.75),style,alpha:random(.36,.78),seed:random(0,Math.PI*2)});
       }
+      const roofBefore=tractorRoof(tractorX,tractorW,tractorH,ground,laneW);
       for (let i = flakes.length - 1; i >= 0; i--) {
         const p = flakes[i];
+        const previousY=p.y;
         p.vx += (Math.sin(p.y*.16+p.seed)*5 + gust-p.vx*.65)*dt;
         p.x += p.vx*dt; p.y += p.vy*dt; p.angle+=p.spin*dt; p.ttl-=dt;
         const cell=clamp(Math.round(p.x / step),0,snow.length-1);
+        const roofY=roofBefore.top-roofSnowDepth(roofSnow.mass,roofBefore.right-roofBefore.left);
+        if(previousY<=roofY&&p.y>=roofY&&p.x>=roofBefore.left&&p.x<=roofBefore.right){
+          const mass=p.r*.28*step;depositRoof(roofSnow,mass);fallenMass+=mass;flakes.splice(i,1);continue;
+        }
         const edge=ground-Math.max(.4,visibleDepth(cell)-.25);
         if(p.y>=edge || p.x<2 || p.x>laneW-2 || p.ttl<=0){
           if(p.y>=edge && p.x>=2 && p.x<=laneW-2){
@@ -257,12 +270,12 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
         }
       }
       if (phase === 'park' && elapsed > parkDuration && idleAction !== 'nudge') { phase = 'clear'; elapsed = 0; resetIdle(); }
-      const before = tractorX, mobile = fullW < 560;
+      const before=tractorX, previousVelocity=velocity, mobile=fullW<560;
       if (phase === 'clear') {
         // The bucket has physically fixed capacity, independent of the lane length.
         // Read the braking horizon ahead so full-capacity stops are gradual even mid-lane.
-        const sweep=advancePlough(snow,step,tractorX,velocity,heap,tractorW,stopX(),dt,mobile);
-        tractorX=sweep.x;velocity=sweep.velocity;heap=sweep.heap;
+        const sweep=advancePlough(snow,step,tractorX,velocity,heap,tractorW,stopX(),dt,mobile,frontier);
+        tractorX=sweep.x;velocity=sweep.velocity;heap=sweep.heap;frontier=Math.max(frontier,tractorX);
         powderTime += dt;
         if (heap > 18 && powderTime > .18 && powder.length < 9) {
           powderTime = 0; powder.push({x: tractorX + tractorW * .47, y: ground - 2, vx: 8 + Math.random() * 8, vy: -8 - Math.random() * 8, r: .65, ttl: .4, spin: 0, angle: 0});
@@ -271,7 +284,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
         else if(sweep.edge){
           // Carry partial loads back to the starting point; only full equipment
           // triggers an unload, even if that takes multiple passes on a short rail.
-          tractorX=stopX();velocity=0;phase='reverse';reverseTarget=startX();elapsed=0;resetIdle();
+          tractorX=stopX();velocity=0;phase='reverse';reverseTarget=startX();frontier=startX();elapsed=0;resetIdle();
         }
       } else if (phase === 'dump') {
         const released = releaseBucket(heap,dumpMass,dumpDuration,dt);
@@ -280,13 +293,17 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       } else if (phase === 'watch') {
         idle(dt);
         // Once empty, the plough can reverse while released powder continues falling.
-        if (elapsed > 1.8 && idleAction !== 'nudge') { phase = 'reverse'; elapsed = 0; resetIdle(); }
+        if (elapsed > 1.0 && idleAction !== 'nudge') { phase = 'reverse'; elapsed = 0; resetIdle(); }
       } else if (phase === 'reverse') {
         // A real plough backs up in reverse gear. No snapping, mirroring or turning on a narrow rail.
         const reverse=advanceReverse(tractorX,velocity,reverseTarget,dt,mobile);
         tractorX=reverse.x;velocity=reverse.velocity;
-        if(reverse.done){phase='park';elapsed=0;parkDuration=random(2.1,4);resetIdle();}
+        if(reverse.done){phase='park';elapsed=0;parkDuration=frontier>startX()+1?random(.7,1.25):random(1.8,3);resetIdle();}
       } else idle(dt);
+      const roof=tractorRoof(tractorX,tractorW,tractorH,ground,laneW);
+      fallenMass+=stepRoof(roofSnow,roof,dt,velocity,previousVelocity,Boolean(low),Math.random,(x,mass)=>{
+        const cell=clamp(Math.round(x/step),0,snow.length-1);snow[cell]+=mass;
+      });
       distance += tractorX - before; // signed wheel rotation; reverses with the gear
       for (let i = steam.length - 1; i >= 0; i--) {
         const p = steam[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.r += .65 * dt; p.ttl -= dt;
@@ -422,7 +439,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       ctx!.restore();ctx!.globalAlpha=1;
     }
     function childScene(mobile: boolean) {
-      const height=mobile?14:18, width=children ? height*(children.width/4)/(children.height/6) : 0;
+      const height=Math.min(ground*.44,mobile?16:20), width=children ? height*(children.width/4)/(children.height/6) : 0;
       return { x:laneW*(mobile?.49:.63), width, height, base:ground-1.05 };
     }
     function miniPresent(x: number, y: number, size: number, color: string, alpha: number) {
@@ -437,7 +454,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     }
     function paintSurprise(still: boolean, mobile: boolean, giftX: number, scene: ReturnType<typeof childScene>, visit: ReturnType<typeof santaGiftPhase> | undefined) {
       // Keep the magic in the lower rim, behind links; never add a new full-page effect.
-      const height = Math.min(ground - 3, mobile ? 16 : 21);
+      const height = Math.min(ground*.49, mobile ? 18 : 23);
       if (height < 8) return;
       if (still) { santaScene(laneW*.36,ground,height,1,1); if(isNewYearFrostActive()){ctx!.save();ctx!.font='700 9px ui-monospace, monospace';ctx!.fillStyle='#ffe2a3';ctx!.textAlign='center';ctx!.fillText('2027',laneW*.52,ground-3);ctx!.restore();} return; }
       if (!festive.kind) return;
@@ -527,7 +544,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       const lift=hoverLift+(!still&&festive.kind==='gift'?Math.sin(Math.PI*festive.progress)*2.8:0);
       shape(gifts,giftX,ground-lift,giftW,giftH);
       const scene=childScene(mobile);
-      const santaH=Math.min(ground-3,mobile?16:21);
+      const santaH=Math.min(ground*.49,mobile?18:23);
       const visit=!still&&festive.kind==='santa'&&santa&&children&&santaH>=8
         ? santaGiftPhase(festive.age,festive.progress,laneW,santaH*(santa.width/3)/santa.height,scene.x,scene.width,festive.direction) : undefined;
       // Both children work on the rear edge of the same snowy rim. The
@@ -565,6 +582,27 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       const frameIndex=((wheelPhase%tractor.length)+tractor.length)%tractor.length;
       // All four orthographic frames share a common ground contact; no vertical bob or tilt.
       shape(tractor[frameIndex],tractorX,ground+.15,tractorW,tractorH);
+      const roof=tractorRoof(tractorX,tractorW,tractorH,ground,laneW),rw=roof.right-roof.left;
+      const roofDepth=roofSnowDepth(roofSnow.mass,rw);
+      if(roofDepth>.12){
+        // The plate sits directly underneath the red hat: snow piles at both
+        // shoulders and has shallow uneven lobes rather than a white rectangle.
+        const a=roof.left,b=roof.right,y=roof.top,d=roofDepth;
+        ctx!.save();ctx!.fillStyle='#c3d6e8';ctx!.beginPath();ctx!.moveTo(a,y+.35);
+        ctx!.quadraticCurveTo(a+.8,y-d*.8,a+rw*.22,y-d*.83);
+        ctx!.quadraticCurveTo(a+rw*.42,y-d*.16,a+rw*.55,y-d*.3);
+        ctx!.quadraticCurveTo(a+rw*.75,y-d*1.06,b-.4,y-d*.57);
+        ctx!.quadraticCurveTo(b+.2,y-d*.1,b,y+.45);ctx!.closePath();ctx!.fill();
+        ctx!.fillStyle='#f7fbff';ctx!.beginPath();ctx!.moveTo(a+.2,y);
+        ctx!.quadraticCurveTo(a+.7,y-d*.88,a+rw*.22,y-d*.92);
+        ctx!.quadraticCurveTo(a+rw*.42,y-d*.24,a+rw*.55,y-d*.38);
+        ctx!.quadraticCurveTo(a+rw*.74,y-d*1.15,b-.45,y-d*.68);
+        ctx!.quadraticCurveTo(b,y-d*.26,b-.2,y);ctx!.closePath();ctx!.fill();ctx!.restore();
+      }
+      if(!still)for(const p of roofSnow.clumps){
+        const size=p.r*2.25;ctx!.save();ctx!.translate(p.x,p.y);ctx!.rotate(p.angle);
+        ctx!.drawImage(snowSprites[1],-size/2,-size/2,size,size);ctx!.restore();
+      }
       if (!still && idleAction === 'lights' && (phase === 'park' || phase === 'watch')) {
         const blink = Math.max(0, Math.sin(idleTime * Math.PI * 2.1)) ** 2;
         const x = tractorX + tractorW * .24, y = ground - tractorH * .46;
@@ -586,7 +624,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       for(const p of powder){ctx!.globalAlpha=Math.min(1,p.ttl*3);ctx!.beginPath();ctx!.arc(p.x,p.y,p.r,0,Math.PI*2);ctx!.fill();}
       ctx!.globalAlpha=1;ctx!.restore();
       if(time-lastStats>250||el.dataset.phase!==phase){
-        lastStats=time;el.dataset.phase=phase;el.dataset.dropped=String(dropped);el.dataset.snow=String(Math.round(snow.reduce((a,b)=>a+b,0)));el.dataset.capacity=String(Math.round(ploughCapacity(tractorW)));el.dataset.fallenMass=String(Math.round(fallenMass));el.dataset.dumpedMass=String(Math.round(dumpedMass));el.dataset.dumpX=String(Math.round(lastDumpX));el.dataset.reverseTarget=String(Math.round(reverseTarget));
+        lastStats=time;el.dataset.phase=phase;el.dataset.dropped=String(dropped);el.dataset.snow=String(Math.round(snow.reduce((a,b)=>a+b,0)));el.dataset.capacity=String(Math.round(ploughCapacity(tractorW)));el.dataset.fallenMass=String(Math.round(fallenMass));el.dataset.dumpedMass=String(Math.round(dumpedMass));el.dataset.dumpX=String(Math.round(lastDumpX));el.dataset.reverseTarget=String(Math.round(reverseTarget));el.dataset.frontier=String(Math.round(frontier));el.dataset.roofMass=String(roofSnow.mass.toFixed(2));el.dataset.roofClumps=String(roofSnow.clumps.length);el.dataset.roofShed=String(roofSnow.shed.toFixed(2));el.dataset.roofLanded=String(roofSnow.landed.toFixed(2));
         el.dataset.speed=String(Math.round(velocity*10)/10);el.dataset.payload=String(Math.round(heap));el.dataset.lane=String(Math.round(laneW));el.dataset.spillDepth=String(Math.round(deepest));el.dataset.tractorX=String(Math.round(tractorX*10)/10);el.dataset.idle=idleAction;el.dataset.idleCount=String(idleCount);el.dataset.airborne=String(spill.length);el.dataset.landed=String(landed.length);el.dataset.landedTotal=String(landedTotal);el.dataset.melted=String(meltedTotal);el.dataset.childrenFrame=String(childrenFrame);el.dataset.navFlakes=String(flakes.length);el.dataset.rimLanded=String(rimLanded);el.dataset.surprise=festive.kind??'sleep';el.dataset.surpriseCount=String(festive.count);el.dataset.santaReady=String(Boolean(santa));el.dataset.santaVisit=visit?(visit.stopped?'giving':visit.dwell===1?'departing':'arriving'):'none';el.dataset.santaGifts=String(visit?Number(visit.first===1)+Number(visit.second===1):0);
       }
     }
