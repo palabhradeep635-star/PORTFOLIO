@@ -25,7 +25,7 @@ export const CAREER_TIMELINE_MILESTONES: CareerTimelineMilestone[] = [
     dateLabel: '2023 · Secondary',
     title: 'Class X — 89.14%',
     meta: `${EDUCATION[2].institution} · ${EDUCATION[2].location}`,
-    summary: 'Secondary education at Vivkananda Siksha Niketan High School.'
+    summary: 'Secondary education at Vivekananda Siksha Niketan High School.'
   },
   {
     id: '2025-class-xii',
@@ -51,9 +51,9 @@ export const CAREER_TIMELINE_MILESTONES: CareerTimelineMilestone[] = [
   {
     id: '2026-zevrae-lead',
     dateLabel: 'Early 2026 · Operations',
-    title: 'Team Zevrae · B2B Lead',
-    meta: '5,000+ T-Shirts Sold · B2C → B2B Pivot',
-    summary: 'Led the B2C-to-B2B shift across client outreach and bulk fulfillment.'
+    title: 'Team Zevrae · B2B Outreach',
+    meta: 'About 5,000 T-shirts sold by team · B2C → B2B',
+    summary: 'Transitioned from B2C to B2B, coordinating team outreach and bulk apparel orders.'
   },
   {
     id: '2026-ai-patent',
@@ -520,13 +520,13 @@ export const HorizontalCareerTimeline: React.FC = () => {
       <div className="mt-10 pt-8 border-t border-[#2e2a24] grid grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
         <div>
           <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#f3eee5]">
-            <AnimatedMilestoneCounter target={5000} suffix="+" trigger={countersActive} />
+            <AnimatedMilestoneCounter target={5000} trigger={countersActive} />
           </div>
           <div className="text-sm font-semibold text-[#f3eee5] mt-1">
-            Team Zevrae · B2B Lead
+            Team Zevrae · B2B Outreach
           </div>
           <div className="text-xs text-[#9e978b] mt-0.5">
-            Units sold · B2C → B2B pivot
+            Approx. T-shirts sold by team
           </div>
         </div>
 
@@ -579,7 +579,7 @@ export const HorizontalCareerTimeline: React.FC = () => {
             Class XII / Class X
           </div>
           <div className="text-xs text-[#9e978b] mt-0.5">
-            Vivkananda Siksha Niketan · WB
+            Vivekananda Siksha Niketan · WB
           </div>
         </div>
       </div>

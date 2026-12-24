@@ -420,14 +420,14 @@ const JOURNEY_MILESTONES: JourneyMilestone[] = [
     period: 'Higher Secondary · Class XII & Entrance Merit',
     title: 'Higher Secondary Science & 97.927 Entrance Percentile',
     meta: `${EDUCATION[1].institution} · ${EDUCATION[1].location} · ${EDUCATION[1].metricValue} Score`,
-    description: `${ACADEMIC_CREDENTIALS.entranceExam} Completed Class XII Science in Physics, Chemistry, and Mathematics at Vivkananda Siksha Niketan High School.`
+    description: `${ACADEMIC_CREDENTIALS.entranceExam} Completed Class XII Science in Physics, Chemistry, and Mathematics at Vivekananda Siksha Niketan High School.`
   },
   {
     period: 'Secondary Education · Class X',
     title: 'Secondary School Foundation',
     meta: `${EDUCATION[2].institution} · ${EDUCATION[2].location} · ${EDUCATION[2].metricValue} Score`,
     description:
-      'Graduated Class X with 89.14% at Vivkananda Siksha Niketan High School, building core foundations in mathematics and physical sciences.'
+      'Graduated Class X with 89.14% at Vivekananda Siksha Niketan High School, building core foundations in mathematics and physical sciences.'
   }
 ];
 
@@ -1540,9 +1540,10 @@ export default function App() {
                 </p>
 
                 <p>
-                  Led <span className="narrative-highlight-word">Team Zevrae</span> through its
-                  B2C-to-B2B apparel pivot (5,000+ units fulfilled), maintain a C++17 DSA archive,
-                  and hold 20 verified certificates.
+                  I coordinate B2B client outreach and bulk apparel orders at{' '}
+                  <span className="narrative-highlight-word">Team Zevrae</span>. Our team has sold
+                  around 5,000 T-shirts. I also maintain a C++17 DSA archive and hold
+                  20 verified certificates.
                 </p>
 
                 {/* Consolidated Availability, Focus & Core Tracks */}
