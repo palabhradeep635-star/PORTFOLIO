@@ -5,8 +5,11 @@ import './winter-frost.css';
 import { createFrostSurprises } from './frostSurprises';
 import { isNewYearFrostActive, newYearPhase } from './newYearFrost';
 import { santaGiftPhase } from './santaGiftPhase';
-import { accumulateSnow, advancePlough, advanceReverse, ploughCapacity, releaseBucket, resampleMass, reverseTargetAfterDump, snowRenderDepth } from './frostSnowMass';
+import { childrenBuilt, childrenPose, CHILDREN_ATLAS_COLUMNS, CHILDREN_ATLAS_ROWS, CHILDREN_BUILD_SECONDS, CHILDREN_FPS, CHILDREN_WAVE_FRAMES } from './frostChildrenTimeline';
+import { accumulateSnow, advancePlough, advanceReverse, ploughCapacity, resampleMass, reverseTargetAfterDump, snowRenderDepth } from './frostSnowMass';
 import { createRoofSnow, depositRoof, roofSnowDepth, stepRoof, tractorRoof } from './frostRoofSnow';
+import { TRACTOR_DUMP_ATLAS as dumpAtlas } from './tractorDumpAtlas';
+import { mechanicalRelease, tractorDumpMotion } from './tractorDumpMotion';
 
 const prefix = '/frost/';
 type Particle = { x: number; y: number; vx: number; vy: number; r: number; ttl: number; spin: number; angle: number };
@@ -71,7 +74,12 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     let disposed = false, ready = false, visible = false, raf = 0, last = 0, lastScroll = -Infinity;
     let fullW = 0, laneW = 0, inset = 0, h = 0, ground = 0, step = 5, snow = new Float64Array(0), driftProfile = new Float32Array(0);
     let tractor: HTMLImageElement[] = [], tree: HTMLImageElement, gifts: HTMLImageElement, children: HTMLImageElement | undefined, santa: HTMLImageElement | undefined;
+    let dumpSprite: HTMLImageElement | undefined;
+    const dumpBlend=document.createElement('canvas');
+    dumpBlend.width=dumpAtlas.cellWidth;dumpBlend.height=dumpAtlas.cellHeight;
+    const blendCtx=dumpBlend.getContext('2d',{alpha:true});
     let childrenTime=0, childrenFrame=0, rimLanded=0;
+    let childrenWaveStart=CHILDREN_BUILD_SECONDS,santaWaveLatched=false;
     let tractorX = 0, tractorW = 0, tractorH = 0, treeH = 0, giftW = 0, giftH = 0;
     let velocity = 0, phase: 'park' | 'clear' | 'dump' | 'watch' | 'reverse' = 'park';
     type IdleAction = 'rest' | 'lights' | 'steam' | 'nudge';
@@ -82,7 +90,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     let snowGradient: CanvasGradient, viewportW = 0, viewportH = 0, fxDirty = false;
     let spillSizeDirty = true;
     let previousBounds: [number,number,number,number] | null = null;
-    let spillRemainder = 0, spillOriginX = 0, spillOriginY = 0, deepest = 0;
+    let spillRemainder=0,spillOriginX=0,spillOriginY=0,deepest=0,dumpRectLeft=0,dumpRectTop=0;
     const powder: Particle[] = [], flakes: NavFlake[] = [], spill: SnowParticle[] = [], steam: Particle[] = [];
     const landed: SettledSnow[] = [];
     const roofSnow=createRoofSnow();
@@ -122,6 +130,37 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       ctx!.save(); ctx!.translate(x, y); if (angle) ctx!.rotate(angle);
       ctx!.drawImage(image, -width / 2, -height, width, height); ctx!.restore();
     }
+    const dumpMotion=()=>tractorDumpMotion(phase==='dump'?elapsed/dumpDuration:0);
+    function projectedAttachment(name:'front'|'roofLeft'|'roofRight',frame:number){
+      const a=Math.floor(clamp(frame,0,dumpAtlas.frames-1)),b=Math.min(a+1,dumpAtlas.frames-1),t=frame-a;
+      const from=dumpAtlas.poses[a][name],to=dumpAtlas.poses[b][name];
+      return {x:tractorX+(from[0]+(to[0]-from[0])*t)*tractorW,
+        y:ground+.15+(from[1]+(to[1]-from[1])*t)*tractorH};
+    }
+    function currentRoof(){
+      if(phase!=='dump'||!dumpSprite)return tractorRoof(tractorX,tractorW,tractorH,ground,laneW);
+      const f=dumpMotion().frame,a=projectedAttachment('roofLeft',f),b=projectedAttachment('roofRight',f);
+      return {left:Math.min(a.x,b.x),right:Math.max(a.x,b.x),top:(a.y+b.y)*.5,ground,lane:laneW};
+    }
+    function drawDumpSprite(frame:number){
+      if(!dumpSprite)return false;
+      const a=Math.floor(clamp(frame,0,dumpAtlas.frames-1)),b=Math.min(a+1,dumpAtlas.frames-1),f=frame-a;
+      const w=dumpAtlas.cellWidth,h=dumpAtlas.cellHeight,cols=dumpAtlas.columns;
+      const dx=tractorX+dumpAtlas.xOffset*tractorW,dy=ground+.15+dumpAtlas.yOffset*tractorH;
+      const dw=dumpAtlas.widthFactor*tractorW,dh=dumpAtlas.heightFactor*tractorH;
+      if(!blendCtx||f<.02||f>.98||a===b){
+        const index=f>.98?b:a;ctx!.drawImage(dumpSprite,(index%cols)*w,Math.floor(index/cols)*h,w,h,dx,dy,dw,dh);
+      }else{
+        // A tiny preallocated blend buffer interpolates the true 3D samples
+        // in premultiplied alpha, without ghosts or dimming the opaque cabin.
+        blendCtx.clearRect(0,0,w,h);blendCtx.globalCompositeOperation='source-over';blendCtx.globalAlpha=1-f;
+        blendCtx.drawImage(dumpSprite,(a%cols)*w,Math.floor(a/cols)*h,w,h,0,0,w,h);
+        blendCtx.globalCompositeOperation='lighter';blendCtx.globalAlpha=f;
+        blendCtx.drawImage(dumpSprite,(b%cols)*w,Math.floor(b/cols)*h,w,h,0,0,w,h);
+        blendCtx.globalAlpha=1;blendCtx.globalCompositeOperation='source-over';ctx!.drawImage(dumpBlend,dx,dy,dw,dh);
+      }
+      return true;
+    }
     function measure() {
       if (disposed || !ready) return;
       const nextW = Math.round(el.clientWidth), nextH = Math.round(el.clientHeight);
@@ -134,8 +173,8 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       ctx!.setTransform(ratio, 0, 0, ratio, 0, 0); ctx!.imageSmoothingEnabled = true; ctx!.imageSmoothingQuality = 'high';
       ground = h - 2;
       const tractorAspect=tractor[0].height/tractor[0].width;
-      tractorW=Math.min(mobile?21:27,ground*.49/tractorAspect);tractorH=tractorW*tractorAspect;
-      treeH=Math.min(ground*.37,mobile?13:16);giftW=mobile?15:18;giftH=giftW*gifts.height/gifts.width;
+      tractorW=Math.min(mobile?31:40,ground*.68/tractorAspect);tractorH=tractorW*tractorAspect;
+      treeH=Math.min(ground*.44,mobile?16:20);giftW=mobile?18:22;giftH=giftW*gifts.height/gifts.width;
       if(oldGround)for(const clump of roofSnow.clumps)clump.y+=ground-oldGround;
       snow = resampleMass(oldSnow,Math.ceil(fullW / 5)+1);
       driftProfile = new Float32Array(snow.length);
@@ -183,7 +222,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
         const style = Math.random() < .21 ? 3 + Math.floor(Math.random() * 2) : Math.floor(Math.random() * 3);
         const r = style >= 3 ? random(1.4, 2.75) : random(.6, 2.4);
         spill.push({ x: spillOriginX + random(-4, 4), y: spillOriginY + random(-3, 1),
-          vx: random(.2, 1.12) * (spillOriginX > viewportW-65 ? -1 : 1) * (low ? 35 : 50), vy: random(-27, -7),
+          vx: random(-.52,.52)*(low?38:48),vy:random(-5,18),
           r, ttl: 30, spin: random(-.8, .8), angle: Math.random() * Math.PI,
           style, alpha: random(.48, .95), seed: random(0, Math.PI * 2), floorInset: random(5, 15) });
       }
@@ -191,14 +230,14 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     }
     function beginDump() {
       phase = 'dump'; elapsed = 0; velocity = 0; spillRemainder = 0;
-      dumpDuration = random(2.4, 3.1); dumpMass = heap;
+      dumpDuration=random(3.9,4.4); dumpMass = heap;
       dumpUnit = Math.max(.8, heap / Math.min(spillCap, Math.max(12, Math.round(heap / 7))));
       resetIdle();
       const rect = el.getBoundingClientRect();
       lastDumpX=tractorX;reverseTarget=reverseTargetAfterDump(tractorX,startX(),stopX(),tractorW);
       if(tractorX>=stopX()-.25)frontier=startX();
-      spillOriginX = rect.left + inset + tractorX + tractorW*.47;
-      spillOriginY = rect.top + ground - tractorH*.32;
+      dumpRectLeft=rect.left;dumpRectTop=rect.top;
+      spillOriginX=dumpRectLeft+inset+tractorX+tractorW*.47;spillOriginY=dumpRectTop+ground-tractorH*.15;
     }
     function resetIdle() {
       idleAction = 'rest'; idleTime = 0; idleDuration = random(.5, 1.35); idleOrigin = tractorX; idleTravel = 0; steamTime = 0;
@@ -235,10 +274,10 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     }
     function simulate(dt: number) {
       elapsed += dt;
-      surprises.advance(dt, laneW, Boolean(santa && children), isNewYearFrostActive());
+      surprises.advance(dt, laneW, Boolean(santa && children && childrenBuilt(childrenTime)), isNewYearFrostActive());
       const gust = festive.kind === 'flurry' ? Math.sin(Math.PI * festive.progress) * festive.direction * (low ? 9 : 16) : 0;
       fallenMass+=accumulateSnow(snow,driftProfile,step,dt);
-      childrenTime += dt;
+      if(children)childrenTime += dt;
       // Sparse snowfall across the whole glass capsule, behind all links.
       // Distinct depths/speeds, gentle turbulence and soft ice sprites.
       flakeTime += dt;
@@ -249,7 +288,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
         flakes.push({ x:random(3,laneW-3),y:-3,vx:random(-4,4),vy:random(11,25),
           r:random(.45,1.05),ttl:8,angle:random(0,Math.PI),spin:random(-.75,.75),style,alpha:random(.36,.78),seed:random(0,Math.PI*2)});
       }
-      const roofBefore=tractorRoof(tractorX,tractorW,tractorH,ground,laneW);
+      const roofBefore=currentRoof();
       for (let i = flakes.length - 1; i >= 0; i--) {
         const p = flakes[i];
         const previousY=p.y;
@@ -287,9 +326,17 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
           tractorX=stopX();velocity=0;phase='reverse';reverseTarget=startX();frontier=startX();elapsed=0;resetIdle();
         }
       } else if (phase === 'dump') {
-        const released = releaseBucket(heap,dumpMass,dumpDuration,dt);
-        heap -= released; if (released > 0) {dumpedMass+=released;spillSnow(released);}
-        if (elapsed >= dumpDuration && heap < .001) { dumpedMass+=heap;heap = 0; phase = 'watch'; elapsed = 0; resetIdle(); }
+        const motion=dumpMotion();
+        const released=mechanicalRelease(heap,dumpMass,elapsed/dumpDuration);
+        heap-=released;
+        if(released>0){
+          const lip=dumpSprite?projectedAttachment('front',motion.frame):{x:tractorX+tractorW*.47,y:ground-tractorH*.15};
+          spillOriginX=dumpRectLeft+inset+lip.x;spillOriginY=dumpRectTop+lip.y;
+          dumpedMass+=released;spillSnow(released);
+        }
+        // Return the empty blade and chassis all the way to their forward pose.
+        // Snow starts falling only after the blade has begun its downward pivot.
+        if(elapsed>=dumpDuration&&heap<.001){dumpedMass+=heap;heap=0;phase='watch';elapsed=0;resetIdle();}
       } else if (phase === 'watch') {
         idle(dt);
         // Once empty, the plough can reverse while released powder continues falling.
@@ -300,7 +347,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
         tractorX=reverse.x;velocity=reverse.velocity;
         if(reverse.done){phase='park';elapsed=0;parkDuration=frontier>startX()+1?random(.7,1.25):random(1.8,3);resetIdle();}
       } else idle(dt);
-      const roof=tractorRoof(tractorX,tractorW,tractorH,ground,laneW);
+      const roof=currentRoof();
       fallenMass+=stepRoof(roofSnow,roof,dt,velocity,previousVelocity,Boolean(low),Math.random,(x,mass)=>{
         const cell=clamp(Math.round(x/step),0,snow.length-1);snow[cell]+=mass;
       });
@@ -439,7 +486,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       ctx!.restore();ctx!.globalAlpha=1;
     }
     function childScene(mobile: boolean) {
-      const height=Math.min(ground*.44,mobile?16:20), width=children ? height*(children.width/4)/(children.height/6) : 0;
+      const height=Math.min(ground*.61,mobile?21:28), width=children ? height*(children.width/CHILDREN_ATLAS_COLUMNS)/(children.height/CHILDREN_ATLAS_ROWS) : 0;
       return { x:laneW*(mobile?.49:.63), width, height, base:ground-1.05 };
     }
     function miniPresent(x: number, y: number, size: number, color: string, alpha: number) {
@@ -454,7 +501,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     }
     function paintSurprise(still: boolean, mobile: boolean, giftX: number, scene: ReturnType<typeof childScene>, visit: ReturnType<typeof santaGiftPhase> | undefined) {
       // Keep the magic in the lower rim, behind links; never add a new full-page effect.
-      const height = Math.min(ground*.49, mobile ? 18 : 23);
+      const height = Math.min(ground*.68, mobile ? 24 : 30);
       if (height < 8) return;
       if (still) { santaScene(laneW*.36,ground,height,1,1); if(isNewYearFrostActive()){ctx!.save();ctx!.font='700 9px ui-monospace, monospace';ctx!.fillStyle='#ffe2a3';ctx!.textAlign='center';ctx!.fillText('2027',laneW*.52,ground-3);ctx!.restore();} return; }
       if (!festive.kind) return;
@@ -544,45 +591,48 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       const lift=hoverLift+(!still&&festive.kind==='gift'?Math.sin(Math.PI*festive.progress)*2.8:0);
       shape(gifts,giftX,ground-lift,giftW,giftH);
       const scene=childScene(mobile);
-      const santaH=Math.min(ground*.49,mobile?18:23);
+      const santaH=Math.min(ground*.68,mobile?24:30);
       const visit=!still&&festive.kind==='santa'&&santa&&children&&santaH>=8
         ? santaGiftPhase(festive.age,festive.progress,laneW,santaH*(santa.width/3)/santa.height,scene.x,scene.width,festive.direction) : undefined;
       // Both children work on the rear edge of the same snowy rim. The
       // plough passes in front, so neither a child nor the snowman is pushed.
       if(children){
-        const width=children.width/4,height=children.height/6;
+        const width=children.width/CHILDREN_ATLAS_COLUMNS,height=children.height/CHILDREN_ATLAS_ROWS;
         const {height:sceneH,width:sceneW,x:sceneX,base}=scene;
-        // The first 3 short actions build the snowman; then they periodically wave.
-        // With reduced motion the completed tableau is visible immediately.
-        const period=childrenTime;
-        let n=18;
-        if(!still){
-          if(period<2.2)n=Math.min(5,Math.floor(period*3.4));
-          else if(period<4.4)n=6+Math.min(5,Math.floor((period-2.2)*3.4));
-          else if(period<6.6)n=12+Math.min(5,Math.floor((period-4.4)*3.4));
-          else {const wave=(period-6.6)%9; n=wave<1.35?18+Math.min(3,Math.floor(wave*3)):18;}
+        if(!visit?.wave)santaWaveLatched=false;
+        if(!still&&childrenBuilt(childrenTime)){
+          // A present-giving wave starts from the neutral pose and finishes
+          // before any next wave, rather than replacing an arbitrary frame.
+          const age=childrenTime-childrenWaveStart;
+          if(age>=9 || (visit?.wave&&!santaWaveLatched&&age>=CHILDREN_WAVE_FRAMES/CHILDREN_FPS)){
+            childrenWaveStart=childrenTime;
+            if(visit?.wave)santaWaveLatched=true;
+          }else if(visit?.wave&&age<CHILDREN_WAVE_FRAMES/CHILDREN_FPS)santaWaveLatched=true;
         }
-        if(visit?.wave) n=18+Math.min(3,Math.floor(festive.age*5)%4);
+        const n=childrenPose(childrenTime,still,childrenTime-childrenWaveStart);
         childrenFrame=n;
         shadow(sceneX,sceneW*.85);
-        ctx!.drawImage(children,(n%4)*width,Math.floor(n/4)*height,width,height,
+        ctx!.drawImage(children,(n%CHILDREN_ATLAS_COLUMNS)*width,Math.floor(n/CHILDREN_ATLAS_COLUMNS)*height,width,height,
           sceneX-sceneW/2,base-sceneH,sceneW,sceneH);
       }
       paintSurprise(still,mobile,giftX,scene,visit);
-      const front=tractorX+tractorW*.46;
+      const mechanism=phase==='dump'?dumpMotion():null;
+      const lip=mechanism&&dumpSprite?projectedAttachment('front',mechanism.frame):{x:tractorX+tractorW*.46,y:ground};
+      const front=lip.x,base=Math.min(ground,lip.y+1);
       if(heap>2) {
         const filling=Math.min(1,heap/ploughCapacity(tractorW));
-        const height=(mobile?4.2:5.5)*Math.sqrt(filling),length=(mobile?6.8:9.5)*Math.sqrt(filling);
-        ctx!.fillStyle=snowGradient;ctx!.beginPath();ctx!.moveTo(front-1,ground);
-        ctx!.quadraticCurveTo(front+length*.15,ground-height*1.42,front+length*.54,ground-height*.55);
-        ctx!.quadraticCurveTo(front+length*.82,ground-height*.3,Math.min(laneW,front+length),ground);ctx!.closePath();ctx!.fill();
+        const height=(mobile?5.1:7.0)*Math.sqrt(filling),length=(mobile?8.5:12.0)*Math.sqrt(filling)*(1-.55*(mechanism?.yaw??0));
+        ctx!.fillStyle=snowGradient;ctx!.beginPath();ctx!.moveTo(front-1,base);
+        ctx!.quadraticCurveTo(front+length*.15,base-height*1.42,front+length*.54,base-height*.55);
+        ctx!.quadraticCurveTo(front+length*.82,base-height*.3,Math.min(laneW,front+length),base);ctx!.closePath();ctx!.fill();
       }
       shadow(tractorX,tractorW*.85);
       const wheelPhase=Math.floor(distance/Math.max(.45,tractorW*.018));
       const frameIndex=((wheelPhase%tractor.length)+tractor.length)%tractor.length;
-      // All four orthographic frames share a common ground contact; no vertical bob or tilt.
-      shape(tractor[frameIndex],tractorX,ground+.15,tractorW,tractorH);
-      const roof=tractorRoof(tractorX,tractorW,tractorH,ground,laneW),rw=roof.right-roof.left;
+      // Wheels stay grounded in the footage: no CSS rotation or body pitch.
+      if(!mechanism||mechanism.frame<.01||!drawDumpSprite(mechanism.frame))
+        shape(tractor[frameIndex],tractorX,ground+.15,tractorW,tractorH);
+      const roof=currentRoof(),rw=roof.right-roof.left;
       const roofDepth=roofSnowDepth(roofSnow.mass,rw);
       if(roofDepth>.12){
         // The plate sits directly underneath the red hat: snow piles at both
@@ -624,7 +674,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       for(const p of powder){ctx!.globalAlpha=Math.min(1,p.ttl*3);ctx!.beginPath();ctx!.arc(p.x,p.y,p.r,0,Math.PI*2);ctx!.fill();}
       ctx!.globalAlpha=1;ctx!.restore();
       if(time-lastStats>250||el.dataset.phase!==phase){
-        lastStats=time;el.dataset.phase=phase;el.dataset.dropped=String(dropped);el.dataset.snow=String(Math.round(snow.reduce((a,b)=>a+b,0)));el.dataset.capacity=String(Math.round(ploughCapacity(tractorW)));el.dataset.fallenMass=String(Math.round(fallenMass));el.dataset.dumpedMass=String(Math.round(dumpedMass));el.dataset.dumpX=String(Math.round(lastDumpX));el.dataset.reverseTarget=String(Math.round(reverseTarget));el.dataset.frontier=String(Math.round(frontier));el.dataset.roofMass=String(roofSnow.mass.toFixed(2));el.dataset.roofClumps=String(roofSnow.clumps.length);el.dataset.roofShed=String(roofSnow.shed.toFixed(2));el.dataset.roofLanded=String(roofSnow.landed.toFixed(2));
+        lastStats=time;el.dataset.phase=phase;el.dataset.dropped=String(dropped);el.dataset.snow=String(Math.round(snow.reduce((a,b)=>a+b,0)));el.dataset.capacity=String(Math.round(ploughCapacity(tractorW)));el.dataset.fallenMass=String(Math.round(fallenMass));el.dataset.dumpedMass=String(Math.round(dumpedMass));el.dataset.dumpX=String(Math.round(lastDumpX));el.dataset.reverseTarget=String(Math.round(reverseTarget));el.dataset.frontier=String(Math.round(frontier));el.dataset.roofMass=String(roofSnow.mass.toFixed(2));el.dataset.roofClumps=String(roofSnow.clumps.length);el.dataset.roofShed=String(roofSnow.shed.toFixed(2));el.dataset.roofLanded=String(roofSnow.landed.toFixed(2));el.dataset.dumpAtlasReady=String(Boolean(dumpSprite));el.dataset.dumpStage=mechanism?.stage??'forward';el.dataset.dumpYaw=(mechanism?.yaw??0).toFixed(2);el.dataset.dumpTilt=(mechanism?.tip??0).toFixed(2);el.dataset.dumpReleased=(mechanism?.release??0).toFixed(2);el.dataset.tractorWidth=String(Math.round(tractorW));
         el.dataset.speed=String(Math.round(velocity*10)/10);el.dataset.payload=String(Math.round(heap));el.dataset.lane=String(Math.round(laneW));el.dataset.spillDepth=String(Math.round(deepest));el.dataset.tractorX=String(Math.round(tractorX*10)/10);el.dataset.idle=idleAction;el.dataset.idleCount=String(idleCount);el.dataset.airborne=String(spill.length);el.dataset.landed=String(landed.length);el.dataset.landedTotal=String(landedTotal);el.dataset.melted=String(meltedTotal);el.dataset.childrenFrame=String(childrenFrame);el.dataset.navFlakes=String(flakes.length);el.dataset.rimLanded=String(rimLanded);el.dataset.surprise=festive.kind??'sleep';el.dataset.surpriseCount=String(festive.count);el.dataset.santaReady=String(Boolean(santa));el.dataset.santaVisit=visit?(visit.stopped?'giving':visit.dwell===1?'departing':'arriving'):'none';el.dataset.santaGifts=String(visit?Number(visit.first===1)+Number(visit.second===1):0);
       }
     }
@@ -662,8 +712,9 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       if(disposed)return;tractor=images.slice(0,4);tree=images[4];gifts=images[5];ready=true;
       resize.observe(el);mutation.observe(bar,{attributes:true,attributeFilter:['data-nav-hidden','data-frost-inset']});measure();updateVisibility();
     }).catch(()=>{if(!disposed)el.dataset.error='assets';});
+    sprite('tractor-dump-atlas').then(img=>{if(!disposed){dumpSprite=img;if(ready)paint(performance.now());}}).catch(()=>{});
     sprite('santa-sleigh').then(img=>{if(!disposed){santa=img;if(ready){paint(performance.now());}}}).catch(()=>{});
-    sprite('snowman-children').then(img=>{if(!disposed){children=img;if(ready){paint(performance.now());}}}).catch(()=>{});
+    sprite('snowman-children-v3').then(img=>{if(!disposed){children=img;if(ready){paint(performance.now());}}}).catch(()=>{});
     window.addEventListener('scroll',onScroll,{passive:true});document.addEventListener('visibilitychange',updateVisibility);reduce.addEventListener('change',preferences);
     giftButton?.addEventListener('pointerenter',bump);giftButton?.addEventListener('focus',bump);
     return()=>{disposed=true;cancelAnimationFrame(raf);resize.disconnect();mutation.disconnect();window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onViewportResize);document.removeEventListener('visibilitychange',updateVisibility);reduce.removeEventListener('change',preferences);giftButton?.removeEventListener('pointerenter',bump);giftButton?.removeEventListener('focus',bump);el.style.opacity='0';overflow.style.visibility='hidden';};

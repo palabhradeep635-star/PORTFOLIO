@@ -3,6 +3,8 @@ Run: blender -b -t 8 -P scripts/render-frost.py -- /tmp/frost-render
 """
 import bpy, math, random, sys
 from mathutils import Vector
+from bpy_extras.object_utils import world_to_camera_view
+import json
 from pathlib import Path
 from math import sin, cos, pi
 OUT=Path(sys.argv[sys.argv.index('--')+1]); OUT.mkdir(parents=True,exist_ok=True)
@@ -79,6 +81,40 @@ for x,r in [(-.67,.57),(.82,.34)]:
             a=2*pi*i/5;parts.append(ball('Rim bolt',(x+sin(a)*r*.38,oy-.035 if y<0 else oy+.035,z+cos(a)*r*.38),(.032,.025,.032),steel))
         for o in parts:o.parent=parent;o.matrix_parent_inverse=parent.matrix_world.inverted()
         wheels.append((parent,r))
+# Optional unload atlas: same exact model, orthographic camera and light rig.
+# Use separate rigid chassis yaw and real linkage pivot; wheels remain on z=0.
+if '--dump-atlas' in sys.argv:
+    scene=bpy.context.scene
+    bucket=bpy.data.objects.new('Blade hinge',None);bpy.context.collection.objects.link(bucket)
+    bucket.location=(1.65,0,.59);bpy.context.view_layer.update()
+    for o in list(scene.objects):
+        if o.name.startswith(('Plough blade','Rubber cutting edge','Blade bolt')):
+            o.parent=bucket;o.matrix_parent_inverse=bucket.matrix_world.inverted()
+    root=bpy.data.objects.new('Grounded chassis yaw',None);bpy.context.collection.objects.link(root)
+    bpy.context.view_layer.update()
+    for o in list(scene.objects):
+        if o!=root and not o.parent:
+            o.parent=root;o.matrix_parent_inverse=root.matrix_world.inverted()
+    lighting((.30,0,1.28),4.25,(1.15,-10,2.12))
+    scene.render.resolution_x=360;scene.render.resolution_y=360
+    scene.cycles.samples=32;scene.cycles.use_denoising=False
+    poses=[(i/10,0) for i in range(11)]+[(1,i/10) for i in range(1,11)]
+    metadata=[]
+    def point(p):
+        a=world_to_camera_view(scene,scene.camera,p)
+        return [a.x*360,(1-a.y)*360]
+    for i,(yaw,tip) in enumerate(poses):
+        root.rotation_euler.z=-yaw*math.radians(38)
+        bucket.rotation_euler.y=tip*math.radians(43)
+        bpy.context.view_layer.update()
+        metadata.append({
+            'front':point(bucket.matrix_world @ Vector((1.94-1.65,-.38,.18-.59))),
+            'roofLeft':point(root.matrix_world @ Vector((-1.00,-.49,2.11))),
+            'roofRight':point(root.matrix_world @ Vector((.02,-.49,2.11)))
+        })
+        render(f'dump-{i:02d}')
+    (OUT/'dump-projection.json').write_text(json.dumps(metadata))
+    sys.exit(0)
 lighting((.30,0,1.28),4.25,(1.15,-10,2.12))
 for i in range(4):
     for o,r in wheels:o.rotation_euler[1]=i*(2*pi/14)/4*(.57/r)

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { accumulateSnow, advancePlough, advanceReverse, distanceToCapacity, ploughCapacity, releaseBucket, resampleMass, reverseTargetAfterDump, snowRenderDepth, sweepSnow } from '../src/components/frostSnowMass';
+import { mechanicalRelease } from '../src/components/tractorDumpMotion';
+import { accumulateSnow, advancePlough, advanceReverse, distanceToCapacity, ploughCapacity, resampleMass, reverseTargetAfterDump, snowRenderDepth, sweepSnow } from '../src/components/frostSnowMass';
 const sum=(a:Float64Array)=>a.reduce((a,b)=>a+b,0);
 const close=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-5*Math.max(1,Math.abs(a),Math.abs(b)), `${a} != ${b}`);
 
@@ -24,13 +25,13 @@ assert.equal(pickup.x,2);close(deep[2],900-cap);
 // Full-lane progress with the real park, dump, watch, retreat and unswept-frontier logic.
 // Simulate realistic snowfall plus scattered visible flakes and record first edge arrival.
 for (const [lane,initiallyDense,slow] of ([80,180,400,820,1254].flatMap(lane=>[[lane,false,false],[lane,true,false]]) as [number,boolean,boolean][]).concat([[1254,true,true]])){
-  const width=lane<560?21:27, mobile=lane<560, capacity=ploughCapacity(width), start=Math.min(lane*.27,width*1.35+6), end=lane-width*.47-1;
+  const width=lane<560?31:39, mobile=lane<560, capacity=ploughCapacity(width), start=Math.min(lane*.27,width*1.35+6), end=lane-width*.47-1;
   const field = new Float64Array(Math.ceil(lane/5)+1).fill(initiallyDense?35:4);
   const step=lane/(field.length-1), profile=new Float32Array(field.length).fill(.55);
   const initial=sum(field);
   let added=0,dumped=0,heap=0,x=start,v=0,load=0,age=0,dumps=0,reversals=0,mid=0,returnTo=start,frontier=start,furthest=start,firstEdge=-1,seed=23;
   let phase:'park'|'forward'|'dump'|'watch'|'reverse'='park',parkDelay=3.2;
-  const dumpDuration=slow?3.1:2.8,watchDuration=slow?3.6:1.15;
+  const dumpDuration=slow?4.4:4.15,watchDuration=slow?3.6:1.15;
   for(let i=0;i<60*600;i++){
     const dt=1/60;age+=dt;added+=accumulateSnow(field,profile,step,dt);
     if(i%(mobile?12:5)===0){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const deposit=.75;field[seed%field.length]+=deposit;added+=deposit;}
@@ -51,7 +52,7 @@ for (const [lane,initiallyDense,slow] of ([80,180,400,820,1254].flatMap(lane=>[[
         x=end;returnTo=start;frontier=start;phase='reverse';age=0;v=0;
       }
     } else if(phase==='dump'){
-      const released=releaseBucket(heap,load,dumpDuration,dt);heap-=released;dumped+=released;
+      const released=mechanicalRelease(heap,load,age/dumpDuration);heap-=released;dumped+=released;
       if(age>=dumpDuration&&heap<.001){dumped+=heap;heap=0;phase='watch';age=0;v=0;}
     } else if(phase==='watch'){
       if(age>=watchDuration){phase='reverse';age=0;}
