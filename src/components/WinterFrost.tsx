@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { isWrappedCampaignBannerActive, WRAPPED_2026_CONFIG } from '../features/wrapped/2026/wrapped.config';
 import './winter-frost.css';
 import { createFrostSurprises } from './frostSurprises';
+import { isNewYearFrostActive, newYearPhase } from './newYearFrost';
 
 const prefix = '/frost/';
 type Particle = { x: number; y: number; vx: number; vy: number; r: number; ttl: number; spin: number; angle: number };
@@ -220,7 +221,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     }
     function simulate(dt: number) {
       elapsed += dt;
-      surprises.advance(dt, laneW, Boolean(santa));
+      surprises.advance(dt, laneW, Boolean(santa), isNewYearFrostActive());
       const gust = festive.kind === 'flurry' ? Math.sin(Math.PI * festive.progress) * festive.direction * (low ? 9 : 16) : 0;
       const maxDepth = fullW < 560 ? 1.8 : 2.5;
       for (let i = 0; i < snow.length; i++) snow[i] = Math.min(maxDepth * (.22 + .78 * driftProfile[i]), snow[i] + dt * (.025 + .17 * driftProfile[i]));
@@ -375,13 +376,56 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       ctx!.drawImage(santa, frame*fw,0,fw,fh,-width/2,-height,width,height);
       ctx!.restore();
     }
+    function paintNewYear(mobile: boolean) {
+      const p=festive.progress, phase=newYearPhase(p), center=laneW/2;
+      const font=mobile?9:11, base=ground-3.3, letterW=font*.66;
+      // Constrain typography and sparks to a slim lower-rim rail, even as the navbar morphs.
+      ctx!.save();ctx!.beginPath();ctx!.rect(0,Math.max(0,ground-23),laneW,Math.min(ground,23)+1);ctx!.clip();
+      ctx!.font=`700 ${font}px ui-monospace, SFMono-Regular, Consolas, monospace`;
+      ctx!.textAlign='center';ctx!.textBaseline='alphabetic';ctx!.lineWidth=1.25;
+      ctx!.strokeStyle='rgba(29,20,14,.8)';
+      for(let i=0;i<4;i++) {
+        const offset=(i-1.5)*letterW, scatter=phase.oldScatter;
+        const x=center+offset*(1+scatter*.7), y=base+scatter*(6+(i%2)*2);
+        ctx!.globalAlpha=phase.oldAlpha;ctx!.fillStyle='#fff1cf';
+        const digit='2026'[i];ctx!.strokeText(digit,x,y);ctx!.fillText(digit,x,y);
+        festiveSpark(center+offset*(1+phase.oldScatter*1.5),base-font*.65-phase.oldScatter*3,1.6,phase.sparkle*.75,glowColors[i%4]);
+      }
+      ctx!.globalAlpha=phase.newAlpha;ctx!.fillStyle='#ffe2a3';
+      const y=base+phase.newRise*9;
+      ctx!.strokeText('2027',center,y);ctx!.fillText('2027',center,y);ctx!.globalAlpha=1;
+      // A short rocket launch followed by warm gold, rose and teal chrysanthemum bursts.
+      // Use math-only particles, not accumulating objects or an extra animation loop.
+      const positions=low?[.26,.74]:[.22,.73,.42];
+      for(let j=0;j<positions.length;j++){
+        const b=(p-(.46+j*.085))/.36;if(b<0||b>1)continue;
+        const x=clamp(laneW*positions[j],12,laneW-12), y0=ground-(mobile?13:17);
+        if(b<.20){
+          const t=b/.20, yy=ground-1-(ground-1-y0)*t;
+          festiveSpark(x,yy,1.25,Math.min(1,t*3),'#ffe9bc');
+          ctx!.globalAlpha=t*.5;ctx!.strokeStyle='#ffe1a8';ctx!.lineWidth=.7;ctx!.beginPath();ctx!.moveTo(x,yy);ctx!.lineTo(x,Math.min(ground,yy+4));ctx!.stroke();ctx!.globalAlpha=1;
+          continue;
+        }
+        const t=(b-.20)/.80, radius=(mobile?5.6:7.7)*(1-Math.exp(-t*6)), fade=(1-t)**1.25;
+        const rays=low?6:10, color=['#ffe3a2','#ffb9b2','#a9eee0'][j];
+        ctx!.lineWidth=.65;ctx!.strokeStyle=color;ctx!.globalAlpha=fade;
+        for(let i=0;i<rays;i++){
+          const a=i*Math.PI*2/rays+j*.41, dx=Math.cos(a)*radius, dy=Math.sin(a)*radius+t*t*3;
+          ctx!.beginPath();ctx!.moveTo(x+dx*.5,y0+dy*.6);ctx!.lineTo(x+dx,y0+dy);ctx!.stroke();
+          festiveSpark(x+dx,y0+dy,.9,fade*.9,color);ctx!.globalAlpha=fade;
+        }
+        ctx!.globalAlpha=1;
+      }
+      ctx!.restore();ctx!.globalAlpha=1;
+    }
     function paintSurprise(still: boolean, mobile: boolean, giftX: number) {
       // Keep the magic in the lower rim, behind links; never add a new full-page effect.
       const height = Math.min(ground - 3, mobile ? 16 : 21);
       if (height < 8) return;
-      if (still) { santaScene(laneW*.36,ground,height,1,1); return; }
+      if (still) { santaScene(laneW*.36,ground,height,1,1); if(isNewYearFrostActive()){ctx!.save();ctx!.font='700 9px ui-monospace, monospace';ctx!.fillStyle='#ffe2a3';ctx!.textAlign='center';ctx!.fillText('2027',laneW*.52,ground-3);ctx!.restore();} return; }
       if (!festive.kind) return;
       const p = festive.progress, envelope = Math.sin(Math.PI*p), dir = festive.direction;
+      if (festive.kind === 'newyear') { paintNewYear(mobile); return; }
       if (festive.kind === 'santa' && santa) {
         const spriteW = height * (santa.width / 3) / santa.height;
         const travel = -spriteW/2 + (laneW+spriteW)*p;

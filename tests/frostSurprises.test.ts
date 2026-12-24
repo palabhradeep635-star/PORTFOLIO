@@ -30,3 +30,19 @@ for(let i=0;i<400;i++)paused.advance(1/60,390,true);assert.equal(paused.state.ki
 const oldAge=paused.state.age;paused.advance(0,390,true);assert.equal(paused.state.age,oldAge);
 paused.reset();assert.equal(paused.state.kind,null);assert.equal(paused.state.progress,0);
 console.log(`Frost scheduler verified: ${normal.seen.length} desktop and ${low.seen.length} low-tier events; all four variants, no back-to-back repeats, bounded gaps/hidden catch-up.`);
+
+const ny=createFrostSurprises(false,rng(42));
+let nyCount=0;const events:FrostSurprise[]=[];let prior:FrostSurprise|null=null;
+for(let i=0;i<240*60;i++){
+ const active=i>=15*60&&i<180*60;
+ ny.advance(1/60,400,true,active);
+ if(!active)assert.notEqual(ny.state.kind,'newyear');
+ if(ny.state.kind!==prior){prior=ny.state.kind;if(prior){events.push(prior);if(prior==='newyear')nyCount++;}}
+}
+assert.ok(nyCount>=2);assert.ok(events.every((v,i)=>i===0||v!==events[i-1]));
+const freshNY=createFrostSurprises(true,()=>.5);
+for(let i=0;i<20;i++)freshNY.advance(1/60,320,true,true);
+assert.equal(freshNY.state.kind,'newyear');
+// End immediately and stop scheduling fireworks at the campaign gate.
+freshNY.advance(1/60,320,true,false);assert.equal(freshNY.state.kind,null);
+console.log(`New Year scheduler verified: ${nyCount} seasonal celebrations, no fireworks before or after the gate.`);
