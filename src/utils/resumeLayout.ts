@@ -240,14 +240,14 @@ export function mergeLiveTelemetry(
  */
 export const RESUME_EXPERIENCE: ResumeExperienceItem[] = [
   {
-    role: 'B2B Operations Lead',
+    role: 'B2B Outreach & Bulk Orders',
     organization: 'Team Zevrae',
     period: 'Early 2026',
     summary:
-      'Directed commercial pivot from direct-to-consumer sales to institutional B2B apparel fulfillment.',
+      'Transitioned from B2C to B2B outreach and bulk apparel order coordination.',
     highlights: [
-      'Delivered 5,000+ apparel units across bulk college and corporate orders.',
-      'Managed client outreach, vendor coordination, pricing, and on-time dispatch workflows.'
+      'Team Zevrae sold around 5,000 T-shirts.',
+      'Coordinated teammates’ client outreach and bulk apparel orders with festival managers and event organizers.'
     ]
   },
   {

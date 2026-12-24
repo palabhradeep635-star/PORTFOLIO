@@ -140,7 +140,7 @@ export const EDUCATION = [
     ]
   },
   {
-    institution: "Vivkananda Siksha Niketan High School",
+    institution: "Vivekananda Siksha Niketan High School",
     degree: "Class XII (Higher Secondary Science)",
     period: "Completed",
     location: "West Bengal, India",
@@ -149,7 +149,7 @@ export const EDUCATION = [
     highlights: ["Higher Secondary Science track in Physics, Chemistry, and Mathematics"]
   },
   {
-    institution: "Vivkananda Siksha Niketan High School",
+    institution: "Vivekananda Siksha Niketan High School",
     degree: "Class X (Secondary Education)",
     period: "Completed",
     location: "West Bengal, India",

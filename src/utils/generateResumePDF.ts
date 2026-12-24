@@ -610,7 +610,7 @@ export function buildResumePDF(liveData?: LiveResumeTelemetry | null): jsPDF {
       'Cloud & AI Credentials: Microsoft Azure Fundamentals (AZ-900, Score 742) and Azure AI Fundamentals (AI-900), plus 18 additional verified certificates.',
       'Applied Vision Benchmark: Partitioned and trained EfficientNet-B3 (260 x 260) on 54,306 PlantVillage foliar images across 38 disease categories.',
       'Algorithmic Consistency: 218+ verified solutions maintained in C++17 across LeetCode, Codeforces, CodeChef, and HackerRank (4* Gold 30 Days of Code).',
-      'Commercial Execution: Led Team Zevrae B2C-to-B2B pivot, fulfilling 5,000+ apparel units across institutional orders.'
+      'Commercial Execution: Coordinated B2B outreach and bulk apparel orders; Team Zevrae sold around 5,000 T-shirts.'
     ],
     7.85,
     3.5,

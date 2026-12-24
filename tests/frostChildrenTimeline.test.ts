@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {childrenBuilt,childrenPose,CHILDREN_BUILD_SECONDS,CHILDREN_BUILD_FRAMES,CHILDREN_WAVE_FRAMES,CHILDREN_FPS,CHILDREN_ACTIONS,chooseChildrenAction,createChildrenIdle,advanceChildrenIdle,CHILDREN_ATLAS_COLUMNS,CHILDREN_ATLAS_ROWS} from '../src/components/frostChildrenTimeline';
+assert.equal(childrenPose(0,false),0);
+for(let i=1;i<CHILDREN_BUILD_FRAMES;i++) {
+  const time=(i+.01)/CHILDREN_FPS;
+  assert.equal(childrenPose(time,false),i);
+  assert.equal(childrenPose(time,false,4),i,'gift animation must not skip construction');
+  assert.equal(childrenBuilt(time),false);
+}
+const complete=CHILDREN_BUILD_FRAMES-1;
+assert.equal(childrenPose(0,true),complete);
+assert.equal(childrenBuilt(CHILDREN_BUILD_SECONDS),true);
+assert.equal(childrenPose(CHILDREN_BUILD_SECONDS,false),CHILDREN_BUILD_FRAMES);
+assert.equal(childrenPose(CHILDREN_BUILD_SECONDS+2,false),complete);
+assert.equal(childrenPose(CHILDREN_BUILD_SECONDS+4,false,.5),CHILDREN_BUILD_FRAMES+CHILDREN_FPS/2);
+assert.equal(childrenPose(CHILDREN_BUILD_SECONDS+9,false),complete,'idle must not restart on a fixed period');
+assert.ok(CHILDREN_ATLAS_COLUMNS*CHILDREN_ATLAS_ROWS >=CHILDREN_BUILD_FRAMES+CHILDREN_WAVE_FRAMES*CHILDREN_ACTIONS.length);
+assert.equal(chooseChildrenAction('wave',()=>0),'look');
+assert.equal(chooseChildrenAction('wave',()=>.99),'hop');
+assert.equal(childrenPose(CHILDREN_BUILD_SECONDS+4,false,.5,'look'),CHILDREN_BUILD_FRAMES+CHILDREN_WAVE_FRAMES+CHILDREN_FPS/2);
+assert.equal(childrenPose(CHILDREN_BUILD_SECONDS+4,false,.5,'hop'),CHILDREN_BUILD_FRAMES+CHILDREN_WAVE_FRAMES*2+CHILDREN_FPS/2);
+const idle=createChildrenIdle(()=>0);
+advanceChildrenIdle(idle,6,true,()=>0);
+assert.equal(idle.startedAt,7,'no action interrupts construction');
+advanceChildrenIdle(idle,8,true,()=>0);
+assert.equal(idle.startedAt,7,'gift wave waits for the current clip');
+advanceChildrenIdle(idle,8.5,true,()=>0);
+assert.equal(idle.startedAt,8.5);
+assert.equal(idle.action,'wave');
+advanceChildrenIdle(idle,9.5,true,()=>0);
+assert.equal(idle.startedAt,8.5,'the same gift does not restart a wave');
+advanceChildrenIdle(idle,12.5,false,()=>0);
+assert.equal(idle.action,'look','ordinary idle action does not repeat');
+advanceChildrenIdle(idle,16.5,false,()=>.99);
+assert.equal(idle.action,'hop');
+console.log('Continuous 168-frame build, 36-frame wave, gift gating and reduced-motion tests passed.');
