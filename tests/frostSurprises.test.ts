@@ -15,13 +15,17 @@ function simulate(low: boolean, ready=true, seconds=420) {
 const normal=simulate(false), low=simulate(true), missing=simulate(false,false);
 assert.equal(normal.seen[0],'santa'); assert.equal(low.seen[0],'santa');
 assert.ok(normal.starts[0]>=3.4&&normal.starts[0]<6.6);
-assert.deepEqual(new Set(normal.seen),new Set(['santa','gift','starlight','flurry']));
+assert.deepEqual(new Set(normal.seen),new Set(['santa','gift','starlight','flurry','celebration']));
 assert.ok(normal.seen.every((v,i)=>i===0||v!==normal.seen[i-1]));
 assert.ok(low.seen.every((v,i)=>i===0||v!==low.seen[i-1]));
 assert.ok(low.starts.slice(1).every((start,i)=>start-low.ends[i]>=12.9));
 assert.ok(normal.starts.slice(1).every((start,i)=>start-normal.ends[i]>=5.9));
 assert.ok(low.seen.length<normal.seen.length);
 assert.ok(!missing.seen.includes('santa'));
+assert.equal(missing.seen[0],'celebration'); // holiday fireworks can begin while child/Santa assets warm up
+const celebrationIndices=normal.seen.flatMap((v,i)=>v==='celebration'?[i]:[]);
+assert.ok(celebrationIndices.length>=3);
+assert.ok(celebrationIndices.slice(1).every((v,i)=>v-celebrationIndices[i]<=5));
 const santaIndices=normal.seen.flatMap((v,i)=>v==='santa'?[i]:[]);
 assert.ok(santaIndices.slice(1).every((v,i)=>v-santaIndices[i]<=4));
 const paused=createFrostSurprises(false,()=>0.5);
@@ -29,7 +33,7 @@ paused.advance(1000,390,true);assert.equal(paused.state.kind,null); // idle/hidd
 for(let i=0;i<400;i++)paused.advance(1/60,390,true);assert.equal(paused.state.kind,'santa');
 const oldAge=paused.state.age;paused.advance(0,390,true);assert.equal(paused.state.age,oldAge);
 paused.reset();assert.equal(paused.state.kind,null);assert.equal(paused.state.progress,0);
-console.log(`Frost scheduler verified: ${normal.seen.length} desktop and ${low.seen.length} low-tier events; all four variants, no back-to-back repeats, bounded gaps/hidden catch-up.`);
+console.log(`Frost scheduler verified: ${normal.seen.length} desktop and ${low.seen.length} low-tier events; all five variants, no back-to-back repeats, bounded gaps/hidden catch-up.`);
 
 const ny=createFrostSurprises(false,rng(42));
 let nyCount=0;const events:FrostSurprise[]=[];let prior:FrostSurprise|null=null;
@@ -45,4 +49,4 @@ for(let i=0;i<20;i++)freshNY.advance(1/60,320,true,true);
 assert.equal(freshNY.state.kind,'newyear');
 // End immediately and stop scheduling fireworks at the campaign gate.
 freshNY.advance(1/60,320,true,false);assert.equal(freshNY.state.kind,null);
-console.log(`New Year scheduler verified: ${nyCount} seasonal celebrations, no fireworks before or after the gate.`);
+console.log(`New Year scheduler verified: ${nyCount} seasonal celebrations, the year-specific animation never plays outside its gate.`);

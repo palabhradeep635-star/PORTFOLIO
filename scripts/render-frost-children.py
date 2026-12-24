@@ -14,19 +14,21 @@ skin2=mat('Golden skin',(.50,.25,.13),.85)
 knit=mat('Cream knitted scarf',(.95,.83,.60),.9)
 navy=mat('Midnight trousers',(.065,.11,.18),.8)
 boot=mat('Chocolate winter boots',(.14,.063,.037),.6)
-coal=mat('Coal eyes',(.026,.022,.02),.7)
+coal=mat('Ink-black eyes',(.008,.008,.009),.72)
+blush=mat('Warm peach cheeks',(.69,.23,.16),.82)
 carrot=mat('Carrot',(.95,.26,.04),.65)
 hatmat=mat('Burgundy felt hat',(.29,.047,.052),.83)
 twig=mat('Cinnamon twigs',(.24,.10,.046),.8)
 def mix(a,b,t):return a+(b-a)*t
 def ease(t):return t*t*(3-2*t)
-def child(x,angle,coat,skin,bend,reach,wave=0,hand=None,hand2=None,step=0):
+def child(x,angle,coat,skin,bend,reach,wave=0,hand=None,hand2=None,step=0,hop=0):
     # Rounded little winter clothes, physical feet, mittened arms, beanies.
     # Face camera slightly, but lean the head and hands toward the snowman.
+    before=set(bpy.context.scene.objects) if hop else None
     sx=1 if angle>0 else -1
     y=-.11
     upper=(x+sx*bend*.12,y,.69-bend*.10)
-    head=(x+sx*bend*.17,y-.01,1.22-bend*.17)
+    head=(x+sx*bend*.17,y-.025,1.24-bend*.17)
     for foot in [-.14,.14]:
         stride=step*(1 if foot>0 else -1)
         lift=abs(stride)*.17
@@ -37,13 +39,21 @@ def child(x,angle,coat,skin,bend,reach,wave=0,hand=None,hand2=None,step=0):
         ball('Coat button',(upper[0],y-.348,z-bend*.07),(.025,.018,.025),knit)
     ball('Scarf collar',(head[0],y,head[2]-.31),(.323,.298,.085),knit)
     cube('Scarf tail',(head[0]-sx*.15,y-.299,head[2]-.43),(.093,.05,.26),knit,.035)
-    ball('Round face',head,(.315,.299,.323),skin)
-    ball('Nose',(head[0]+sx*.025,y-.295,head[2]-.035),(.025,.026,.025),skin)
-    for eye in [-.078,.078]:
-        ball('Eye',(head[0]+eye+sx*.012,y-.291,head[2]+.012),(.024,.021,.027),coal)
-    ball('Beanie',(head[0],y+.015,head[2]+.175),(.334,.317,.207),coat)
-    ball('Beanie cuff',(head[0],y-.006,head[2]+.078),(.335,.316,.080),knit)
-    ball('Pom',(head[0],y+.016,head[2]+.37),(.074,.074,.074),knit)
+    # The head faces the viewer even as the pose leans into snow. A high
+    # beanie and low scarf expose the cheeks; eyes sit IN FRONT of the facial
+    # surface rather than disappearing into it under the camera's slight tilt.
+    ball('Round face',head,(.348,.315,.34),skin)
+    for eye in [-.118,.118]:
+        ball('Large ink eye',(head[0]+eye,y-.336,head[2]+.018),(.044,.035,.047),coal)
+    for cheek in [-.19,.19]:
+        ball('Peach cheek',(head[0]+cheek,y-.28,head[2]-.06),(.043,.027,.028),blush)
+    ball('Tiny nose',(head[0],y-.348,head[2]-.038),(.026,.026,.023),skin)
+    # A compact upturned mouth stays simple at the 25–30px display size.
+    for dx,z in [(-.028,-.104),(0,-.112),(.028,-.104)]:
+        ball('Smile',(head[0]+dx,y-.333,head[2]+z),(.016,.018,.016),coal)
+    ball('Beanie',(head[0],y+.015,head[2]+.227),(.355,.330,.185),coat)
+    ball('Beanie cuff',(head[0],y-.003,head[2]+.152),(.356,.333,.066),knit)
+    ball('Pom',(head[0],y+.016,head[2]+.412),(.072,.072,.072),knit)
     # Near arm makes the actual rolling/stacking gesture, far arm balances or waves.
     start=(upper[0]+sx*.25,y-.09,upper[2]+.15)
     end=hand if hand else (x+sx*(.35+reach*.19),y-.17,.49+reach*.88)
@@ -54,6 +64,9 @@ def child(x,angle,coat,skin,bend,reach,wave=0,hand=None,hand2=None,step=0):
     other=(upper[0]-sx*.26,y-.015,upper[2]+.145)
     end2=hand2 if hand2 else (x-sx*.34,y-.08,.53+wave*.85)
     rod('Other arm',other,end2,.088,coat);ball('Other mitten',end2,(.10,.093,.10),knit)
+    if before is not None:
+        for obj in bpy.context.scene.objects:
+            if obj not in before:obj.location.z+=hop
 def snowball(x,z,r):
     ball('Rolled snowball',(x,.13,z),(r,r*.91,r),snow)
 def complete_features(hat_offset=0,hat_x=0):
@@ -71,12 +84,13 @@ def complete_features(hat_offset=0,hat_x=0):
         rod('Twig finger',(sx*.48,.11,1.17),(sx*.49,.11,1.34),.018,twig)
 
 
-# One continuous 12-fps story. Keys share their endpoint poses; the clock
+# One continuous 24-fps story. Keys share their endpoint poses; the clock
 # never resets the scene between phases. Each child reaches an actual
 # position on the snowball, and the ball remains present as its radius grows.
-FPS=12
-BUILD_FRAMES=84
-WAVE_FRAMES=18
+FPS=24
+BUILD_FRAMES=168
+WAVE_FRAMES=36
+IDLE_ACTIONS=('wave','look','hop')
 def lerp(a,b,t):return mix(a,b,ease(max(0,min(1,t))))
 def at(t,a,b):return max(0,min(1,(t-a)/(b-a)))
 def arm(x,z):return (x,-.11,z)
@@ -98,8 +112,9 @@ def interpolate(t, keys):
 
 def pose(i):
     if i>=BUILD_FRAMES:
-        t=(i-BUILD_FRAMES)/(WAVE_FRAMES-1)
-        return ('wave',t,-1.04,1.04,0.,0.,1.49,.26)
+        action,local=divmod(i-BUILD_FRAMES,WAVE_FRAMES)
+        t=local/(WAVE_FRAMES-1)
+        return (IDLE_ACTIONS[action],t,-1.04,1.04,0.,0.,1.49,.26)
     t=i/FPS
     if t<2.8:return ('base',t,*interpolate(t,keys))
     if t<4.8:return ('middle',t,*interpolate(t,[
@@ -115,17 +130,17 @@ def pose(i):
        (6.32,-.91,.91,0.,.0,1.49,.26)]))
     return ('hat',t,*interpolate(t,[(6.32,-.91,.91,0.,.0,1.49,.26),(6.9167,-1.04,1.04,0.,.0,1.49,.26)]))
 
-for i in range(BUILD_FRAMES+WAVE_FRAMES):
+for i in range(BUILD_FRAMES+WAVE_FRAMES*len(IDLE_ACTIONS)):
     if len(sys.argv)>sys.argv.index('--')+2 and i not in range(int(sys.argv[sys.argv.index('--')+2]),int(sys.argv[sys.argv.index('--')+3])):continue
     scene=reset()
     for pool in (bpy.data.meshes,bpy.data.cameras,bpy.data.lights,bpy.data.curves):
         for asset in list(pool):
             if asset.users==0:pool.remove(asset)
-    scene.render.resolution_x=256;scene.render.resolution_y=144;scene.cycles.samples=12;scene.cycles.use_denoising=False
+    scene.render.resolution_x=224;scene.render.resolution_y=126;scene.cycles.samples=8;scene.cycles.use_denoising=False
     phase,t,l,r,b,x,z,radius=pose(i)
-    step=math.sin(i*.96)*.35 if phase!='wave' else 0
+    step=math.sin(i*12/FPS*.96)*.35 if phase!='wave' else 0
     if phase!='base':snowball(0,.43,.43)
-    if phase in ('head','hat','wave'):snowball(0,1.02,.35)
+    if phase in ('head','hat',*IDLE_ACTIONS):snowball(0,1.02,.35)
     snowball(x,z,radius)
     lh,rh=hands(x,z,radius)
     if phase=='base':
@@ -157,7 +172,7 @@ for i in range(BUILD_FRAMES+WAVE_FRAMES):
         release=at(t,5.85,6.32)
         lh=arm(lerp(lh[0],l+.36,release),lerp(z,.9,release))
         rh=arm(lerp(rh[0],r-.36,release),lerp(z,.9,release))
-    if phase in ('hat','wave'):
+    if phase in ('hat',*IDLE_ACTIONS):
         # Hat moves down onto the head, then the arms return naturally.
         q=at(t,6.32,6.65) if phase=='hat' else 1
         hat_x=lerp(-.48,0,q);hat_z=lerp(-.48,0,q)
@@ -168,8 +183,14 @@ for i in range(BUILD_FRAMES+WAVE_FRAMES):
             lh=arm(lerp(hat_x-.26,l+.38,release),lerp(1.75+hat_z,.65,release))
             rh=arm(lerp(lerp(r-.36,hat_x+.26,raise_hat),r-.38,release),lerp(lerp(.9,1.75+hat_z,raise_hat),.65,release))
         else:lh=arm(l+.38,.65);rh=arm(r-.38,.65)
-    wave=(math.sin(math.pi*t)**2 if phase=='wave' else 0)
-    child(l,1,coat1,skin1,b,0,wave,hand=lh,step=step if phase in ('base','middle','head') else 0)
-    child(r,-1,coat2,skin2,b,0,wave,hand=rh,step=-step if phase in ('base','middle','head') else 0)
-    lighting((0,0,1.13),3.85,(0,-10,2.65))
+    wave=math.sin(math.pi*t)**2 if phase=='wave' else 0
+    # After the story, three independent idle clips return to the exact neutral
+    # start/end pose. The scheduler can select any without a visual jump.
+    # Look: lean in to admire the snowman, then straighten, one at a time.
+    # Hop: one bouncy celebratory jump followed by the other, snowman stays put.
+    idleleft=math.sin(math.pi*min(1,t/.60))**2 if phase in ('look','hop') else 0
+    idleright=math.sin(math.pi*max(0,(t-.40)/.60))**2 if phase in ('look','hop') else 0
+    child(l,1,coat1,skin1,b+(.33*idleleft if phase=='look' else 0),0,wave,hand=lh,step=step if phase in ('base','middle','head') else 0,hop=.19*idleleft if phase=='hop' else 0)
+    child(r,-1,coat2,skin2,b+(.33*idleright if phase=='look' else 0),0,wave,hand=rh,step=-step if phase in ('base','middle','head') else 0,hop=.19*idleright if phase=='hop' else 0)
+    lighting((0,0,1.13),3.85,(0,-10,2.15))
     render('children-%03d'%i)
