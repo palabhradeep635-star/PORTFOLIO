@@ -1,3 +1,4 @@
+import { heroVideoSources, selectHeroVideoQuality, type HeroQuality } from './utils/heroVideoQuality';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   ArrowUpRight,
@@ -519,6 +520,23 @@ export default function App() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
+  // Keep the poster visible while we select a decoder-safe native source.
+  const [heroVideoQuality, setHeroVideoQuality] = useState<HeroQuality | null>(null);
+  const [heroPortrait, setHeroPortrait] = useState(() => matchMedia('(max-aspect-ratio: 3/4)').matches);
+  useEffect(() => {
+    const portrait = matchMedia('(max-aspect-ratio: 3/4)');
+    const update = () => setHeroPortrait(portrait.matches);
+    portrait.addEventListener('change', update);
+    return () => portrait.removeEventListener('change', update);
+  }, []);
+  useEffect(() => {
+    let cancelled = false;
+    if (!allowHeroVideo) return;
+    selectHeroVideoQuality(window.innerWidth, window.innerHeight, window.devicePixelRatio)
+      .then(quality => { if (!cancelled) { setHeroVideoQuality(quality); setHeroVideoFailed(false); } });
+    return () => { cancelled = true; };
+  }, [allowHeroVideo, isMobileHeroViewport, heroPortrait]);
+
   const handleHeroVideoCanPlay = React.useCallback(() => {
     const vid = heroVideoRef.current;
     if (!vid) return;
@@ -607,7 +625,7 @@ export default function App() {
       window.removeEventListener('scroll', syncPlaybackState);
       document.removeEventListener('visibilitychange', syncPlaybackState);
     };
-  }, [routeMatch, maintenanceEnabled, heroVideoFailed, isMobileHeroViewport, allowHeroVideo]);
+  }, [routeMatch, maintenanceEnabled, heroVideoFailed, isMobileHeroViewport, allowHeroVideo, heroVideoQuality]);
 
   const handleLoaderExitStart = React.useCallback(() => {
     const hero = heroRef.current;
@@ -1441,9 +1459,9 @@ export default function App() {
               fetchPriority="high"
             />
           </picture>
-          {!heroVideoFailed && allowHeroVideo && (
+          {!heroVideoFailed && allowHeroVideo && heroVideoQuality && (
             <video
-              key={isMobileHeroViewport ? 'hero-vid-720p-v6' : 'hero-vid-1440p-v6'}
+              key={heroVideoQuality}
               ref={heroVideoRef}
               className="hero-video" style={{visibility: "hidden"}}
               autoPlay
@@ -1454,13 +1472,7 @@ export default function App() {
               onCanPlay={handleHeroVideoCanPlay}
               onError={() => setHeroVideoFailed(true)}
             >
-              {isMobileHeroViewport ? <>
-                <source src="/assets/aistudio/hero_landscape_720p.mp4?v=6" type="video/mp4"/>
-                <source src="/assets/aistudio/hero_landscape_720p.webm?v=6" type="video/webm"/>
-              </> : <>
-                <source src="/assets/aistudio/hero_landscape_1440p.webm?v=6" type="video/webm"/>
-                <source src="/assets/aistudio/hero_landscape_1440p.mp4?v=6" type="video/mp4"/>
-              </>}
+              {heroVideoSources(heroVideoQuality).map(source => <source key={source.src} src={source.src} type={source.type} />)}
             </video>
           )}
           <div className="hero-video-scrim" />

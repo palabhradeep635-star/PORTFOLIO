@@ -4,6 +4,9 @@
  * byte-range requests, or inter-frame video decoding is needed to scrub.
  */
 const TOTAL=648;
+// Chapter posters are native 1280×720. If a seek crosses a chapter while
+// an atlas loads, show the correct, sharper poster instead of stale footage.
+export const engineeringChapterAt=(p:number)=>p<.076?0:p<.213?1:p<.279?2:p<.393?3:p<.536?4:p<.697?5:p<.744?6:p<.887?7:8;
 const HD={width:864,height:486,columns:4,perAtlas:12,dir:'frames-v2',quality:'hd'};
 const SD={width:432,height:244,columns:6,perAtlas:24,dir:'frames-v1',quality:'sd'};
 export function createEngineeringFrameStrip(canvas:HTMLCanvasElement, onStatus:(ready:boolean)=>void){
@@ -76,7 +79,7 @@ export function createEngineeringFrameStrip(canvas:HTMLCanvasElement, onStatus:(
   }else{
    // Preserve a nearby decoded frame while waiting; use the existing
    // chapter poster on a distant uncached jump, never a black canvas.
-   if(painted<0||Math.abs(painted-desired)>18)status(false);
+   if(painted<0||Math.abs(painted-desired)>18||engineeringChapterAt(painted/(TOTAL-1))!==engineeringChapterAt(desired/(TOTAL-1)))status(false);
    load(atlas);
   }
   const offset=desired%format.perAtlas;
