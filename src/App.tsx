@@ -1447,7 +1447,7 @@ export default function App() {
         <div className="hero-media-wrap" aria-hidden="true">
           <picture className="block absolute inset-0 w-full h-full">
             <source
-              srcSet="/assets/aistudio/hero_landscape_poster_1280.webp 1280w, /assets/aistudio/hero_landscape_poster_1920.webp 1920w"
+              srcSet="/assets/aistudio/hero_landscape_poster_1280.webp?v=8 1280w, /assets/aistudio/hero_landscape_poster_1920.webp?v=8 1920w"
               sizes="100vw"
               type="image/webp"
             />
