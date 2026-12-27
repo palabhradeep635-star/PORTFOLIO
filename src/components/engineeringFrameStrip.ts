@@ -3,7 +3,7 @@
  * 18 fps; native 1280×720, 864×486 balanced or 432×244 data-saver WebP atlases. No video playback permission,
  * byte-range requests, or inter-frame video decoding is needed to scrub.
  */
-const TOTAL=648;
+
 // Chapter posters are native 1280×720. If a seek crosses a chapter while
 // an atlas loads, show the correct, sharper poster instead of stale footage.
 export const engineeringChapterAt=(p:number)=>p<.076?0:p<.213?1:p<.279?2:p<.393?3:p<.536?4:p<.697?5:p<.744?6:p<.887?7:8;
@@ -21,7 +21,7 @@ export function selectEngineeringFrameFormat(c:EngineeringFrameCapabilities){
  if(networkOkay&&enoughMemory&&(c.cores??4)>=4&&c.perfTier!=='low'&&c.physicalHeight>=600)return NATIVE;
  return HD;
 }
-export function createEngineeringFrameStrip(canvas:HTMLCanvasElement, onStatus:(ready:boolean)=>void){
+export function createEngineeringFrameStrip(canvas:HTMLCanvasElement, onStatus:(ready:boolean)=>void,TOTAL=648,prefix=''){
  const ctx=canvas.getContext('2d',{alpha:false});
  const nav=navigator as Navigator & {deviceMemory?:number;connection?:{saveData?:boolean;effectiveType?:string;downlink?:number}};
  const coarse=matchMedia('(pointer: coarse)').matches;
@@ -73,7 +73,7 @@ export function createEngineeringFrameStrip(canvas:HTMLCanvasElement, onStatus:(
    };
    if(typeof img.decode==='function')img.decode().then(finish,finish);else finish();
   };
-  img.src='/engineering/'+format.dir+'/atlas-'+String(index).padStart(2,'0')+'.webp';
+  img.src='/engineering/'+prefix+format.dir+'/atlas-'+String(index).padStart(2,'0')+'.webp';
  }
  function paint(){
   if(!active||dead||!ctx)return;

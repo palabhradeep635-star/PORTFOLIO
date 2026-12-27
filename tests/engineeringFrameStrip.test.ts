@@ -23,3 +23,17 @@ request.onerror!();assert.equal(canvas.dataset.quality,'hd');assert.equal(canvas
 assert.ok(images.some(x=>x.src.includes('frames-v2')));
 strip.update(0,false);strip.destroy();assert.ok(images.every(x=>!x.onload||!x.src||!x.src.includes('frames-v3')||x===images[0]));
 console.log('Native atlas frame addressing, chapter seek, and automatic downgrade verified.');
+
+const clip=createEngineeringFrameStrip(canvas as unknown as HTMLCanvasElement,()=>{},5,'disassembly/');
+const before=images.length;
+clip.update(0,true);
+assert.match(images.at(-1)!.src,/disassembly\/frames-v3\/atlas-00\.webp$/);
+images.at(-1)!.onload!();
+await Promise.resolve();
+await Promise.resolve();
+for(const [progress,frame] of [[0,0],[.5,2],[1,4],[.5,2],[0,0]]){
+ clip.update(progress,true);
+ assert.equal(canvas.dataset.frame,String(frame));
+}
+assert.equal(images.length-before,1);
+clip.destroy();
