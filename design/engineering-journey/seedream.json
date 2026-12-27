@@ -1,0 +1,18 @@
+{
+  "taskId": "cmy67o2z90t46ndhxcvaydi6u",
+  "generationId": "cmy67o2zo0t47ndhx5b9sh040",
+  "spaceAssetId": "asset_7a655ebfb38948079cf83b96d1",
+  "uri": "pollo://creation/cmy67o2zo0t47ndhx5b9sh040",
+  "creditsSpent": 4,
+  "baseCommit": "99139ad",
+  "brand": "bytedance",
+  "model": "seedream-5-0-pro",
+  "numOutputs": 1,
+  "input": {
+    "aspectRatio": "16:9",
+    "resolution": "2K",
+    "prompt": "A single premium industrial documentary product photograph, the opening frame of a physical teardown. One fully assembled palm-sized industrial IoT sensor node resting firmly on a finely textured charcoal antistatic workbench. Photographed from a front three-quarter angle, 32 degrees above the bench, natural 85 mm macro perspective, 16:9 landscape. Entire device in frame, centered at 65 percent of frame width, roughly 55 percent of image width, with breathing room above the lid. Left third quiet, dark, empty and uninterrupted for later editorial type. A hint of a softly defocused precision tool far back at upper right. No hands or attached cables.\nA restrained CNC-machined dark graphite anodized aluminium shell roughly 100 x 72 x 27 mm. Deep one-piece lower tray with radiused vertical corners and a separate flat 4 mm matching top lid, consistent narrow horizontal hairline joint around its perimeter. Lid lifts straight up. Show the complete top face with exactly four identical small satin stainless Torx heads seated flush inside circular counterbores, symmetrically inset one per corner, accessible from above. One realistically scaled horizontal USB-C receptacle centered in the front wall of the fixed base below the seam, precise small rounded slot, thin silver liner and dark centered tongue. Subtle bead-blasted satin grain, fine machined edge breaks, no ornamentation. \nLarge diffused overhead strip softbox grazes the graphite surface, soft white edge reflection on the chamfer, black flags sculpt the sides, soft neutral bounce reveals the connector, grounded contact shadow. Natural tonal separation, f/8, crisp screw drives and port, restrained depth of field. True photographic material response. No text, symbols, logos, labels, watermarks, graphics, glowing lights, neon, bloom, flares, floating parts, exposed internals, illustration, cartoon or synthetic CGI look."
+  },
+  "spaceId": "space_a098e2981cc644bdb5928c4652",
+  "name": "Engineering Journey — graphite IoT enclosure"
+}
