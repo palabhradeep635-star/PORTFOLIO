@@ -1,0 +1,36 @@
+name: Review Wan disassembly
+on:
+  push:
+    branches: [resume/engineering-journey]
+    paths: [.github/workflows/wan-review.yml]
+permissions:
+  contents: write
+jobs:
+  ingest:
+    if: github.ref == 'refs/heads/resume/engineering-journey'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install media tools
+        run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg python3-pil
+      - name: Archive original and review frames
+        working-directory: design/engineering-journey
+        run: |
+          set -eu
+          test ! -e disassembly.mp4
+          curl -fSL --retry 3 'https://videocdn.pollo.ai/web-cdn/pollo/production/cmy5jjqgh1xlwc9aeen9hwtuh/ori/cmy69lr1w05anuc7jhl0mto5k-0-bc99ce0ee671448e.mp4' -o disassembly.mp4
+          ffprobe -v error -show_entries stream=width,height,codec_name,duration,avg_frame_rate,nb_frames -of json disassembly.mp4 > streams.json
+          sha256sum disassembly.mp4 > video.sha256
+          ffmpeg -v error -i disassembly.mp4 -vf "fps=4,scale=320:-2,tile=4x8" -frames:v 1 -q:v 3 review.jpg
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add disassembly.mp4 streams.json video.sha256 review.jpg
+          git commit -m 'Archive original Wan MP4 and chronological contact sheet'
+          git push origin HEAD:refs/heads/resume/engineering-journey
+      - name: Pack review variants without enabling playback
+        run: |
+          /usr/bin/python3 scripts/pack-disassembly.py design/engineering-journey/disassembly.mp4
+          git add public/engineering/disassembly
+          git commit -m 'Pack reversible disassembly atlases for review'
+          git push origin HEAD:refs/heads/resume/engineering-journey
