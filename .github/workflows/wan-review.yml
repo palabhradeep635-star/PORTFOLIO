@@ -1,36 +1,92 @@
-name: Review Wan disassembly
+name: Check reversible Engineering Journey
 on:
   push:
     branches: [resume/engineering-journey]
     paths: [.github/workflows/wan-review.yml]
 permissions:
-  contents: write
+  contents: read
 jobs:
-  ingest:
-    if: github.ref == 'refs/heads/resume/engineering-journey'
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Install media tools
-        run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg python3-pil
-      - name: Archive original and review frames
-        working-directory: design/engineering-journey
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: |
+          npm run lint
+          node_modules/.bin/tsx tests/engineeringFrameQuality.test.ts
+          node_modules/.bin/tsx tests/engineeringFrameStrip.test.ts
+          npm run build
+      - name: Check full motion and reduced motion
         run: |
-          set -eu
-          test ! -e disassembly.mp4
-          curl -fSL --retry 3 'https://videocdn.pollo.ai/web-cdn/pollo/production/cmy5jjqgh1xlwc9aeen9hwtuh/ori/cmy69lr1w05anuc7jhl0mto5k-0-bc99ce0ee671448e.mp4' -o disassembly.mp4
-          ffprobe -v error -show_entries stream=width,height,codec_name,duration,avg_frame_rate,nb_frames -of json disassembly.mp4 > streams.json
-          sha256sum disassembly.mp4 > video.sha256
-          ffmpeg -v error -i disassembly.mp4 -vf "fps=4,scale=320:-2,tile=4x8" -frames:v 1 -q:v 3 review.jpg
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add disassembly.mp4 streams.json video.sha256 review.jpg
-          git commit -m 'Archive original Wan MP4 and chronological contact sheet'
-          git push origin HEAD:refs/heads/resume/engineering-journey
-      - name: Pack review variants without enabling playback
-        run: |
-          /usr/bin/python3 scripts/pack-disassembly.py design/engineering-journey/disassembly.mp4
-          git add public/engineering/disassembly
-          git commit -m 'Pack reversible disassembly atlases for review'
-          git push origin HEAD:refs/heads/resume/engineering-journey
+          npm install --prefix "$RUNNER_TEMP/check" playwright@1.56.1
+          "$RUNNER_TEMP/check/node_modules/.bin/playwright" install chromium
+          node_modules/.bin/vite preview --port 4173 --strictPort &
+          cat > "$RUNNER_TEMP/check/test.cjs" <<'JS'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+           const browser=await chromium.launch({args:['--no-sandbox']});
+           try {
+           for(const [width,height,reduce] of [[1440,900,false],[390,844,false],[375,812,true]]){
+            const page=await browser.newPage({viewport:{width,height},hasTouch:width<500,isMobile:width<500,reducedMotion:reduce?'reduce':'no-preference'});
+            const failures=[];
+            page.on('response',r=>{if(r.url().includes('/engineering/')&&!r.ok())failures.push(r.status())});
+            await page.goto('http://localhost:4173',{waitUntil:'domcontentloaded'});
+            await page.waitForSelector('#engineering-track');
+            await page.waitForTimeout(5500);
+            const stage=page.locator('.engineering-stage');
+            const pos=async p=>{
+             await page.evaluate(p=>{
+              const a=document.querySelector('#engineering-track'),r=a.getBoundingClientRect(),c=document.querySelector('#engineering-card').getBoundingClientRect();
+              scrollTo({top:scrollY+r.top+(p<0?p*(r.top-c.top+Math.min(100,innerHeight*.12)):p*(r.height-innerHeight)),behavior:'instant'});
+             },p);
+             await page.waitForTimeout(650);
+             const state=await stage.evaluate(s=>[s.dataset.phase,s.offsetWidth,s.offsetHeight,s.dataset.renderer,s.querySelector('nav [aria-current=true]').textContent,Number(s.querySelector('canvas').dataset.frame)]);
+             console.log('CHECK',width,p,JSON.stringify(state));
+             return state;
+            };
+            if(!reduce)assert.equal((await pos(-.5))[0],'expand');
+            const first=await pos(.05);
+            assert.deepEqual(first.slice(0,3),['full',width,height]);
+            if(width>500){
+             await stage.locator('header button').first().hover();
+             assert.equal(await page.locator('.minimal-cursor-layer').getAttribute('data-cursor-state'),'interactive');
+            }
+            const peak=await pos(.2),back=await pos(.35);
+            if(reduce)assert.equal(first[3],'poster');
+            else{
+             assert.equal(peak[3],'frames');
+             assert(peak[5]>first[5]&&Math.abs(first[5]-back[5])<=2);
+             const times=await page.evaluate(async()=>{
+              const a=document.querySelector('#engineering-track'),top=a.getBoundingClientRect().top+scrollY;
+              const times=[];let t=performance.now();
+              for(let n=0;n<65;n++){
+               const now=await new Promise(requestAnimationFrame);
+               if(n)times.push(now-t);
+               t=now;
+               scrollTo({top:top+(.35-.3*n/64)*(a.offsetHeight-innerHeight),behavior:'instant'});
+              }
+              return times.sort((a,b)=>a-b);
+             });
+             console.log('TIMING',width,'median/p95 ms',times[32],times[60]);
+            }
+            assert.equal((await pos(.9))[4],'Backend');
+            assert.equal((await pos(.05))[4],'Disassembly');
+            await stage.locator('header button').last().evaluate(b=>b.click());
+            await page.waitForTimeout(2800);
+            assert.equal(await stage.getAttribute('data-phase'),'hidden');
+            assert(Math.abs(await page.locator('.journey-chapter').evaluate(e=>e.getBoundingClientRect().top))<3);
+            console.log('BYTES',width,await page.evaluate(()=>performance.getEntriesByType('resource').filter(e=>e.name.includes('/engineering/')).reduce((s,e)=>s+e.encodedBodySize,0)));
+            assert.deepEqual(failures,[]);
+            await page.close();
+           }
+           }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1})
+          JS
+          node "$RUNNER_TEMP/check/test.cjs"
