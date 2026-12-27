@@ -1,0 +1,31 @@
+{
+  "taskId": "cmy69lr1o05amuc7jedzi9iq7",
+  "spaceAssetId": "asset_4b11931719e84a4aa62a585717",
+  "referenceTaskId": "cmy67o2z90t46ndhxcvaydi6u",
+  "creditsSpent": 9,
+  "creditsRemaining": 0,
+  "brand": "alibaba",
+  "model": "wan-v2-6-flash",
+  "numOutputs": 1,
+  "input": {
+    "image": "https://videocdn.pollo.ai/web-cdn/pollo/production/cmy5jjqgh1xlwc9aeen9hwtuh/ori/cmy67o2zo0t47ndhx5b9sh040-0-bd1ed1f7fa752581.png",
+    "duration": 8,
+    "resolution": "1080p",
+    "generateAudio": false,
+    "multiShot": false,
+    "prompt": "A single unbroken eight-second live-action macro product shot. Start exactly on the supplied photograph. Preserve the graphite anodized aluminium instrument, its exact silhouette and recessed screws, the dark bench, neutral softbox reflections and grounded shadows. Realistic precision product stop-motion disassembly with a smooth continuous macro dolly. The lower housing remains fixed to the workbench throughout, USB-C socket fixed in the lower front wall.\n0–1.5 seconds: a slow steady forward dolly along the existing three-quarter view, retaining all four corners.\n1.5–4 seconds: the four recessed fasteners rotate counterclockwise, rising a few millimetres in their bores. They remain captive in the rigid lid. A narrow gap opens along the existing seam. The entire lid rises vertically as a single level piece, clearing the base and exiting above the frame. Reveal a fitted dark green PCB resting on standoffs inside the base, small soldered passive components and a single ESP32 wireless module with a satin rectangular metal RF shield and a dark antenna section along the far edge. Board and connectors stay perfectly still.\n4–7.5 seconds: the same camera glides smoothly forward and slightly higher to see inside the base, gradually filling the frame with the module, fine solder joints and traces. Natural focus pull onto the module. Keep identical light direction, scale relationships and perspective.\n7.5–8 seconds: come to rest, hold a stable sharp macro finish on the unmarked module. Restrained documentary photography, realistic contact shadows, fine metallic grain.",
+    "negativePrompt": "cuts, transitions, jump zooms, teleportation, morphing, changing shape, duplicated parts, moving circuit board, loose flying screws, hands, people, text, logos, labels, watermark, interface, graphics, neon, bloom, cartoon, illustration, low poly, flicker, jitter"
+  },
+  "generation": {
+    "id": "cmy69lr1w05anuc7jhl0mto5k",
+    "createdDate": "2026-12-27T19:52:18.000Z",
+    "updatedDate": "2026-12-27T19:53:24.000Z",
+    "status": "succeed",
+    "failMsg": null,
+    "url": "https://videocdn.pollo.ai/web-cdn/pollo/production/cmy5jjqgh1xlwc9aeen9hwtuh/ori/cmy69lr1w05anuc7jhl0mto5k-0-bc99ce0ee671448e.mp4",
+    "cover": "https://videocdn.pollo.ai/web-cdn/pollo/production/cmy5jjqgh1xlwc9aeen9hwtuh/cover/cmy69lr1w05anuc7jhl0mto5k-0-cdb914fe34be3785.webp",
+    "mediaType": "video",
+    "uri": "pollo://creation/cmy69lr1w05anuc7jhl0mto5k",
+    "detailUrl": "https://pollo.ai/v/cmy69lr1w05anuc7jhl0mto5k"
+  }
+}
