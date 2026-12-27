@@ -83,11 +83,11 @@
  }
 }
 
-.engineering-still{position:absolute;inset:0;opacity:0;transition:opacity .36s ease}
+.engineering-still{position:absolute;inset:0;opacity:0;}
 .engineering-still[data-active=true]{opacity:1}
 .engineering-still[data-source=true]{
  left:calc(38% * var(--entry,0));right:3%;
- transform:scale(calc(1 + .035 * var(--drift,0)));
+
 }
 .engineering-stage-picture .engineering-still[data-source=true] img{
  inset:0;height:100%;width:100%;object-position:center;transform:none;mask-image:none
@@ -98,4 +98,27 @@
 }
 @media(prefers-reduced-motion:reduce){
  .engineering-still{transition:none}
+}
+
+/* Keep adjacent shots at their own camera endpoints across the edit. */
+@media(prefers-reduced-motion:no-preference){
+ .engineering-stage .engineering-still{
+  --local:calc(var(--phase,0) - var(--index));
+  --travel:clamp(0,var(--local),1);
+  --in:clamp(0,calc(.5 + 5 * var(--local)),1);
+  --out:clamp(0,calc(5.5 - 5 * var(--local)),1);
+  opacity:calc(var(--in) * var(--out));
+ }
+ .engineering-stage .engineering-still:first-child{--in:1}
+ .engineering-stage .engineering-still:last-child{--out:1}
+ .engineering-still[data-source=true]{
+  --focus:calc(34% + 28% * var(--travel));
+  transform-origin:15% 50%;
+  transform:translateY(calc((4% - 9% * var(--travel)) * var(--entry,0)))
+            scale(calc(1 + var(--entry,0) * (.08 + .12 * var(--travel))));
+  mask-image:linear-gradient(to bottom,#0005,black calc(var(--focus) - 12%),black calc(var(--focus) + 12%),#0005);
+ }
+ @media(max-aspect-ratio:1/1){
+  .engineering-still[data-source=true]{transform:translateY(calc(3% - 6% * var(--travel)))}
+ }
 }

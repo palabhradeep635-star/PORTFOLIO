@@ -3,19 +3,31 @@ import { createPortal } from 'react-dom';
 import {createEngineeringFrameStrip} from './engineeringFrameStrip';
 import './engineering-experience.css';
 // A pack is enabled only after an approved disassembly clip has been processed.
-import { frameCount } from './engineeringMedia';
+import { frameCount, fullHD } from './engineeringMedia';
 const hardware = frameCount > 0;
 const shots = [
  ...(hardware ? [
-  ['Disassembly','Hardware','Inside the','device.',''],
-  ['Reassembly','Hardware','Back in','place.',''],
+  ['Disassembly','Embedded systems','Inside the','enclosure.','My work with the ESP32 starts with a question. What does the sensor need to measure?'],
+  ['Reassembly','Firmware · ESP32','Reading without','waiting.','I use non-blocking reads so the firmware can keep checking thresholds between measurements.'],
  ] : []),
- ['Model','Machine learning · model.py','Classifying','leaf disease.','I start with a pretrained model and adapt its output to the classes in the dataset.'],
- ['Inference','Software · app.py','Reading','a leaf.','The app converts the image to RGB and ranks the five most likely classes.'],
- ['Backend','Portfolio API · server.ts','One request,','many readers.','When visitors ask for coding stats at the same time, the API can share a pending result.'],
+ ['Model','Machine learning · model.py','Classifying','leaf disease.','In my plant disease project, the input is a photograph. I adapt a pretrained model to the leaf classes in the dataset.'],
+ ['Inference','Algorithms · app.py','Reading','a leaf.','The app converts the image to RGB. Softmax turns model scores into probabilities. I keep the five most likely classes.'],
+ ['Backend','Portfolio API · server.ts','One request,','many readers.','My portfolio API handles a different kind of wait. Visitors who request coding stats together can share one pending result.'],
 ];
 const count = shots.length;
 const position = (i:number) => (i+.5)/count;
+// Keep playback at the source cadence. Scroll and chapter seeks use this same clock.
+const clipSeconds = frameCount / 18;
+const filmSeconds = 15 + 2 * clipSeconds;
+function playbackPosition(seconds:number){
+ if(hardware && seconds < 2 * clipSeconds) return seconds / (clipSeconds * count);
+ return ((hardware?2:0)+(seconds-2*clipSeconds)/5)/count;
+}
+function elapsedSeconds(progress:number){
+ const phase=progress*count;
+ if(!hardware) return phase*5;
+ return Math.min(2,phase)*clipSeconds+Math.max(0,phase-2)*5;
+}
 const poster = (i:number,w=1800) => hardware && i<2
  ? '/engineering/disassembly/shot-'+i+'.webp'
  : '/engineering/source/'+(i-(hardware?2:0))+'-'+w+'.webp';
@@ -48,7 +60,7 @@ export function EngineeringExperience(){
  const stop=useCallback(()=>{if(playRaf.current){cancelAnimationFrame(playRaf.current);playRaf.current=0;setPlaying(false)}},[]);
  useEffect(()=>{
   if(!hardware||!filmCanvas.current)return;
-  const strip=createEngineeringFrameStrip(filmCanvas.current,setFramesReady,frameCount,"disassembly/");frameStrip.current=strip;
+  const strip=createEngineeringFrameStrip(filmCanvas.current,setFramesReady,frameCount,"disassembly/",fullHD);frameStrip.current=strip;
   return()=>{strip.destroy();frameStrip.current=null;};
  },[]);
  useEffect(()=>{
@@ -85,7 +97,7 @@ export function EngineeringExperience(){
    visible=(enters||active)&&!document.hidden;
    const nextMode=active?'full':enters?'expand':'hidden';
    if(mode.current!==nextMode){mode.current=nextMode;setFull(active);stage!.dataset.phase=nextMode;if(nextMode!=='hidden')window.dispatchEvent(new Event('engineering-enter'));}
-   target=active&&endEdge<=h?1:clamp(-rTop/Math.max(1,trackHeight-viewportHeight));rawProgress.current=target;
+   target=active&&endEdge<=viewportHeight?1:clamp(-rTop/Math.max(1,trackHeight-viewportHeight));rawProgress.current=target;
    if(!visible){if(stage!.style.visibility!=='hidden')stage!.style.visibility='hidden';lastLayout='';return}
    const t=enters?clamp(1-rTop/start):1;
    const u=mq.matches?1:t*t*t*(t*(t*6-15)+10);
@@ -120,7 +132,8 @@ export function EngineeringExperience(){
    const phase=shown*count;
    const i=Math.min(count-1,Math.floor(phase));
    if(visible){
-    stage!.style.setProperty('--drift',String(mq.matches?0:phase-i));
+    // Drive the dissolve and focus from scroll position, including on reversal.
+    stage!.style.setProperty('--phase',String(phase));
     stage!.style.setProperty('--exit',String(mq.matches?1:clamp((docBottom-window.scrollY)/window.innerHeight)));
    }
    if(i!==lastChapter){lastChapter=i;setChapter(i);range.current?.setAttribute('aria-valuetext',shots[i][0]);}
@@ -153,7 +166,7 @@ export function EngineeringExperience(){
   if(reduced){chapter===count-1?skip():seek(position(chapter+1));return;}
   const start=rawProgress.current>=.995?0:rawProgress.current;let time=0;
   setPlaying(true);
-  const tick=(t:number)=>{if(!time)time=t;const p=clamp(start+(t-time)/(count*5000));if(track.current)goTo(track.current,p,false);if(p<1)playRaf.current=requestAnimationFrame(tick);else stop();};
+  const tick=(t:number)=>{if(!time)time=t;const p=clamp(playbackPosition(Math.min(filmSeconds,elapsedSeconds(start)+(t-time)/1000)));if(track.current)goTo(track.current,p,false);if(p<1)playRaf.current=requestAnimationFrame(tick);else stop();};
   playRaf.current=requestAnimationFrame(tick);
  };
  const showFrames=hardware&&chapter<2&&framesReady&&!reduced;
@@ -162,8 +175,8 @@ export function EngineeringExperience(){
   <section ref={track} id="engineering-track" className="engineering-track" style={{height:count*(reduced?55:90)+100+"svh"}} aria-label="Interactive engineering film"><span className="engineering-viewport-probe" aria-hidden="true"/></section>
   {createPortal(<div ref={frame} className="engineering-stage" data-phase="hidden" data-renderer={showFrames?'frames':'poster'} aria-hidden={!full}>
    <div className="engineering-stage-picture">
-    {near&&shots.map((s,i)=><div key={s[0]} className="engineering-still" data-active={i===chapter} data-source={!hardware||i>=2}><Still index={i}/></div>)}
-    <canvas ref={filmCanvas} className="engineering-frame-canvas" style={{opacity:showFrames?1:0}} aria-hidden="true"/>
+    {near&&shots.map((s,i)=><div key={s[0]} className="engineering-still" style={{'--index':i} as React.CSSProperties} data-active={i===chapter} data-source={!hardware||i>=2}><Still index={i}/></div>)}
+    <canvas ref={filmCanvas} className="engineering-frame-canvas" style={{opacity:showFrames?'clamp(0, (2 - var(--phase)) * 10, 1)':0}} aria-hidden="true"/>
    </div>
    <div className="engineering-stage-ui" inert={!full}>
     <header><span className="engineering-label">Engineering journey</span><div><button onClick={play}>{reduced?(chapter===count-1?'Finish':'Next shot'):playing?'Pause': 'Play film'}</button><button onClick={skip}>Skip to academic journey</button></div></header>

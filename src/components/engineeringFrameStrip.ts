@@ -21,14 +21,19 @@ export function selectEngineeringFrameFormat(c:EngineeringFrameCapabilities){
  if(networkOkay&&enoughMemory&&(c.cores??4)>=4&&c.perfTier!=='low'&&c.physicalHeight>=600)return NATIVE;
  return HD;
 }
-export function createEngineeringFrameStrip(canvas:HTMLCanvasElement, onStatus:(ready:boolean)=>void,TOTAL=648,prefix=''){
+export function createEngineeringFrameStrip(canvas:HTMLCanvasElement, onStatus:(ready:boolean)=>void,TOTAL=648,prefix='',fullHD=false){
  const ctx=canvas.getContext('2d',{alpha:false});
  const nav=navigator as Navigator & {deviceMemory?:number;connection?:{saveData?:boolean;effectiveType?:string;downlink?:number}};
  const coarse=matchMedia('(pointer: coarse)').matches;
  const constrained=coarse||(nav.deviceMemory??4)<=4;
  let format=selectEngineeringFrameFormat({memory:nav.deviceMemory,cores:nav.hardwareConcurrency,coarse,saveData:nav.connection?.saveData,connection:nav.connection?.effectiveType,downlink:nav.connection?.downlink,perfTier:document.documentElement.dataset.perfTier,physicalHeight:window.innerHeight*Math.min(devicePixelRatio||1,2)});
- const cacheLimit=()=>format===NATIVE?2:constrained?2:3;
- const pendingLimit=()=>format===NATIVE?1:constrained?1:2;
+ // Four 1080p frames per atlas keep the decoded size below the 720p atlas budget.
+ const high={width:1920,height:1080,columns:2,perAtlas:4,dir:'frames-v4',quality:'1080p'};
+ if(fullHD&&format===NATIVE&&!coarse&&(nav.deviceMemory??4)>=8&&
+    (nav.connection?.downlink??10)>=8&&window.innerHeight*devicePixelRatio>=1000)format=high;
+ const large=()=>format===high||format===NATIVE;
+ const cacheLimit=()=>large()?2:constrained?2:3;
+ const pendingLimit=()=>large()?1:constrained?1:2;
  let nativeMissSince=0;
 
  function sizeCanvas(){canvas.width=format.width;canvas.height=format.height;canvas.dataset.quality=format.quality;}
@@ -55,7 +60,7 @@ export function createEngineeringFrameStrip(canvas:HTMLCanvasElement, onStatus:(
  function downgrade(){
   if(format===SD)return;
   for(const [index,img] of pending)cancel(index,img);
-  cache.clear();retryAt.clear();format=format===NATIVE?HD:SD;nativeMissSince=0;painted=-1;delete canvas.dataset.frame;
+  cache.clear();retryAt.clear();format=format===high?NATIVE:large()?HD:SD;nativeMissSince=0;painted=-1;delete canvas.dataset.frame;
   sizeCanvas();status(false);
  }
  function load(index:number){
@@ -94,7 +99,7 @@ export function createEngineeringFrameStrip(canvas:HTMLCanvasElement, onStatus:(
    }
    status(true);
   }else{
-   if(format===NATIVE&&!nativeMissSince)nativeMissSince=performance.now();
+   if(large()&&!nativeMissSince)nativeMissSince=performance.now();
    // Preserve a nearby decoded frame while waiting; use the existing
    // chapter poster on a distant uncached jump, never a black canvas.
    if(painted<0||Math.abs(painted-desired)>18||engineeringChapterAt(painted/(TOTAL-1))!==engineeringChapterAt(desired/(TOTAL-1)))status(false);
@@ -117,13 +122,13 @@ export function createEngineeringFrameStrip(canvas:HTMLCanvasElement, onStatus:(
    const changed=next!==desired||visible!==active;
    const moving=next!==desired;
    desired=next;active=visible;
-   if(active&&format===NATIVE&&(document.documentElement.dataset.perfTier==='low'||(moving&&nativeMissSince>0&&performance.now()-nativeMissSince>700))){
+   if(active&&large()&&(document.documentElement.dataset.perfTier==='low'||(moving&&nativeMissSince>0&&performance.now()-nativeMissSince>700))){
     downgrade(); // prioritize responsive scrubbing over resolution if the native tier stalls
    }
    if(!active && changed){
     for(const [index,img] of pending)cancel(index,img);
     nativeMissSince=0;
-    if(format===NATIVE){cache.clear();painted=-1;status(false);}
+    if(large()){cache.clear();painted=-1;status(false);}
    }
    if(active&&(changed||!shown))paint();
   },

@@ -37,3 +37,11 @@ for(const [progress,frame] of [[0,0],[.5,2],[1,4],[.5,2],[0,0]]){
 }
 assert.equal(images.length-before,1);
 clip.destroy();
+
+window.innerHeight=1080;
+const master=createEngineeringFrameStrip(canvas as unknown as HTMLCanvasElement,()=>{},9,'disassembly/',true);
+master.update(1,true);
+assert.match(images.at(-1)!.src,/frames-v4\/atlas-02\.webp$/);
+images.at(-1)!.onerror!();
+assert.equal(canvas.dataset.quality,'native-720p');
+master.destroy();
