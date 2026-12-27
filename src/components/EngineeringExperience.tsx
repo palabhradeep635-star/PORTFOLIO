@@ -7,7 +7,7 @@ import { frameCount, fullHD } from './engineeringMedia';
 const hardware = frameCount > 0;
 const shots = [
  ...(hardware ? [
-  ['Disassembly','Embedded systems','Inside the','enclosure.','My work with the ESP32 starts with a question. What does the sensor need to measure?'],
+  ['Disassembly','Embedded systems','Inside the','enclosure.','A concept board inside a machined enclosure. In my own projects, I start with what the sensor needs to measure.'],
   ['Reassembly','Firmware · ESP32','Reading without','waiting.','I use non-blocking reads so the firmware can keep checking thresholds between measurements.'],
  ] : []),
  ['Model','Machine learning · model.py','Classifying','leaf disease.','In my plant disease project, the input is a photograph. I adapt a pretrained model to the leaf classes in the dataset.'],
@@ -144,7 +144,18 @@ export function EngineeringExperience(){
     if(range.current&&value!==lastRange){lastRange=value;range.current.value=String(value);}
    }
    // Both hardware chapters address the same frames in opposing directions.
-   frameStrip.current?.update(clamp(1-Math.abs(phase-1)),wasNear&&phase<=2&&!mq.matches&&!document.hidden);
+   if(frameStrip.current){
+    // Use one continuous source in both directions. Ease into the last frame
+    // and hold it for half a second before reversing the same camera move.
+    const t=clamp((1-Math.abs(phase-1))*16/15);
+    const finish=clamp((t-.8)/.2);
+    const source=t+.2*finish*finish*(1-finish);
+    const push=clamp((source-.52)/.48);
+    if(filmCanvas.current){
+     filmCanvas.current.style.scale=String(1+.18*push*push*(3-2*push));
+    }
+    frameStrip.current.update(source,wasNear&&phase<=2&&!mq.matches&&!document.hidden);
+   }
    if(active&&!document.hidden&&shown!==target&&!mq.matches)raf=requestAnimationFrame(update);
    else lastTime=0;
   }
