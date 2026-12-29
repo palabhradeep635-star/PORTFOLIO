@@ -2,7 +2,7 @@ name: Check reversible Engineering Journey
 on:
   push:
     branches: [resume/engineering-journey]
-    paths: [.github/workflows/wan-review.yml, 'src/components/EngineeringExperience.tsx', 'src/components/engineering-experience.css', 'src/components/engineeringFrameStrip.ts', 'tests/engineeringFrame*.test.ts']
+    paths: [.github/workflows/wan-review.yml, 'src/components/EngineeringExperience.tsx', 'src/components/engineering-experience.css', 'src/components/engineeringFrameStrip.ts', 'src/components/engineeringContinuum.ts', 'src/components/engineeringTimeline.ts', 'public/engineering/continuum/**', 'tests/engineering*.test.ts']
 permissions:
   contents: read
 jobs:
@@ -21,6 +21,7 @@ jobs:
           npm run lint
           node_modules/.bin/tsx tests/engineeringFrameQuality.test.ts
           node_modules/.bin/tsx tests/engineeringFrameStrip.test.ts
+          node_modules/.bin/tsx tests/engineeringTimeline.test.ts
           npm run build
       - name: Check full motion and reduced motion
         run: |
@@ -52,34 +53,41 @@ jobs:
              return state;
             };
             if(!reduce)assert.equal((await pos(-.5))[0],'expand');
-            const first=await pos(.05);
+            const first=await pos(4/42);
             assert.deepEqual(first.slice(0,3),['full',width,height]);
-            const controls = await stage.locator('header button').evaluateAll(buttons=>buttons.map(b=>{const r=b.getBoundingClientRect();return [r.left,r.right,r.width,r.height]}));
-            for(const [left,right,w,h] of controls)assert(left>=0&&right<=width+1&&w>0&&h>0,'film controls must fit the viewport: '+JSON.stringify(controls));
+            const controls=await stage.locator('header button').evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect();return [r.left,r.right,r.width,r.height]}));
+            for(const [left,right,w,h] of controls)assert(left>=0&&right<=width+1&&w>0&&h>0,'film controls fit viewport');
+            assert.equal(await stage.locator('nav button').count(),7);
             if(width>500){
              await stage.locator('header button').first().hover();
              assert.equal(await page.locator('.minimal-cursor-layer').getAttribute('data-cursor-state'),'interactive');
             }
-            const peak=await pos(.2),back=await pos(.35);
-            if(reduce)assert.equal(first[3],'poster');
+            const macro=await pos(13/42);
+            assert.equal(macro[4],'Inside the chip');
+            if(reduce){assert.equal(first[3],'poster');assert.equal(macro[3],'poster');}
             else{
-             assert.equal(peak[3],'frames');
-             assert(peak[5]>first[5]&&Math.abs(first[5]-back[5])<=2);
-             const times=await page.evaluate(async()=>{
-              const a=document.querySelector('#engineering-track'),top=a.getBoundingClientRect().top+scrollY;
-              const times=[];let t=performance.now();
-              for(let n=0;n<65;n++){
-               const now=await new Promise(requestAnimationFrame);
-               if(n)times.push(now-t);
-               t=now;
-               scrollTo({top:top+(.35-.3*n/64)*(a.offsetHeight-innerHeight),behavior:'instant'});
-              }
-              return times.sort((a,b)=>a-b);
-             });
-             console.log('TIMING',width,'median/p95 ms',times[32],times[60]);
+             assert.equal(first[3],'frames');
+             assert.equal(macro[3],'continuum');
+             const rev=await pos(22/42);
+             assert.equal(rev[3],'frames');
+             assert(Math.abs(rev[5]-first[5])<=3,'original footage must return to the same frame');
+             const sample=async seconds=>{
+              const v=await pos(seconds/42);
+              await page.waitForTimeout(800);
+              const pixel=await stage.locator('.engineering-continuum-canvas').evaluate(c=>{
+               const arr=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+               let lit=0,total=0;for(let i=0;i<arr.length;i+=400){lit+=arr[i]+arr[i+1]+arr[i+2]>30?1:0;total++;}
+               return lit/total;
+              });
+              return [v,pixel];
+             };
+             const [connected,lit]=await sample(28.8);assert.equal(connected[4],'Connection');assert(lit>.1,'desk must draw');
+             const [software,lit2]=await sample(32);assert.equal(software[4],'Software');assert(lit2>.1,'screen must draw');
+             const [ending,lit3]=await sample(39);assert.equal(ending[4],'Finale');assert(lit3>.06,'hand must draw before blackout');
+             await pos(41.8/42);assert.equal(await stage.locator('.engineering-blackout').evaluate(el=>getComputedStyle(el).opacity),'1');
+             await pos(32/42);assert.equal(await stage.locator('.engineering-blackout').evaluate(el=>getComputedStyle(el).opacity),'0');
             }
-            assert.equal((await pos(.9))[4],'Backend');
-            assert.equal((await pos(.05))[4],'Disassembly');
+            assert.equal((await pos(4/42))[4],'Enclosure');
             await stage.locator('header button').last().evaluate(b=>b.click());
             await page.waitForTimeout(2800);
             assert.equal(await stage.getAttribute('data-phase'),'hidden');
