@@ -153,10 +153,13 @@ export function createEngineeringContinuum(canvas:HTMLCanvasElement){
   camera(ctx,scale*(1+.17*hit),focusX,focusY,()=>{picture(ctx,assets.desk);cable(ctx,t);display(ctx,screen,t);},roll,-H*.98*fall);
   ctx.restore();
   const reach=ease(37.9,39.05,t);
-  if(assets.hand&&reach>0&&fall<.85){
-   ctx.save();ctx.globalAlpha=(1-ease(39.19,39.62,t));
+  const release=ease(39.12,39.68,t);
+  if(assets.hand&&reach>0&&release<1){
+   ctx.save();
    const width=W*lerp(.18,1.45,reach),height=width*assets.hand.height/assets.hand.width;
-   ctx.translate(lerp(W*1.13,W*.60,reach),lerp(H*1.14,H*.51,reach));ctx.rotate(lerp(.34,-.12,reach));
+   // Real occlusion: the palm stays opaque and sweeps out of view as the
+   // camera falls, instead of dissolving into a transparent ghost.
+   ctx.translate(lerp(W*1.13,W*.60,reach)+W*1.65*release,lerp(H*1.14,H*.51,reach)-H*.28*release);ctx.rotate(lerp(.34,-.12,reach)+.55*release);
    // The palm travels toward the lens and physically fills the image at impact.
    ctx.drawImage(assets.hand,-width*.49,-height*.43,width,height);
    ctx.restore();

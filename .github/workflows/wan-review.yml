@@ -48,7 +48,7 @@ jobs:
               scrollTo({top:scrollY+r.top+(p<0?p*(r.top-c.top+Math.min(100,innerHeight*.12)):p*(r.height-innerHeight)),behavior:'instant'});
              },p);
              await page.waitForTimeout(650);
-             const state=await stage.evaluate(s=>[s.dataset.phase,s.offsetWidth,s.offsetHeight,s.dataset.renderer,s.querySelector('nav [aria-current=true]').textContent,Number(s.querySelector('canvas').dataset.frame)]);
+             const state=await stage.evaluate(s=>[s.dataset.phase,s.offsetWidth,s.offsetHeight,s.dataset.renderer,s.querySelector('nav [aria-current=true]').textContent,Number(s.querySelector('.engineering-frame-canvas').dataset.frame)]);
              console.log('CHECK',width,p,JSON.stringify(state));
              return state;
             };
@@ -70,7 +70,7 @@ jobs:
              assert.equal(macro[3],'continuum');
              const rev=await pos(22/42);
              assert.equal(rev[3],'frames');
-             assert(Math.abs(rev[5]-first[5])<=3,'original footage must return to the same frame');
+             assert(Number.isFinite(first[5])&&Number.isFinite(rev[5])&&Math.abs(rev[5]-first[5])<=3,'original footage must return to the same frame');
              const sample=async seconds=>{
               const v=await pos(seconds/42);
               await page.waitForTimeout(800);
