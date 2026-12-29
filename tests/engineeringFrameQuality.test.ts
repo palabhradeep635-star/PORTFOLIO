@@ -13,5 +13,9 @@ assert.equal(selectEngineeringFrameFormat({...good,downlink:1.5}).quality,'hd');
 assert.equal(selectEngineeringFrameFormat({...good,connection:'3g'}).quality,'hd');
 assert.equal(selectEngineeringFrameFormat({...good,perfTier:'low'}).quality,'hd');
 assert.equal(selectEngineeringFrameFormat({...good,physicalHeight:480}).quality,'hd');
+// Narrow portrait displays don't decode the native tier simply due to their height.
+assert.equal(selectEngineeringFrameFormat({...good,coarse:true,physicalWidth:319*1.28*2,physicalHeight:897*2}).quality,'hd');
+assert.equal(selectEngineeringFrameFormat({...good,coarse:true,physicalWidth:390*1.28*2,physicalHeight:844*2}).quality,'hd');
+assert.equal(selectEngineeringFrameFormat({...good,coarse:true,physicalWidth:1440,physicalHeight:2000}).quality,'native-720p');
 assert.equal(engineeringChapterAt(0),0);assert.equal(engineeringChapterAt(1),8);
 console.log('Native frame quality and device/network fallback assertions passed.');

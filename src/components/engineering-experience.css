@@ -122,3 +122,15 @@
   .engineering-still[data-source=true]{transform:translateY(calc(3% - 6% * var(--travel)))}
  }
 }
+
+/* The film's controls must fit the 319px-wide view as well as desktop.
+   Keep the existing editorial typography and put the two touch targets on a
+   separate row when there isn't space beside the section label. */
+@media (max-width: 430px) and (orientation: portrait) {
+ .engineering-stage-ui { padding-inline: clamp(14px, 4.5vw, 20px); }
+ .engineering-stage-ui header { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+ .engineering-label { max-width:none; white-space:nowrap; }
+ .engineering-stage-ui header>div { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px; }
+ .engineering-stage-ui header button { min-width:0; min-height:36px; padding:8px 10px; white-space:normal; }
+ .engineering-stage-copy { margin-top:14px; }
+}

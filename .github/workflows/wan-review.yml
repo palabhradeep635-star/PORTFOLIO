@@ -2,7 +2,7 @@ name: Check reversible Engineering Journey
 on:
   push:
     branches: [resume/engineering-journey]
-    paths: [.github/workflows/wan-review.yml]
+    paths: [.github/workflows/wan-review.yml, 'src/components/EngineeringExperience.tsx', 'src/components/engineering-experience.css', 'src/components/engineeringFrameStrip.ts', 'tests/engineeringFrame*.test.ts']
 permissions:
   contents: read
 jobs:
@@ -33,7 +33,7 @@ jobs:
           (async()=>{
            const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
            try {
-           for(const [width,height,reduce] of [[1440,900,false],[390,844,false],[375,812,true]]){
+           for(const [width,height,reduce] of [[1440,900,false],[390,844,false],[319,897,false],[375,812,true]]){
             const page=await browser.newPage({viewport:{width,height},hasTouch:width<500,isMobile:width<500,reducedMotion:reduce?'reduce':'no-preference'});
             const failures=[];
             page.on('response',r=>{if(r.url().includes('/engineering/')&&!r.ok())failures.push(r.status())});
@@ -54,6 +54,8 @@ jobs:
             if(!reduce)assert.equal((await pos(-.5))[0],'expand');
             const first=await pos(.05);
             assert.deepEqual(first.slice(0,3),['full',width,height]);
+            const controls = await stage.locator('header button').evaluateAll(buttons=>buttons.map(b=>{const r=b.getBoundingClientRect();return [r.left,r.right,r.width,r.height]}));
+            for(const [left,right,w,h] of controls)assert(left>=0&&right<=width+1&&w>0&&h>0,'film controls must fit the viewport: '+JSON.stringify(controls));
             if(width>500){
              await stage.locator('header button').first().hover();
              assert.equal(await page.locator('.minimal-cursor-layer').getAttribute('data-cursor-state'),'interactive');

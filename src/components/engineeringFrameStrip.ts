@@ -10,7 +10,7 @@ export const engineeringChapterAt=(p:number)=>p<.076?0:p<.213?1:p<.279?2:p<.393?
 const NATIVE={width:1280,height:720,columns:3,perAtlas:12,dir:'frames-v3',quality:'native-720p'};
 const HD={width:864,height:486,columns:4,perAtlas:12,dir:'frames-v2',quality:'hd'};
 const SD={width:432,height:244,columns:6,perAtlas:24,dir:'frames-v1',quality:'sd'};
-export type EngineeringFrameCapabilities={memory?:number;cores?:number;coarse:boolean;saveData?:boolean;connection?:string;downlink?:number;perfTier?:string;physicalHeight:number;};
+export type EngineeringFrameCapabilities={memory?:number;cores?:number;coarse:boolean;saveData?:boolean;connection?:string;downlink?:number;perfTier?:string;physicalHeight:number;physicalWidth?:number;};
 /** Preserve native detail when the device budget permits. Existing smaller tiers remain intact. */
 export function selectEngineeringFrameFormat(c:EngineeringFrameCapabilities){
  if(c.saveData||(c.memory??4)<=1)return SD;
@@ -18,7 +18,11 @@ export function selectEngineeringFrameFormat(c:EngineeringFrameCapabilities){
  // Touch devices with unknown/limited memory retain balanced assets; a 3×4
  // native atlas is ~42 MiB decoded. The high tier never caches more than two.
  const enoughMemory=c.coarse?(c.memory??4)>=6:(c.memory??8)>=4;
- if(networkOkay&&enoughMemory&&(c.cores??4)>=4&&c.perfTier!=='low'&&c.physicalHeight>=600)return NATIVE;
+ // A portrait screen displays a landscape image, not a viewport-height image.
+ // Account for its editorial crop before selecting a tier; a 319–390px phone
+ // doesn't need to decode a 1280px atlas just because the screen is tall.
+ const usefulHeight=c.physicalWidth===undefined?c.physicalHeight:Math.min(c.physicalHeight,c.physicalWidth*9/16);
+ if(networkOkay&&enoughMemory&&(c.cores??4)>=4&&c.perfTier!=='low'&&usefulHeight>=600)return NATIVE;
  return HD;
 }
 export function createEngineeringFrameStrip(canvas:HTMLCanvasElement, onStatus:(ready:boolean)=>void,TOTAL=648,prefix='',fullHD=false){
@@ -26,7 +30,13 @@ export function createEngineeringFrameStrip(canvas:HTMLCanvasElement, onStatus:(
  const nav=navigator as Navigator & {deviceMemory?:number;connection?:{saveData?:boolean;effectiveType?:string;downlink?:number}};
  const coarse=matchMedia('(pointer: coarse)').matches;
  const constrained=coarse||(nav.deviceMemory??4)<=4;
- let format=selectEngineeringFrameFormat({memory:nav.deviceMemory,cores:nav.hardwareConcurrency,coarse,saveData:nav.connection?.saveData,connection:nav.connection?.effectiveType,downlink:nav.connection?.downlink,perfTier:document.documentElement.dataset.perfTier,physicalHeight:window.innerHeight*Math.min(devicePixelRatio||1,2)});
+ const pixelRatio=Math.min(devicePixelRatio||1,2);
+ const viewportWidth=window.innerWidth||window.innerHeight*16/9;
+ const portrait=viewportWidth<=window.innerHeight;
+ // 1.28 is the persistent portrait crop. The brief macro push should not
+ // promote the whole film into a larger memory tier on narrow phones.
+ const framedWidth=portrait?viewportWidth*1.28:viewportWidth;
+ let format=selectEngineeringFrameFormat({memory:nav.deviceMemory,cores:nav.hardwareConcurrency,coarse,saveData:nav.connection?.saveData,connection:nav.connection?.effectiveType,downlink:nav.connection?.downlink,perfTier:document.documentElement.dataset.perfTier,physicalHeight:window.innerHeight*pixelRatio,physicalWidth:framedWidth*pixelRatio});
  // Four 1080p frames per atlas keep the decoded size below the 720p atlas budget.
  const high={width:1920,height:1080,columns:2,perAtlas:4,dir:'frames-v4',quality:'1080p'};
  if(fullHD&&format===NATIVE&&!coarse&&(nav.deviceMemory??4)>=8&&
@@ -102,7 +112,7 @@ export function createEngineeringFrameStrip(canvas:HTMLCanvasElement, onStatus:(
    if(large()&&!nativeMissSince)nativeMissSince=performance.now();
    // Preserve a nearby decoded frame while waiting; use the existing
    // chapter poster on a distant uncached jump, never a black canvas.
-   if(painted<0||Math.abs(painted-desired)>18||engineeringChapterAt(painted/(TOTAL-1))!==engineeringChapterAt(desired/(TOTAL-1)))status(false);
+   if(painted<0||Math.abs(painted-desired)>18||(!prefix&&engineeringChapterAt(painted/(TOTAL-1))!==engineeringChapterAt(desired/(TOTAL-1))))status(false);
    load(atlas);
   }
   const offset=desired%format.perAtlas;
