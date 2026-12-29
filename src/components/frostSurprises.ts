@@ -13,6 +13,9 @@ export function createFrostSurprises(low: boolean, rng: () => number = Math.rand
   function advance(dt: number, lane: number, santaReady: boolean, newYearActive = false) {
     if (!Number.isFinite(dt) || dt <= 0 || lane <= 0) return;
     dt = Math.min(dt, .1); // no catch-up bursts after visibility changes
+    // A visit must end at the Christmas cutoff, including an already-open tab.
+    if(state.kind==='santa'&&!santaReady){last='santa';state.kind=null;state.age=0;state.progress=0;delay=.9;}
+
     if (newYearActive && !newYearStarted) {
       newYearStarted = true; celebrateNext = true;
       if (!state.kind) delay = Math.min(delay, .24);
