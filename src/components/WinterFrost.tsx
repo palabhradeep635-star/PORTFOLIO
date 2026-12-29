@@ -6,6 +6,7 @@ import { createFrostSurprises } from './frostSurprises';
 import { paintCelebrationLights, paintCelebrationFireworks } from './frostCelebration';
 import { isNewYearFrostActive, newYearPhase, newYearCountdownText } from './newYearFrost';
 import { paintMidnightSpectacle } from './newYearSpectacle';
+import { createPrepCrew, advancePrepCrew, prepCrewPose, PREP_COLUMNS, PREP_ROWS } from './frostPrepCrew';
 import { santaGiftPhase } from './santaGiftPhase';
 import { isChristmasSantaActive } from './frostSeason';
 import { childrenBuilt, childrenPose, childrenPlayPose, CHILDREN_PLAY_COLUMNS, CHILDREN_PLAY_ROWS, CHILDREN_ATLAS_COLUMNS, CHILDREN_ATLAS_ROWS, createChildrenIdle, advanceChildrenIdle } from './frostChildrenTimeline';
@@ -78,13 +79,14 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     const low = matchMedia('(pointer: coarse)').matches || nav.connection?.saveData || (nav.deviceMemory ?? 4) <= 4 || document.documentElement.dataset.perfTier === 'low';
     let disposed = false, ready = false, visible = false, raf = 0, last = 0, lastScroll = -Infinity;
     let fullW = 0, laneW = 0, inset = 0, h = 0, ground = 0, step = 5, snow = new Float64Array(0), driftProfile = new Float32Array(0);
-    let tractor: HTMLImageElement[] = [], tree: HTMLImageElement, gifts: HTMLImageElement, children: HTMLImageElement | undefined, playChildren: HTMLImageElement | undefined, santa: HTMLImageElement | undefined;
+    let tractor: HTMLImageElement[] = [], tree: HTMLImageElement, gifts: HTMLImageElement, children: HTMLImageElement | undefined, playChildren: HTMLImageElement | undefined, prepCrew: HTMLImageElement | undefined, santa: HTMLImageElement | undefined;
     let dumpSprite: HTMLImageElement | undefined,turnSprite:HTMLImageElement|undefined;
     const dumpBlend=document.createElement('canvas');
     dumpBlend.width=dumpAtlas.cellWidth;dumpBlend.height=dumpAtlas.cellHeight;
     const blendCtx=dumpBlend.getContext('2d',{alpha:true});
     let childrenTime=0, childrenFrame=0, rimLanded=0;
     const childrenIdle=createChildrenIdle();
+    const prepState=createPrepCrew();let prepTime=0,prepFrame=0;
     let tractorX = 0, tractorW = 0, tractorH = 0, treeH = 0, giftW = 0, giftH = 0;
     let velocity = 0, phase: 'park' | 'clear' | 'dump' | 'watch' | 'turn' | 'return' = 'park';
     let heading:TractorHeading=1,turnOrigin=0;
@@ -296,6 +298,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       const gust = festive.kind === 'flurry' ? Math.sin(Math.PI * festive.progress) * festive.direction * (low ? 9 : 16) : 0;
       fallenMass+=accumulateSnow(snow,driftProfile,step,dt);
       if(children)childrenTime += dt;
+      if(prepCrew){prepTime+=dt;advancePrepCrew(prepState,prepTime,isNewYearFrostActive());}
       // Sparse snowfall across the whole glass capsule, behind all links.
       // Distinct depths/speeds, gentle turbulence and soft ice sprites.
       flakeTime += dt;
@@ -642,6 +645,17 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
         }else ctx!.drawImage(children,(n%CHILDREN_ATLAS_COLUMNS)*width,Math.floor(n/CHILDREN_ATLAS_COLUMNS)*height,width,height,
           sceneX-sceneW/2,base-sceneH,sceneW,sceneH);
       }
+      if(prepCrew&&laneW>=235){
+        // Independent group of three helpers, with real space between the
+        // snowman crew and the preparation props. Keep the moving plough
+        // in the foreground and never crowd a collapsed mobile capsule.
+        const sw=prepCrew.width/PREP_COLUMNS,sh=prepCrew.height/PREP_ROWS;
+        const ph=Math.min(ground*.82,mobile?25:39),pw=ph*sw/sh;
+        const px=clamp(laneW*(mobile?.23:.30),pw/2+8,laneW-pw/2-8);
+        prepFrame=prepCrewPose(prepState,prepTime,still);
+        shadow(px,pw*.86);
+        ctx!.drawImage(prepCrew,(prepFrame%PREP_COLUMNS)*sw,Math.floor(prepFrame/PREP_COLUMNS)*sh,sw,sh,px-pw/2,ground-ph+.1,pw,ph);
+      }
       paintSurprise(still,mobile,giftX,scene,visit);
       const countdown=newYearCountdownText();
       if(countdown!==null){
@@ -727,7 +741,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       ctx!.globalAlpha=1;ctx!.restore();
       if(time-lastStats>250||el.dataset.phase!==phase){
         lastStats=time;el.dataset.phase=phase;el.dataset.dropped=String(dropped);el.dataset.snow=String(Math.round(snow.reduce((a,b)=>a+b,0)));el.dataset.capacity=String(Math.round(ploughCapacity(tractorW)));el.dataset.fallenMass=String(Math.round(fallenMass));el.dataset.dumpedMass=String(Math.round(dumpedMass));el.dataset.dumpX=String(Math.round(lastDumpX));el.dataset.reverseTarget=String(Math.round(reverseTarget));el.dataset.frontier=String(Math.round(frontier));el.dataset.roofMass=String(roofSnow.mass.toFixed(2));el.dataset.roofClumps=String(roofSnow.clumps.length);el.dataset.roofShed=String(roofSnow.shed.toFixed(2));el.dataset.roofLanded=String(roofSnow.landed.toFixed(2));el.dataset.dumpAtlasReady=String(Boolean(dumpSprite));el.dataset.dumpStage=mechanism?.stage??'forward';el.dataset.dumpYaw=(mechanism?.yaw??0).toFixed(2);el.dataset.dumpTilt=(mechanism?.tip??0).toFixed(2);el.dataset.dumpReleased=(mechanism?.release??0).toFixed(2);el.dataset.tractorWidth=String(Math.round(tractorW));el.dataset.tractorHeading=String(heading);el.dataset.turnFrame=(turn?.frame??(heading===-1?LEFT_FACING_FRAME:0)).toFixed(2);el.dataset.turnAtlasReady=String(Boolean(turnSprite));el.dataset.bucketSnowVisible=String(Boolean(loadShape));
-        el.dataset.speed=String(Math.round(velocity*10)/10);el.dataset.payload=String(Math.round(heap));el.dataset.lane=String(Math.round(laneW));el.dataset.spillDepth=String(Math.round(deepest));el.dataset.tractorX=String(Math.round(tractorX*10)/10);el.dataset.idle=idleAction;el.dataset.idleCount=String(idleCount);el.dataset.airborne=String(spill.length);el.dataset.landed=String(landed.length);el.dataset.landedTotal=String(landedTotal);el.dataset.melted=String(meltedTotal);el.dataset.childrenFrame=String(childrenFrame);el.dataset.childrenAction=childrenBuilt(childrenTime)?childrenIdle.action:"build";el.dataset.childrenPlayReady=String(Boolean(playChildren));el.dataset.navFlakes=String(flakes.length);el.dataset.rimLanded=String(rimLanded);el.dataset.surprise=festive.kind??'sleep';el.dataset.surpriseCount=String(festive.count);el.dataset.midnightShows=String(midnightCount);el.dataset.countdown=newYearCountdownText()??'none';el.dataset.celebrationAllowed=String(isNewYearFrostActive());el.dataset.santaReady=String(Boolean(santa&&isChristmasSantaActive()));el.dataset.santaVisit=visit?(visit.stopped?'giving':visit.dwell===1?'departing':'arriving'):'none';el.dataset.santaGifts=String(visit?Number(visit.first===1)+Number(visit.second===1):0);
+        el.dataset.speed=String(Math.round(velocity*10)/10);el.dataset.payload=String(Math.round(heap));el.dataset.lane=String(Math.round(laneW));el.dataset.spillDepth=String(Math.round(deepest));el.dataset.tractorX=String(Math.round(tractorX*10)/10);el.dataset.idle=idleAction;el.dataset.idleCount=String(idleCount);el.dataset.airborne=String(spill.length);el.dataset.landed=String(landed.length);el.dataset.landedTotal=String(landedTotal);el.dataset.melted=String(meltedTotal);el.dataset.childrenFrame=String(childrenFrame);el.dataset.childrenAction=childrenBuilt(childrenTime)?childrenIdle.action:"build";el.dataset.childrenPlayReady=String(Boolean(playChildren));el.dataset.prepCrewReady=String(Boolean(prepCrew));el.dataset.prepAction=prepState.playing?prepState.action:"rest";el.dataset.prepCount=String(prepState.count);el.dataset.prepFrame=String(prepFrame);el.dataset.navFlakes=String(flakes.length);el.dataset.rimLanded=String(rimLanded);el.dataset.surprise=festive.kind??'sleep';el.dataset.surpriseCount=String(festive.count);el.dataset.midnightShows=String(midnightCount);el.dataset.countdown=newYearCountdownText()??'none';el.dataset.celebrationAllowed=String(isNewYearFrostActive());el.dataset.santaReady=String(Boolean(santa&&isChristmasSantaActive()));el.dataset.santaVisit=visit?(visit.stopped?'giving':visit.dwell===1?'departing':'arriving'):'none';el.dataset.santaGifts=String(visit?Number(visit.first===1)+Number(visit.second===1):0);
       }
     }
     const tick=(now:number)=>{
@@ -769,6 +783,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     if(isChristmasSantaActive())sprite('santa-sleigh').then(img=>{if(!disposed&&isChristmasSantaActive()){santa=img;if(ready){paint(performance.now());}}}).catch(()=>{});
     sprite('snowman-children-v4').then(img=>{if(!disposed){children=img;if(ready){paint(performance.now());}}}).catch(()=>{});
     if(!reduce.matches)sprite('snowman-children-play').then(img=>{if(!disposed)playChildren=img;}).catch(()=>{});
+    sprite('winter-preparation-crew').then(img=>{if(!disposed){prepCrew=img;if(ready)paint(performance.now());}}).catch(()=>{});
     window.addEventListener('scroll',onScroll,{passive:true});document.addEventListener('visibilitychange',updateVisibility);reduce.addEventListener('change',preferences);
     giftButton?.addEventListener('pointerenter',bump);giftButton?.addEventListener('focus',bump);
     return()=>{disposed=true;cancelAnimationFrame(raf);resize.disconnect();mutation.disconnect();window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onViewportResize);document.removeEventListener('visibilitychange',updateVisibility);reduce.removeEventListener('change',preferences);giftButton?.removeEventListener('pointerenter',bump);giftButton?.removeEventListener('focus',bump);el.style.opacity='0';overflow.style.visibility='hidden';};
