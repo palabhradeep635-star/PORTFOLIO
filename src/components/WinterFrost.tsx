@@ -4,7 +4,7 @@ import { isWrappedCampaignBannerActive, WRAPPED_2026_CONFIG } from '../features/
 import './winter-frost.css';
 import { createFrostSurprises } from './frostSurprises';
 import { paintCelebrationLights, paintCelebrationFireworks } from './frostCelebration';
-import { isNewYearFrostActive, newYearPhase, midnightCountdown } from './newYearFrost';
+import { isNewYearFrostActive, newYearPhase, newYearCountdownText } from './newYearFrost';
 import { paintMidnightSpectacle } from './newYearSpectacle';
 import { santaGiftPhase } from './santaGiftPhase';
 import { isChristmasSantaActive } from './frostSeason';
@@ -291,7 +291,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     }
     function simulate(dt: number) {
       elapsed += dt;
-      surprises.advance(dt, laneW, Boolean(isChristmasSantaActive() && santa && children && childrenBuilt(childrenTime)), isNewYearFrostActive());
+      surprises.advance(dt, laneW, Boolean(isChristmasSantaActive() && santa && children && childrenBuilt(childrenTime)), isNewYearFrostActive(), isNewYearFrostActive());
       if(festive.kind==='newyear'&&festive.count!==lastMidnightEvent){lastMidnightEvent=festive.count;midnightCount++;signature=midnightCount===1&&!seenMidnight();if(signature)markMidnight();}
       const gust = festive.kind === 'flurry' ? Math.sin(Math.PI * festive.progress) * festive.direction * (low ? 9 : 16) : 0;
       fallenMass+=accumulateSnow(snow,driftProfile,step,dt);
@@ -416,7 +416,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     }
     function paintSpill() {
       const midnight=visible&&!reduce.matches&&festive.kind==='newyear';
-      const celebrating=visible&&!reduce.matches&&(festive.kind==='celebration'||midnight);
+      const celebrating=visible&&!reduce.matches&&isNewYearFrostActive()&&(festive.kind==='celebration'||midnight);
       if (!spill.length && !landed.length && !celebrating && !fxDirty) return;
       if (spill.length || landed.length || celebrating) ensureSpill();
       // The snow plume occupies only a small fraction of the viewport.
@@ -533,8 +533,6 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       // Keep the magic in the lower rim, behind links; never add a new full-page effect.
       const height = Math.min(ground*.68, mobile ? 24 : 30);
       if (height < 8) return;
-      const countdown=midnightCountdown();
-      if(countdown!==null){ctx!.save();ctx!.fillStyle='#ffe5aa';ctx!.strokeStyle='#17141a';ctx!.lineWidth=1.5;ctx!.font='700 '+(mobile?11:14)+'px ui-monospace, monospace';ctx!.textAlign='center';ctx!.strokeText(String(countdown),laneW/2,ground-3);ctx!.fillText(String(countdown),laneW/2,ground-3);ctx!.restore();return;}
       if (still) { if(isChristmasSantaActive())santaScene(laneW*.36,ground,height,1,1); if(isNewYearFrostActive()){ctx!.save();ctx!.font='700 9px ui-monospace, monospace';ctx!.fillStyle='#ffe2a3';ctx!.textAlign='center';ctx!.fillText('2027',laneW*.52,ground-3);ctx!.restore();} return; }
       if (!festive.kind) return;
       const p = festive.progress, envelope = Math.sin(Math.PI*p), dir = festive.direction;
@@ -645,6 +643,17 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
           sceneX-sceneW/2,base-sceneH,sceneW,sceneH);
       }
       paintSurprise(still,mobile,giftX,scene,visit);
+      const countdown=newYearCountdownText();
+      if(countdown!==null){
+        // Real IST countdown from Dec 31 00:00. An unobtrusive lower-rim
+        // readout leaves preparation and navigation visible all day.
+        ctx!.save();ctx!.fillStyle='#ffe5aa';ctx!.strokeStyle='#17141a';ctx!.lineWidth=1.7;
+        const finalSeconds=countdown.length<=2;
+        ctx!.font='700 '+(finalSeconds?(mobile?12:16):(mobile?9:11))+'px ui-monospace, monospace';
+        ctx!.textAlign='center';
+        const label=finalSeconds?countdown:(mobile?countdown:'T− '+countdown);
+        ctx!.strokeText(label,laneW/2,ground-3);ctx!.fillText(label,laneW/2,ground-3);ctx!.restore();
+      }
       const mechanism=phase==='dump'?dumpMotion():null,turn=phase==='turn'?turnMotion():null;
       const lip=mechanism&&dumpSprite?projectedAttachment('front',mechanism.frame)
         :(turn||heading===-1)&&turnSprite?projectedAttachment('front',turn?.frame??LEFT_FACING_FRAME,turnAtlas)
@@ -718,7 +727,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       ctx!.globalAlpha=1;ctx!.restore();
       if(time-lastStats>250||el.dataset.phase!==phase){
         lastStats=time;el.dataset.phase=phase;el.dataset.dropped=String(dropped);el.dataset.snow=String(Math.round(snow.reduce((a,b)=>a+b,0)));el.dataset.capacity=String(Math.round(ploughCapacity(tractorW)));el.dataset.fallenMass=String(Math.round(fallenMass));el.dataset.dumpedMass=String(Math.round(dumpedMass));el.dataset.dumpX=String(Math.round(lastDumpX));el.dataset.reverseTarget=String(Math.round(reverseTarget));el.dataset.frontier=String(Math.round(frontier));el.dataset.roofMass=String(roofSnow.mass.toFixed(2));el.dataset.roofClumps=String(roofSnow.clumps.length);el.dataset.roofShed=String(roofSnow.shed.toFixed(2));el.dataset.roofLanded=String(roofSnow.landed.toFixed(2));el.dataset.dumpAtlasReady=String(Boolean(dumpSprite));el.dataset.dumpStage=mechanism?.stage??'forward';el.dataset.dumpYaw=(mechanism?.yaw??0).toFixed(2);el.dataset.dumpTilt=(mechanism?.tip??0).toFixed(2);el.dataset.dumpReleased=(mechanism?.release??0).toFixed(2);el.dataset.tractorWidth=String(Math.round(tractorW));el.dataset.tractorHeading=String(heading);el.dataset.turnFrame=(turn?.frame??(heading===-1?LEFT_FACING_FRAME:0)).toFixed(2);el.dataset.turnAtlasReady=String(Boolean(turnSprite));el.dataset.bucketSnowVisible=String(Boolean(loadShape));
-        el.dataset.speed=String(Math.round(velocity*10)/10);el.dataset.payload=String(Math.round(heap));el.dataset.lane=String(Math.round(laneW));el.dataset.spillDepth=String(Math.round(deepest));el.dataset.tractorX=String(Math.round(tractorX*10)/10);el.dataset.idle=idleAction;el.dataset.idleCount=String(idleCount);el.dataset.airborne=String(spill.length);el.dataset.landed=String(landed.length);el.dataset.landedTotal=String(landedTotal);el.dataset.melted=String(meltedTotal);el.dataset.childrenFrame=String(childrenFrame);el.dataset.childrenAction=childrenBuilt(childrenTime)?childrenIdle.action:"build";el.dataset.childrenPlayReady=String(Boolean(playChildren));el.dataset.navFlakes=String(flakes.length);el.dataset.rimLanded=String(rimLanded);el.dataset.surprise=festive.kind??'sleep';el.dataset.surpriseCount=String(festive.count);el.dataset.midnightShows=String(midnightCount);el.dataset.santaReady=String(Boolean(santa&&isChristmasSantaActive()));el.dataset.santaVisit=visit?(visit.stopped?'giving':visit.dwell===1?'departing':'arriving'):'none';el.dataset.santaGifts=String(visit?Number(visit.first===1)+Number(visit.second===1):0);
+        el.dataset.speed=String(Math.round(velocity*10)/10);el.dataset.payload=String(Math.round(heap));el.dataset.lane=String(Math.round(laneW));el.dataset.spillDepth=String(Math.round(deepest));el.dataset.tractorX=String(Math.round(tractorX*10)/10);el.dataset.idle=idleAction;el.dataset.idleCount=String(idleCount);el.dataset.airborne=String(spill.length);el.dataset.landed=String(landed.length);el.dataset.landedTotal=String(landedTotal);el.dataset.melted=String(meltedTotal);el.dataset.childrenFrame=String(childrenFrame);el.dataset.childrenAction=childrenBuilt(childrenTime)?childrenIdle.action:"build";el.dataset.childrenPlayReady=String(Boolean(playChildren));el.dataset.navFlakes=String(flakes.length);el.dataset.rimLanded=String(rimLanded);el.dataset.surprise=festive.kind??'sleep';el.dataset.surpriseCount=String(festive.count);el.dataset.midnightShows=String(midnightCount);el.dataset.countdown=newYearCountdownText()??'none';el.dataset.celebrationAllowed=String(isNewYearFrostActive());el.dataset.santaReady=String(Boolean(santa&&isChristmasSantaActive()));el.dataset.santaVisit=visit?(visit.stopped?'giving':visit.dwell===1?'departing':'arriving'):'none';el.dataset.santaGifts=String(visit?Number(visit.first===1)+Number(visit.second===1):0);
       }
     }
     const tick=(now:number)=>{

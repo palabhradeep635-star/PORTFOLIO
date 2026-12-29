@@ -11,11 +11,11 @@ export function createFrostSurprises(low: boolean, rng: () => number = Math.rand
   const random = (a: number, b: number) => a + unit(rng()) * (b - a);
   let delay = random(3.5, 6.5), duration = 1, last: FrostSurprise | null = null, sinceSanta = 3, sinceCelebration = 3, sinceNewYear = 0, newYearStarted = false, celebrateNext = false;
   const state: FrostSurpriseState = { kind: null, progress: 0, age: 0, direction: 1, count: 0 };
-  function advance(dt: number, lane: number, santaReady: boolean, newYearActive = false) {
+  function advance(dt: number, lane: number, santaReady: boolean, newYearActive = false, celebrationAllowed = true) {
     if (!Number.isFinite(dt) || dt <= 0 || lane <= 0) return;
     dt = Math.min(dt, .1); // no catch-up bursts after visibility changes
     // A visit must end at the Christmas cutoff, including an already-open tab.
-    if(state.kind==='santa'&&!santaReady){last='santa';state.kind=null;state.age=0;state.progress=0;delay=.9;}
+    if((state.kind==='santa'&&!santaReady)||(state.kind==='celebration'&&!celebrationAllowed)){last=state.kind;state.kind=null;state.age=0;state.progress=0;delay=.9;}
 
     if (newYearActive && !newYearStarted) {
       newYearStarted = true; celebrateNext = true;
@@ -40,10 +40,10 @@ export function createFrostSurprises(low: boolean, rng: () => number = Math.rand
     delay -= dt;
     if (delay > 0) return;
     const available: FrostSurprise[] = newYearActive ? [...kinds, 'newyear'] : kinds;
-    const options = available.filter(k => k !== last && (k !== 'santa' || santaReady));
+    const options = available.filter(k => k !== last && (k !== 'santa' || santaReady) && (k!=='celebration'||celebrationAllowed));
     const next = newYearActive && (celebrateNext || sinceNewYear >= 5) && last !== 'newyear' ? 'newyear'
       : santaReady && sinceSanta >= 3 && last !== 'santa' ? 'santa'
-      : sinceCelebration >= 3 && last !== 'celebration' ? 'celebration' : options[Math.min(options.length - 1, Math.floor(unit(rng()) * options.length))];
+      : celebrationAllowed && sinceCelebration >= 3 && last !== 'celebration' ? 'celebration' : options[Math.min(options.length - 1, Math.floor(unit(rng()) * options.length))];
     if (next === 'newyear') celebrateNext = false;
 
     state.kind = next; state.progress = 0; state.age = 0; state.count++;

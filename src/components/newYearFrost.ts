@@ -1,5 +1,6 @@
 import { WRAPPED_2026_CONFIG } from '../features/wrapped/2026/wrapped.config';
 
+export const COUNTDOWN_START = Date.parse('2026-12-31T00:00:00+05:30');
 export const NEW_YEAR_START = Date.parse('2027-01-01T00:00:00+05:30');
 export const NEW_YEAR_END = Date.parse(WRAPPED_2026_CONFIG.endTimestampISO);
 export function isNewYearFrostActive(now = Date.now()) {
@@ -21,3 +22,11 @@ export function newYearPhase(progress: number) {
 }
 
 export function midnightCountdown(now=Date.now()):number|null {const remaining=NEW_YEAR_START-now;return remaining>0&&remaining<=10_000?Math.ceil(remaining/1000):null;}
+
+export function newYearCountdownText(now=Date.now()):string|null {
+ if(now<COUNTDOWN_START||now>=NEW_YEAR_START)return null;
+ const sec=Math.ceil((NEW_YEAR_START-now)/1000);
+ if(sec<=10)return String(sec);
+ const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;
+ return [h,m,s].map(n=>String(n).padStart(2,'0')).join(':');
+}

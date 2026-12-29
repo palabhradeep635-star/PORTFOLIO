@@ -29,3 +29,17 @@ assert.equal(midnightTitlePhase(0).old,0);
 assert.ok(midnightTitlePhase(.62).year>.99);
 assert.equal(midnightTitlePhase(1).year,0);
 console.log('Real IST countdown and bounded, silent 9.2-second midnight spectacle verified.');
+
+import {COUNTDOWN_START,newYearCountdownText} from '../src/components/newYearFrost';
+import {createFrostSurprises} from '../src/components/frostSurprises';
+assert.equal(newYearCountdownText(COUNTDOWN_START-1),null);
+assert.equal(newYearCountdownText(COUNTDOWN_START),'24:00:00');
+assert.equal(newYearCountdownText(COUNTDOWN_START+1000),'23:59:59');
+assert.equal(newYearCountdownText(NEW_YEAR_START-10000),'10');
+assert.equal(newYearCountdownText(NEW_YEAR_START),null);
+const prep=createFrostSurprises(false,()=>.43);
+for(let i=0;i<300*60;i++){prep.advance(1/60,700,false,false,false);assert.notEqual(prep.state.kind,'celebration');assert.notEqual(prep.state.kind,'newyear');assert.notEqual(prep.state.kind,'santa')}
+prep.advance(.1,700,false,true,true);
+for(let i=0;i<20;i++)prep.advance(1/60,700,false,true,true);
+assert.equal(prep.state.kind,'newyear');
+console.log('Preparation day blocks every firework; actual countdown starts Dec 31 IST; celebration begins Jan 1.');
