@@ -19,3 +19,5 @@ export function newYearPhase(progress: number) {
     burst: clamp((p-.45)/.55),
   };
 }
+
+export function midnightCountdown(now=Date.now()):number|null {const remaining=NEW_YEAR_START-now;return remaining>0&&remaining<=10_000?Math.ceil(remaining/1000):null;}

@@ -1,4 +1,5 @@
 import { SANTA_GIFT_STOP_SECONDS } from './santaGiftPhase';
+import { MIDNIGHT_SHOW_SECONDS } from './newYearSpectacle';
 
 /** A bounded, single-event scheduler driven by the navbar's existing animation clock. */
 export type FrostSurprise = 'santa' | 'gift' | 'starlight' | 'flurry' | 'celebration' | 'newyear';
@@ -18,7 +19,9 @@ export function createFrostSurprises(low: boolean, rng: () => number = Math.rand
 
     if (newYearActive && !newYearStarted) {
       newYearStarted = true; celebrateNext = true;
-      if (!state.kind) delay = Math.min(delay, .24);
+      // Midnight has priority over an in-flight ordinary surprise.
+      if(state.kind){last=state.kind;state.kind=null;state.progress=0;state.age=0;}
+      delay = Math.min(delay, .18);
     } else if (!newYearActive && newYearStarted) {
       newYearStarted = false; celebrateNext = false;
       if (state.kind === 'newyear') { state.kind=null; state.progress=0; state.age=0; delay=1; }
@@ -38,14 +41,14 @@ export function createFrostSurprises(low: boolean, rng: () => number = Math.rand
     if (delay > 0) return;
     const available: FrostSurprise[] = newYearActive ? [...kinds, 'newyear'] : kinds;
     const options = available.filter(k => k !== last && (k !== 'santa' || santaReady));
-    const next = newYearActive && (celebrateNext || sinceNewYear >= 3) && last !== 'newyear' ? 'newyear'
+    const next = newYearActive && (celebrateNext || sinceNewYear >= 5) && last !== 'newyear' ? 'newyear'
       : santaReady && sinceSanta >= 3 && last !== 'santa' ? 'santa'
       : sinceCelebration >= 3 && last !== 'celebration' ? 'celebration' : options[Math.min(options.length - 1, Math.floor(unit(rng()) * options.length))];
     if (next === 'newyear') celebrateNext = false;
 
     state.kind = next; state.progress = 0; state.age = 0; state.count++;
     state.direction = rng() < .5 ? -1 : 1;
-    duration = next === 'newyear' ? 6.2 : next === 'santa' ? Math.max(5, Math.min(14, lane / (low ? 37 : 56))) + SANTA_GIFT_STOP_SECONDS : next === 'celebration' ? random(4.4, 5.5) : next === 'flurry' ? random(3.2, 4.6) : random(2.7, 4.1);
+    duration = next === 'newyear' ? MIDNIGHT_SHOW_SECONDS : next === 'santa' ? Math.max(5, Math.min(14, lane / (low ? 37 : 56))) + SANTA_GIFT_STOP_SECONDS : next === 'celebration' ? random(4.4, 5.5) : next === 'flurry' ? random(3.2, 4.6) : random(2.7, 4.1);
   }
   function reset() { state.kind = null; state.progress = 0; state.age = 0; delay = random(3.5, 6.5); }
   return { state, advance, reset };

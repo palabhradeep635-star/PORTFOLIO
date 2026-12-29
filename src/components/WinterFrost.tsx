@@ -4,10 +4,11 @@ import { isWrappedCampaignBannerActive, WRAPPED_2026_CONFIG } from '../features/
 import './winter-frost.css';
 import { createFrostSurprises } from './frostSurprises';
 import { paintCelebrationLights, paintCelebrationFireworks } from './frostCelebration';
-import { isNewYearFrostActive, newYearPhase } from './newYearFrost';
+import { isNewYearFrostActive, newYearPhase, midnightCountdown } from './newYearFrost';
+import { paintMidnightSpectacle } from './newYearSpectacle';
 import { santaGiftPhase } from './santaGiftPhase';
 import { isChristmasSantaActive } from './frostSeason';
-import { childrenBuilt, childrenPose, CHILDREN_ATLAS_COLUMNS, CHILDREN_ATLAS_ROWS, createChildrenIdle, advanceChildrenIdle } from './frostChildrenTimeline';
+import { childrenBuilt, childrenPose, childrenPlayPose, CHILDREN_PLAY_COLUMNS, CHILDREN_PLAY_ROWS, CHILDREN_ATLAS_COLUMNS, CHILDREN_ATLAS_ROWS, createChildrenIdle, advanceChildrenIdle } from './frostChildrenTimeline';
 import { accumulateSnow, advancePlough, advanceReverse, ploughCapacity, resampleMass, reverseTargetAfterDump, snowRenderDepth } from './frostSnowMass';
 import { createRoofSnow, depositRoof, roofSnowDepth, stepRoof, tractorRoof } from './frostRoofSnow';
 import { TRACTOR_DUMP_ATLAS as dumpAtlas } from './tractorDumpAtlas';
@@ -77,7 +78,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     const low = matchMedia('(pointer: coarse)').matches || nav.connection?.saveData || (nav.deviceMemory ?? 4) <= 4 || document.documentElement.dataset.perfTier === 'low';
     let disposed = false, ready = false, visible = false, raf = 0, last = 0, lastScroll = -Infinity;
     let fullW = 0, laneW = 0, inset = 0, h = 0, ground = 0, step = 5, snow = new Float64Array(0), driftProfile = new Float32Array(0);
-    let tractor: HTMLImageElement[] = [], tree: HTMLImageElement, gifts: HTMLImageElement, children: HTMLImageElement | undefined, santa: HTMLImageElement | undefined;
+    let tractor: HTMLImageElement[] = [], tree: HTMLImageElement, gifts: HTMLImageElement, children: HTMLImageElement | undefined, playChildren: HTMLImageElement | undefined, santa: HTMLImageElement | undefined;
     let dumpSprite: HTMLImageElement | undefined,turnSprite:HTMLImageElement|undefined;
     const dumpBlend=document.createElement('canvas');
     dumpBlend.width=dumpAtlas.cellWidth;dumpBlend.height=dumpAtlas.cellHeight;
@@ -102,6 +103,10 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     const snowSprites = makeSnowSprites();
     const surprises = createFrostSurprises(Boolean(low));
     const festive = surprises.state;
+    let midnightCount=0,lastMidnightEvent=-1,signature=false;
+    // Replaying the grand title on every navbar remount would distract visitors.
+    const seenMidnight=()=>{try{return sessionStorage.getItem('portfolio-midnight-2027')==='1'}catch{return false}};
+    const markMidnight=()=>{try{sessionStorage.setItem('portfolio-midnight-2027','1')}catch{}};
     const glowColors = ['#ffe6ae','#f8fbff','#b7e7dd','#ffd8ce'];
     let landedTotal = 0, meltedTotal = 0, fallenMass=0, dumpedMass=0, lastDumpX=0;
     const spillCap = low ? 42 : 105;
@@ -287,6 +292,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     function simulate(dt: number) {
       elapsed += dt;
       surprises.advance(dt, laneW, Boolean(isChristmasSantaActive() && santa && children && childrenBuilt(childrenTime)), isNewYearFrostActive());
+      if(festive.kind==='newyear'&&festive.count!==lastMidnightEvent){lastMidnightEvent=festive.count;midnightCount++;signature=midnightCount===1&&!seenMidnight();if(signature)markMidnight();}
       const gust = festive.kind === 'flurry' ? Math.sin(Math.PI * festive.progress) * festive.direction * (low ? 9 : 16) : 0;
       fallenMass+=accumulateSnow(snow,driftProfile,step,dt);
       if(children)childrenTime += dt;
@@ -409,7 +415,8 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       }
     }
     function paintSpill() {
-      const celebrating=visible&&!reduce.matches&&festive.kind==='celebration';
+      const midnight=visible&&!reduce.matches&&festive.kind==='newyear';
+      const celebrating=visible&&!reduce.matches&&(festive.kind==='celebration'||midnight);
       if (!spill.length && !landed.length && !celebrating && !fxDirty) return;
       if (spill.length || landed.length || celebrating) ensureSpill();
       // The snow plume occupies only a small fraction of the viewport.
@@ -440,7 +447,8 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
         fx!.save(); fx!.translate(p.x,p.y); fx!.rotate(p.angle);
         fx!.globalAlpha = p.alpha; fx!.drawImage(snowSprites[p.style],-size/2,-size/2,size,size); fx!.restore();
       }
-      if(celebrating)paintCelebrationFireworks(fx!,festive.progress,festive.direction,viewportW,viewportH,Boolean(low),festive.count,mark);
+      if(midnight)paintMidnightSpectacle(fx!,festive.progress,viewportW,viewportH,Boolean(low),festive.count,festive.direction,signature,mark);
+      else if(celebrating)paintCelebrationFireworks(fx!,festive.progress,festive.direction,viewportW,viewportH,Boolean(low),festive.count,mark);
       fx!.globalAlpha = 1;
       previousBounds = Number.isFinite(left) ? [Math.floor(left),Math.floor(top),Math.ceil(right-left)+2,Math.ceil(bottom-top)+2] : null;
       fxDirty = spill.length > 0 || landed.length > 0 || celebrating;
@@ -467,7 +475,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     }
     function paintNewYear(mobile: boolean) {
       const p=festive.progress, phase=newYearPhase(p), center=laneW/2;
-      const font=mobile?9:11, base=ground-3.3, letterW=font*.66;
+      const font=mobile?11:14, base=ground-3.3, letterW=font*.66;
       // Constrain typography and sparks to a slim lower-rim rail, even as the navbar morphs.
       ctx!.save();ctx!.beginPath();ctx!.rect(0,Math.max(0,ground-23),laneW,Math.min(ground,23)+1);ctx!.clip();
       ctx!.font=`700 ${font}px ui-monospace, SFMono-Regular, Consolas, monospace`;
@@ -525,6 +533,8 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       // Keep the magic in the lower rim, behind links; never add a new full-page effect.
       const height = Math.min(ground*.68, mobile ? 24 : 30);
       if (height < 8) return;
+      const countdown=midnightCountdown();
+      if(countdown!==null){ctx!.save();ctx!.fillStyle='#ffe5aa';ctx!.strokeStyle='#17141a';ctx!.lineWidth=1.5;ctx!.font='700 '+(mobile?11:14)+'px ui-monospace, monospace';ctx!.textAlign='center';ctx!.strokeText(String(countdown),laneW/2,ground-3);ctx!.fillText(String(countdown),laneW/2,ground-3);ctx!.restore();return;}
       if (still) { if(isChristmasSantaActive())santaScene(laneW*.36,ground,height,1,1); if(isNewYearFrostActive()){ctx!.save();ctx!.font='700 9px ui-monospace, monospace';ctx!.fillStyle='#ffe2a3';ctx!.textAlign='center';ctx!.fillText('2027',laneW*.52,ground-3);ctx!.restore();} return; }
       if (!festive.kind) return;
       const p = festive.progress, envelope = Math.sin(Math.PI*p), dir = festive.direction;
@@ -624,11 +634,14 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       if(children){
         const width=children.width/CHILDREN_ATLAS_COLUMNS,height=children.height/CHILDREN_ATLAS_ROWS;
         const {height:sceneH,width:sceneW,x:sceneX,base}=scene;
-        if(!still)advanceChildrenIdle(childrenIdle,childrenTime,Boolean(visit?.wave));
+        if(!still)advanceChildrenIdle(childrenIdle,childrenTime,Boolean(visit?.wave),Math.random,Boolean(playChildren));
         const n=childrenPose(childrenTime,still,childrenTime-childrenIdle.startedAt,childrenIdle.action);
-        childrenFrame=n;
-        shadow(sceneX,sceneW*.85);
-        ctx!.drawImage(children,(n%CHILDREN_ATLAS_COLUMNS)*width,Math.floor(n/CHILDREN_ATLAS_COLUMNS)*height,width,height,
+        const play=childrenPlayPose(childrenTime-childrenIdle.startedAt,childrenIdle.action,still,Boolean(playChildren)&&childrenBuilt(childrenTime));
+        childrenFrame=play===undefined?n:276+play;shadow(sceneX,sceneW*.85);
+        if(play!==undefined&&playChildren){
+          const pw=playChildren.width/CHILDREN_PLAY_COLUMNS,ph=playChildren.height/CHILDREN_PLAY_ROWS;
+          ctx!.drawImage(playChildren,(play%CHILDREN_PLAY_COLUMNS)*pw,Math.floor(play/CHILDREN_PLAY_COLUMNS)*ph,pw,ph,sceneX-sceneW/2,base-sceneH,sceneW,sceneH);
+        }else ctx!.drawImage(children,(n%CHILDREN_ATLAS_COLUMNS)*width,Math.floor(n/CHILDREN_ATLAS_COLUMNS)*height,width,height,
           sceneX-sceneW/2,base-sceneH,sceneW,sceneH);
       }
       paintSurprise(still,mobile,giftX,scene,visit);
@@ -705,7 +718,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       ctx!.globalAlpha=1;ctx!.restore();
       if(time-lastStats>250||el.dataset.phase!==phase){
         lastStats=time;el.dataset.phase=phase;el.dataset.dropped=String(dropped);el.dataset.snow=String(Math.round(snow.reduce((a,b)=>a+b,0)));el.dataset.capacity=String(Math.round(ploughCapacity(tractorW)));el.dataset.fallenMass=String(Math.round(fallenMass));el.dataset.dumpedMass=String(Math.round(dumpedMass));el.dataset.dumpX=String(Math.round(lastDumpX));el.dataset.reverseTarget=String(Math.round(reverseTarget));el.dataset.frontier=String(Math.round(frontier));el.dataset.roofMass=String(roofSnow.mass.toFixed(2));el.dataset.roofClumps=String(roofSnow.clumps.length);el.dataset.roofShed=String(roofSnow.shed.toFixed(2));el.dataset.roofLanded=String(roofSnow.landed.toFixed(2));el.dataset.dumpAtlasReady=String(Boolean(dumpSprite));el.dataset.dumpStage=mechanism?.stage??'forward';el.dataset.dumpYaw=(mechanism?.yaw??0).toFixed(2);el.dataset.dumpTilt=(mechanism?.tip??0).toFixed(2);el.dataset.dumpReleased=(mechanism?.release??0).toFixed(2);el.dataset.tractorWidth=String(Math.round(tractorW));el.dataset.tractorHeading=String(heading);el.dataset.turnFrame=(turn?.frame??(heading===-1?LEFT_FACING_FRAME:0)).toFixed(2);el.dataset.turnAtlasReady=String(Boolean(turnSprite));el.dataset.bucketSnowVisible=String(Boolean(loadShape));
-        el.dataset.speed=String(Math.round(velocity*10)/10);el.dataset.payload=String(Math.round(heap));el.dataset.lane=String(Math.round(laneW));el.dataset.spillDepth=String(Math.round(deepest));el.dataset.tractorX=String(Math.round(tractorX*10)/10);el.dataset.idle=idleAction;el.dataset.idleCount=String(idleCount);el.dataset.airborne=String(spill.length);el.dataset.landed=String(landed.length);el.dataset.landedTotal=String(landedTotal);el.dataset.melted=String(meltedTotal);el.dataset.childrenFrame=String(childrenFrame);el.dataset.navFlakes=String(flakes.length);el.dataset.rimLanded=String(rimLanded);el.dataset.surprise=festive.kind??'sleep';el.dataset.surpriseCount=String(festive.count);el.dataset.santaReady=String(Boolean(santa&&isChristmasSantaActive()));el.dataset.santaVisit=visit?(visit.stopped?'giving':visit.dwell===1?'departing':'arriving'):'none';el.dataset.santaGifts=String(visit?Number(visit.first===1)+Number(visit.second===1):0);
+        el.dataset.speed=String(Math.round(velocity*10)/10);el.dataset.payload=String(Math.round(heap));el.dataset.lane=String(Math.round(laneW));el.dataset.spillDepth=String(Math.round(deepest));el.dataset.tractorX=String(Math.round(tractorX*10)/10);el.dataset.idle=idleAction;el.dataset.idleCount=String(idleCount);el.dataset.airborne=String(spill.length);el.dataset.landed=String(landed.length);el.dataset.landedTotal=String(landedTotal);el.dataset.melted=String(meltedTotal);el.dataset.childrenFrame=String(childrenFrame);el.dataset.childrenAction=childrenBuilt(childrenTime)?childrenIdle.action:"build";el.dataset.childrenPlayReady=String(Boolean(playChildren));el.dataset.navFlakes=String(flakes.length);el.dataset.rimLanded=String(rimLanded);el.dataset.surprise=festive.kind??'sleep';el.dataset.surpriseCount=String(festive.count);el.dataset.midnightShows=String(midnightCount);el.dataset.santaReady=String(Boolean(santa&&isChristmasSantaActive()));el.dataset.santaVisit=visit?(visit.stopped?'giving':visit.dwell===1?'departing':'arriving'):'none';el.dataset.santaGifts=String(visit?Number(visit.first===1)+Number(visit.second===1):0);
       }
     }
     const tick=(now:number)=>{
@@ -746,6 +759,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
     sprite('tractor-dump-atlas').then(img=>{if(!disposed){dumpSprite=img;if(ready)paint(performance.now());}}).catch(()=>{});
     if(isChristmasSantaActive())sprite('santa-sleigh').then(img=>{if(!disposed&&isChristmasSantaActive()){santa=img;if(ready){paint(performance.now());}}}).catch(()=>{});
     sprite('snowman-children-v4').then(img=>{if(!disposed){children=img;if(ready){paint(performance.now());}}}).catch(()=>{});
+    if(!reduce.matches)sprite('snowman-children-play').then(img=>{if(!disposed)playChildren=img;}).catch(()=>{});
     window.addEventListener('scroll',onScroll,{passive:true});document.addEventListener('visibilitychange',updateVisibility);reduce.addEventListener('change',preferences);
     giftButton?.addEventListener('pointerenter',bump);giftButton?.addEventListener('focus',bump);
     return()=>{disposed=true;cancelAnimationFrame(raf);resize.disconnect();mutation.disconnect();window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onViewportResize);document.removeEventListener('visibilitychange',updateVisibility);reduce.removeEventListener('change',preferences);giftButton?.removeEventListener('pointerenter',bump);giftButton?.removeEventListener('focus',bump);el.style.opacity='0';overflow.style.visibility='hidden';};
@@ -755,7 +769,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
   return <>
     <div ref={host} className="winter-frost" data-active="false">
       <canvas ref={canvas} aria-hidden="true"/>
-      <button ref={gift} className="winter-frost-gift" aria-label="Open Career Wrapped from the Christmas gifts" title="Open Career Wrapped ’26" type="button" tabIndex={-1} onClick={onLaunchWrapped}/>
+      <button ref={gift} className="winter-frost-gift" aria-label="Open Career Wrapped from the winter gifts" title="Open Career Wrapped ’26" type="button" tabIndex={-1} onClick={onLaunchWrapped}/>
     </div>
     {createPortal(<canvas ref={spillCanvas} className="winter-frost-spill" aria-hidden="true"/>,document.body)}
   </>;

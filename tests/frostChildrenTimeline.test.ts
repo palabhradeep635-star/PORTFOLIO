@@ -34,3 +34,18 @@ assert.equal(idle.action,'look','ordinary idle action does not repeat');
 advanceChildrenIdle(idle,16.5,false,()=>.99);
 assert.equal(idle.action,'hop');
 console.log('Continuous 168-frame build, 36-frame wave, gift gating and reduced-motion tests passed.');
+
+import {childrenPlayPose,CHILDREN_PLAY_ACTIONS,CHILDREN_PLAY_FRAMES,CHILDREN_PLAY_COLUMNS,CHILDREN_PLAY_ROWS} from '../src/components/frostChildrenTimeline';
+assert.equal(CHILDREN_PLAY_COLUMNS*CHILDREN_PLAY_ROWS,CHILDREN_PLAY_ACTIONS.length*CHILDREN_PLAY_FRAMES);
+assert.equal(childrenPlayPose(0,'pack',false,true),0);
+assert.equal(childrenPlayPose(1.0,'toss',false,true),48+24);
+assert.equal(childrenPlayPose(1.0,'powder',false,true),96+24);
+assert.equal(childrenPlayPose(2.0,'toss',false,true),undefined);
+assert.equal(childrenPlayPose(0,'pack',true,true),undefined);
+assert.equal(childrenPlayPose(0,'pack',false,false),undefined);
+assert.equal(childrenPose(9,false,1,'pack'),CHILDREN_BUILD_FRAMES-1);
+let current:import('../src/components/frostChildrenTimeline').ChildrenAction='wave';
+const seen=new Set<string>();let seed=42;
+for(let i=0;i<150;i++){const prev=current;current=chooseChildrenAction(current,()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296;},true);assert.notEqual(prev,current);seen.add(current)}
+assert.equal(seen.size,6);
+console.log('Six authored idle/play variants, no consecutive repetitions, exact atlas endpoints and accessibility fallback verified.');
