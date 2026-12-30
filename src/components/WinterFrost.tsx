@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { isWrappedCampaignBannerActive, WRAPPED_2026_CONFIG } from '../features/wrapped/2026/wrapped.config';
 import './winter-frost.css';
+import { NewYearCountdown } from './NewYearCountdown';
 import { createFrostSurprises } from './frostSurprises';
 import { paintCelebrationLights, paintCelebrationFireworks } from './frostCelebration';
 import { isNewYearFrostActive, newYearPhase, newYearCountdownText } from './newYearFrost';
@@ -657,17 +658,6 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
         ctx!.drawImage(prepCrew,(prepFrame%PREP_COLUMNS)*sw,Math.floor(prepFrame/PREP_COLUMNS)*sh,sw,sh,px-pw/2,ground-ph+.1,pw,ph);
       }
       paintSurprise(still,mobile,giftX,scene,visit);
-      const countdown=newYearCountdownText();
-      if(countdown!==null){
-        // Real IST countdown from Dec 31 00:00. An unobtrusive lower-rim
-        // readout leaves preparation and navigation visible all day.
-        ctx!.save();ctx!.fillStyle='#ffe5aa';ctx!.strokeStyle='#17141a';ctx!.lineWidth=1.7;
-        const finalSeconds=countdown.length<=2;
-        ctx!.font='700 '+(finalSeconds?(mobile?12:16):(mobile?9:11))+'px ui-monospace, monospace';
-        ctx!.textAlign='center';
-        const label=finalSeconds?countdown:(mobile?countdown:'T− '+countdown);
-        ctx!.strokeText(label,laneW/2,ground-3);ctx!.fillText(label,laneW/2,ground-3);ctx!.restore();
-      }
       const mechanism=phase==='dump'?dumpMotion():null,turn=phase==='turn'?turnMotion():null;
       const lip=mechanism&&dumpSprite?projectedAttachment('front',mechanism.frame)
         :(turn||heading===-1)&&turnSprite?projectedAttachment('front',turn?.frame??LEFT_FACING_FRAME,turnAtlas)
@@ -795,6 +785,7 @@ export function WinterFrost({ enabled, onLaunchWrapped }: { enabled: boolean; on
       <canvas ref={canvas} aria-hidden="true"/>
       <button ref={gift} className="winter-frost-gift" aria-label="Open Career Wrapped from the winter gifts" title="Open Career Wrapped ’26" type="button" tabIndex={-1} onClick={onLaunchWrapped}/>
     </div>
+    <NewYearCountdown />
     {createPortal(<canvas ref={spillCanvas} className="winter-frost-spill" aria-hidden="true"/>,document.body)}
   </>;
 }
