@@ -920,13 +920,13 @@ export default function EngineeringScene({state,invalidate,onReady,onFailure}:En
   const practical=new THREE.PointLight('#ff9c4b',13,7,1.8);practical.position.set(-2.7,3.855,-4.22);scene.add(practical);
   const blueWall=new THREE.PointLight('#66acfb',10,8,2);blueWall.position.set(4.21,3.41,-3.58);scene.add(blueWall);
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(70,70),new THREE.ShadowMaterial({color:0x000000,opacity:.24}));floor.rotation.x=-Math.PI/2;floor.position.y=-9.40;floor.receiveShadow=true;scene.add(floor);
-  let aspect=1,avgFrame=16.7,perfCount=0,tier=0,lastQuality=-Infinity,lastProgress=-1;
+  let aspect=1,avgFrame=16.7,perfCount=0,tier=0,lastQuality=-Infinity,lastProgress=-1,fastFrames=0,promoted=false,attemptedPromotion=false;
   let raf=0,dead=false,ready=false,lastTime=0,prev=-1;
   renderer.shadowMap.autoUpdate=false;
   function resize(){
    const w=container.clientWidth,h=container.clientHeight;if(!w||!h)return;
    aspect=w/h;
-   const ratio=Math.min(devicePixelRatio||1,1.5,Math.sqrt(1800000/(w*h)))*(tier===0?1:tier===1?.76:.58);
+   const ratio=Math.min(devicePixelRatio||1,1.5,Math.sqrt((promoted?2100000:1800000)/(w*h)))*(tier===0?1:tier===1?.76:.58);
    renderer.setDrawingBufferSize(w,h,ratio);
    schedule();
   }
@@ -938,7 +938,7 @@ export default function EngineeringScene({state,invalidate,onReady,onFailure}:En
     const elapsed=lastTime?t-lastTime:0;lastTime=t;
     const moving=Math.abs(p-lastProgress)>.0001;lastProgress=p;
     // Ignore idle gaps, but include severe stalls during consecutive motion.
-    // Quality only decreases within a visit, avoiding resolution oscillation.
+    // Allow one measured promotion toward native 1080p, then only downgrade.
     const renderStart=performance.now();
     const shot=composeShot(camera,p,aspect,aspect<1.1);
     world.update(p,p*36000,false);
@@ -954,8 +954,14 @@ export default function EngineeringScene({state,invalidate,onReady,onFailure}:En
       const sample=Math.max(cost,elapsed>0&&elapsed<500?elapsed:0);
       avgFrame=avgFrame*.86+Math.min(180,sample)*.14;
       perfCount=avgFrame>25?perfCount+1:Math.max(0,perfCount-2);
+      const nav=navigator as Navigator & {deviceMemory?:number};
+      const highTier=document.documentElement.dataset.perfTier==='high'&&(nav.deviceMemory??8)>4&&(nav.hardwareConcurrency??8)>4;
+      fastFrames=highTier&&tier===0&&!attemptedPromotion&&sample<=19&&avgFrame<=19?fastFrames+1:0;
+      if(fastFrames>=24){
+       promoted=true;attemptedPromotion=true;fastFrames=0;lastQuality=t;resize();
+      }
       if(perfCount>=12&&t-lastQuality>550&&tier<2){
-       tier++;lastQuality=t;perfCount=0;avgFrame=16.7;
+       promoted=false;attemptedPromotion=true;tier++;lastQuality=t;perfCount=0;avgFrame=16.7;
        if(tier===2)renderer.shadowMap.enabled=false;
        resize();
       }else if(tier===2&&perfCount>=24&&avgFrame>43){onFailure();}

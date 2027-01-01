@@ -62,7 +62,7 @@ export const WRAPPED_2026_DATA = {
     campaignTitle: '2026 CAREER WRAPPED',
     tagline: 'A Year in the Making.',
     degree: 'B.E. Computer Science & Engineering (Artificial Intelligence & Machine Learning)',
-    institution: 'Chandigarh University · Alumnus of Vivkananda Siksha Niketan High School',
+    institution: 'Chandigarh University · Alumnus of Vivekananda Siksha Niketan High School',
     prologueNarrative:
       'A factual recap of 2025–2026 across computer vision research (EfficientNet-B3 on 54,306 PlantVillage images), ESP32 IoT prototypes, full-stack web development, Microsoft Azure certifications, and B2B operations at Team Zevrae.'
   },
@@ -145,7 +145,7 @@ export const WRAPPED_2026_DATA = {
     programme: 'B.E. CSE (Artificial Intelligence & Machine Learning)',
     verifiedCumulativeCgpa: '8.135',
     cgpaCaption:
-      'Verified 8.135 CGPA across Sem 1 (8.05) & Sem 2 (8.22) · Secondary & Higher Secondary at Vivkananda Siksha Niketan High School (Class X: 89.14% · Class XII: 88.4% · 97.927 Entrance Percentile)',
+      'Verified 8.135 CGPA across Sem 1 (8.05) & Sem 2 (8.22) · Secondary & Higher Secondary at Vivekananda Siksha Niketan High School (Class X: 89.14% · Class XII: 88.4% · 97.927 Entrance Percentile)',
     semesters: [
       {
         semester: '01',

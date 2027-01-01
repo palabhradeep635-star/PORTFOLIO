@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {selectEngineeringFrameFormat,engineeringChapterAt} from '../src/components/engineeringFrameStrip';
+const good={memory:8,cores:8,coarse:false,connection:'4g',downlink:20,perfTier:'high',physicalHeight:1080};
+const native=selectEngineeringFrameFormat(good);
+assert.equal(native.quality,'native-720p');assert.equal(native.width,1280);assert.equal(native.height,720);
+assert.equal(native.columns,3);assert.equal(native.perAtlas,12);assert.equal(648/native.perAtlas,54);
+assert.equal(selectEngineeringFrameFormat({...good,coarse:true,memory:8}).quality,'native-720p');
+assert.equal(selectEngineeringFrameFormat({...good,coarse:true,memory:4}).quality,'hd');
+assert.equal(selectEngineeringFrameFormat({...good,coarse:true,memory:undefined}).quality,'hd');
+assert.equal(selectEngineeringFrameFormat({...good,saveData:true}).quality,'sd');
+assert.equal(selectEngineeringFrameFormat({...good,cores:2}).quality,'hd');
+assert.equal(selectEngineeringFrameFormat({...good,downlink:1.5}).quality,'hd');
+assert.equal(selectEngineeringFrameFormat({...good,connection:'3g'}).quality,'hd');
+assert.equal(selectEngineeringFrameFormat({...good,perfTier:'low'}).quality,'hd');
+assert.equal(selectEngineeringFrameFormat({...good,physicalHeight:480}).quality,'hd');
+assert.equal(engineeringChapterAt(0),0);assert.equal(engineeringChapterAt(1),8);
+console.log('Native frame quality and device/network fallback assertions passed.');

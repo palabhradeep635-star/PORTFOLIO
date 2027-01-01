@@ -33,3 +33,119 @@
 @media (prefers-reduced-motion: reduce) {
   .winter-frost { transition: none; }
 }
+
+/* The countdown hangs below the existing navbar, never competing for its controls.
+   No backdrop filters or new RAF loops: just one lightweight update per second. */
+.winter-countdown {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 10px);
+  z-index: 8;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  width: 292px;
+  max-width: calc(100vw - 36px);
+  min-height: 57px;
+  padding: 7px 11px 8px 14px;
+  box-sizing: border-box;
+  color: #f8f3ec;
+  background: linear-gradient(115deg, rgba(28,29,37,.97), rgba(12,15,22,.94) 56%, rgba(37,29,25,.96));
+  border: 1px solid rgba(237,199,151,.28);
+  border-radius: 15px;
+  box-shadow: 0 8px 24px rgba(1,5,14,.28), inset 0 1px 0 rgba(255,245,219,.1);
+  transform: translateX(-50%);
+  pointer-events: none;
+  isolation: isolate;
+  overflow: hidden;
+  font-family: inherit;
+  transition: opacity 180ms ease;
+}
+.winter-countdown::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 18%;
+  right: 18%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #e5b778, transparent);
+  opacity: .82;
+}
+.topbar[data-nav-hidden="true"] .winter-countdown { opacity: 0; visibility: hidden; }
+.winter-countdown-year {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding-right: 12px;
+  border-right: 1px solid rgba(232,202,160,.18);
+}
+.winter-countdown-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #dfc6a3;
+  font-size: 8px;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: .1em;
+  white-space: nowrap;
+}
+.winter-countdown-eyebrow i {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #f3c987;
+  box-shadow: 0 0 7px rgba(252,180,99,.7);
+}
+.winter-countdown-year-number {
+  color: #efc28a;
+  font-size: 23px;
+  font-weight: 550;
+  line-height: .99;
+  letter-spacing: -.055em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.winter-countdown-units { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 7px; }
+.winter-countdown-unit { min-width: 0; display: grid; justify-items: center; gap: 3px; }
+.winter-countdown-number {
+  width: 100%;
+  overflow: hidden;
+  height: 24px;
+  text-align: center;
+  color: #fff8ed;
+  font-size: 23px;
+  font-weight: 580;
+  line-height: 24px;
+  letter-spacing: -.055em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.winter-countdown-number span { display: block; animation: winter-clock-tick 320ms cubic-bezier(.16,1,.3,1) both; }
+.winter-countdown-label, .winter-countdown-timezone {
+  font-size: 8px;
+  font-weight: 650;
+  letter-spacing: .12em;
+  line-height: 1;
+  color: #c3bfb9;
+  white-space: nowrap;
+}
+.winter-countdown-timezone { color: #dfc8a7; align-self: center; }
+.winter-countdown[data-finale="true"] .winter-countdown-number { color: #fbd598; font-size: 28px; }
+.winter-countdown[data-finale="true"] .winter-countdown-units { padding-inline: 6px; }
+@keyframes winter-clock-tick {
+  from { transform: translateY(9px); opacity: .35; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@media(max-width: 560px) {
+  .winter-countdown { width: 255px; top: calc(100% + 7px); min-height: 49px; gap: 8px; padding: 5px 8px 6px 11px; border-radius: 13px; }
+  .winter-countdown-year { padding-right: 8px; }
+  .winter-countdown-year-number { font-size: 21px; }
+  .winter-countdown-number { height: 22px; line-height: 22px; font-size: 21px; }
+  .winter-countdown-label, .winter-countdown-timezone { font-size: 7px; }
+  .winter-countdown[data-finale="true"] .winter-countdown-number { font-size: 25px; }
+}
+@media(prefers-reduced-motion: reduce) {
+  .winter-countdown, .winter-countdown-number span { transition: none; animation: none; }
+}

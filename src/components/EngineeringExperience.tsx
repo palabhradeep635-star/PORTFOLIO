@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { FilmState } from './EngineeringJourneyFilm';
-import {createEngineeringFrameStrip} from './engineeringFrameStrip';
+import {createEngineeringFrameStrip, engineeringChapterAt as chapterAt} from './engineeringFrameStrip';
 import './engineering-experience.css';
 
 const Scene = React.lazy(() => import('./EngineeringJourneyFilm'));
@@ -18,7 +18,6 @@ const shots = [
  [.966,'Engineer','Abhradeep Pal','Behind the','systems.','Computer science at Chandigarh University, connecting hardware, AI and full-stack engineering.'],
 ] as const;
 const clamp=(n:number)=>Math.max(0,Math.min(1,n));
-const chapterAt=(p:number)=>p<.076?0:p<.213?1:p<.279?2:p<.393?3:p<.536?4:p<.697?5:p<.744?6:p<.887?7:8;
 const poster=(n:number)=>ASSET+'frames-v2/shot-'+n+'.webp';
 function goTo(element:HTMLElement,p=0,smooth=true){
  const rect=element.getBoundingClientRect();
